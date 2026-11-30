@@ -1071,6 +1071,11 @@
       for (var j = 0; j < currentSlots.length; j++) { if (currentSlots[j].id === slotId) { targetSlot = currentSlots[j]; break; } }
       if (!lot || !targetSlot) { showToast('슬롯을 선택해주세요'); return; }
       if (targetSlot.status !== 'empty') { showToast('그 사이 사용된 슬롯이에요 — 새로고침 후 다시 선택해주세요'); loadSlots(); return; }
+      // 2026-11-30 반품-검사대기 건 확인 (입출고관리 입고와 같은 규칙)
+      var _retPending = lot.source_type === 'return' && /반품-검사대기/.test(String(lot.note || ''));
+      if (_retPending && !confirm('반품-검사대기 품목이에요.\n' + (lot.product_code || '') + ' / ' + (lot.lot_no || '') + ' · ' + (lot.quantity || 0).toLocaleString() + '개\n\n선별·검사를 마쳤다면 [확인] (비고가 "반품-검사완료"로 바뀝니다), 아직이면 [취소]')) return;
+      var _lotUpd = { status: 'stocked', location_type: 'rack', rack_id: currentRack.id, slot_code: targetSlot.slot_code, stocked_at: new Date().toISOString() };
+      if (_retPending) _lotUpd.note = String(lot.note).replace('반품-검사대기', '반품-검사완료');
       closeWiPick();
 
       // 슬롯 업데이트 + LOT 상태 변경 + 이력 기록
@@ -1081,13 +1086,7 @@
           quantity: lot.quantity,
           status: 'occupied'
         }).eq('id', targetSlot.id),
-        supabase.from('inventory_lots').update({
-          status: 'stocked',
-          location_type: 'rack',
-          rack_id: currentRack.id,
-          slot_code: targetSlot.slot_code,
-          stocked_at: new Date().toISOString()
-        }).eq('id', lotId),
+        supabase.from('inventory_lots').update(_lotUpd).eq('id', lotId),   // 2026-11-30
         supabase.from('inventory_movements').insert({
           lot_id: lotId,
           product_code: lot.product_code,

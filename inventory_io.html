@@ -329,8 +329,9 @@
     var allRacks = [];
     var allSlots = [];
     var allZones = [];                 // 2026-11-10 ② 대차장(라인) 목록
-    var SRC_KO = { manual: '수동', excel: '엑셀', packaging: '포장일지' };   // 2026-11-10 출처 표시
+    var SRC_KO = { manual: '수동', excel: '엑셀', packaging: '포장일지', 'return': '고객 반품' };   // 2026-11-10 출처 표시 · 2026-11-30 반품
     var parsedRows = [];
+    var returnRows = [];   // 2026-11-30 마이너스 수량 행(고객 반품·반입): {…, quantity:음수, ret_mode:'return'|'manual'}
     var matchResults = [];
     var uploadedFile = null;
     var manualFormOpen = false;
@@ -404,7 +405,7 @@
         h += '<div class="wl-filter">';
         h += '<input type="text" id="wlQ" placeholder="사번 · 제품명 · LOT 검색" value="' + escAttr(wlFilter.q) + '" oninput="wlSetFilter()">';
         h += '<select id="wlSrc" onchange="wlSetFilter()"><option value="">출처 전체</option>';
-        ['packaging', 'manual', 'excel'].forEach(function(k) { h += '<option value="' + k + '"' + (wlFilter.src === k ? ' selected' : '') + '>' + SRC_KO[k] + '</option>'; });
+        ['packaging', 'manual', 'excel', 'return'].forEach(function(k) { h += '<option value="' + k + '"' + (wlFilter.src === k ? ' selected' : '') + '>' + SRC_KO[k] + '</option>'; });
         h += '</select>';
         h += '<button type="button" class="wl-reset" onclick="wlReset()">초기화</button>';
         h += '<span style="font-size:11.5px;color:#888;">열 제목을 누르면 정렬돼요</span>';
@@ -512,7 +513,8 @@
         h += '<td>' + (lot.lot_no || '-') + '</td>';
         h += '<td class="qty-cell">' + (lot.quantity || 0).toLocaleString() + '</td>';
         h += '<td>' + fmtKst(lot.created_at) + '</td>';
-        h += '<td title="' + String(lot.note || '').replace(/"/g, '&quot;') + '">' + (SRC_KO[lot.source_type] || lot.source_type || '-') + '</td>';   // 2026-11-10 출처 한글 + 메모 툴팁
+        h += '<td title="' + String(lot.note || '').replace(/"/g, '&quot;') + '">' + (SRC_KO[lot.source_type] || lot.source_type || '-')
+          + (isReturnPending(lot) ? ' <span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;">검사대기</span>' : '') + '</td>';   // 2026-11-10 출처 한글 + 메모 툴팁 · 2026-11-30 반품 검사대기
         h += '<td><button class="row-btn inbound" onclick="openInboundModal(' + lot.id + ')">입고처리</button></td>';
         h += '</tr>';
       }
@@ -684,16 +686,17 @@
         if (allSlots[j].id === slotId) { slot = allSlots[j]; break; }
       }
       if (!slot) return;
+      if (!returnGuard(lot)) return;   // 2026-11-30 반품-검사대기 확인
 
       showLoading('입고 처리 중...');
 
-      var lotUpdate = supabase.from('inventory_lots').update({
+      var lotUpdate = supabase.from('inventory_lots').update(withReturnDone(lot, {
         status: 'stocked',
         location_type: 'rack',
         rack_id: rackId,
         slot_code: slot.slot_code,
         stocked_at: new Date().toISOString()
-      }).eq('id', lotId);
+      })).eq('id', lotId);
 
       // 출고부족 상계: 부족분을 먼저 갚고 남는 만큼만 재고로 반영
       var _short = slot.shortage_qty || 0;
@@ -742,17 +745,18 @@
       for (var i = 0; i < waitingLots.length; i++) { if (waitingLots[i].id === lotId) { lot = waitingLots[i]; break; } }
       for (var z = 0; z < allZones.length; z++) { if (allZones[z].id === zoneId) { zone = allZones[z]; break; } }
       if (!lot || !zone) return;
+      if (!returnGuard(lot)) return;   // 2026-11-30 반품-검사대기 확인
       var label = zoneLabelOf(zone);
 
       showLoading('입고 처리 중...');
-      supabase.from('inventory_lots').update({
+      supabase.from('inventory_lots').update(withReturnDone(lot, {
         status: 'stocked',
         location_type: 'zone',
         zone_id: zoneId,
         rack_id: null,
         slot_code: null,
         stocked_at: new Date().toISOString()
-      }).eq('id', lotId).eq('status', 'waiting').select('id').then(function(r1) {
+      })).eq('id', lotId).eq('status', 'waiting').select('id').then(function(r1) {
         if (r1.error) { hideLoading(); showToast('LOT 업데이트 오류: ' + r1.error.message); return; }
         if (!r1.data || !r1.data.length) { hideLoading(); showToast('이미 처리된 LOT입니다 — 목록을 새로고침합니다'); loadInitialData(); return; }
         return supabase.from('inventory_movements').insert({
@@ -947,7 +951,7 @@
           var ws = wb.Sheets[wb.SheetNames[0]];
           var jsonData = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
           parseEcountData(jsonData);
-          if (parsedRows.length === 0) { hideLoading(); showToast('유효한 출하 데이터 없음'); return; }
+          if (parsedRows.length === 0 && returnRows.length === 0) { hideLoading(); showToast('유효한 출하 데이터 없음'); return; }   // 2026-11-30 반입만 있어도 진행
           // 2026-11-25 같은 출하일에 이미 처리된 행(거래처·사번·전표No·수량 동일)은 제외 → 누락분만 다시 올려도 이중 차감 없음
           excludeProcessedRows().then(function() { hideLoading(); renderOutPreview(); });
         } catch (err) { hideLoading(); showToast('파일 오류: ' + err.message); }
@@ -961,6 +965,54 @@
       var c = raw.replace(/[\[\]\s]/g, '');
       return /^(소|합|총|총합)?계$/.test(c) || /(소계|합계|총계|총합계)$/.test(c);
     }
+
+    // ══ 2026-11-30 반입(고객 반품) ══
+    //  ERP 출고 엑셀에서 수량이 음수인 행 = 고객사에서 돌아온 물량. 예전엔 qty<=0 조건에 걸려 말없이 빠졌음.
+    //  · 반품(수입검사 불량 등) → 출고 확정 시 입고대기에 '고객 반품 / 반품-검사대기'로 자동 등록 → 선별·검사 후 랙 입고
+    //  · 공장간 이동(리비안 재고 같은 건) → '수동 처리(기록만)' 선택: 출하내역에만 음수 기록, 재고는 입고대기 수동 등록으로
+    //  · 출하내역(inventory_shipment_items)에는 음수 그대로 → 출하 통계 상계(ERP 와 같은 기준) + 같은 파일 재업로드 시 중복 제외
+    function returnTotal() { var t = 0; for (var i = 0; i < returnRows.length; i++) t += returnRows[i].quantity; return t; }
+    function returnLotNo(row) {
+      var lr = String(row.lot_no_record || '').trim();
+      if (lr) return lr.toUpperCase();
+      return 'RT-' + String(row.ship_date || '').replace(/-/g, '') + (row.ship_no ? '-' + row.ship_no : '');   // LOT 기록이 없으면 전표 기준 반품 번호
+    }
+    function setReturnMode(i, v) { if (returnRows[i]) returnRows[i].ret_mode = v; }
+    function renderReturnSection(editable) {
+      if (!returnRows.length) return '';
+      var h = '<div class="section-box" style="border:1px solid #ddd6fe;background:#faf5ff;">';
+      h += '<div style="font-weight:700;color:#5b21b6;margin-bottom:6px;">&#8617; 반입(마이너스 수량) ' + returnRows.length + '건 · ' + returnTotal().toLocaleString() + '</div>';
+      h += '<div style="font-size:12px;color:#6b7280;margin-bottom:10px;line-height:1.5;">고객 반품(수입검사 불량 등)은 <b>반품 → 입고대기</b>로 두면 확정 시 입고대기에 "반품-검사대기"로 올라가요. '
+         + '공장간 이동처럼 바로 재고로 잡을 건은 <b>수동 처리</b>로 바꾸면 출하 내역에만 기록되고, 재고는 입고대기 수동 등록으로 넣으세요. 어느 쪽이든 출하 통계에는 음수로 상계돼요.</div>';
+      h += '<div class="data-table-wrap"><table class="data-table"><thead><tr><th>No</th><th>거래처</th><th>사번</th><th>품목명</th><th style="text-align:right">수량</th><th>LOT기록</th><th>처리</th></tr></thead><tbody>';
+      for (var i = 0; i < returnRows.length; i++) {
+        var r = returnRows[i];
+        h += '<tr><td>' + (i + 1) + '</td><td>' + r.customer + (r.destination ? '<div style="font-size:11px;color:#888">' + r.destination + '</div>' : '') + '</td>';
+        h += '<td><strong>' + r.product_code + '</strong></td><td>' + r.product_name + '</td>';
+        h += '<td class="qty-cell" style="color:#7c3aed;">' + r.quantity.toLocaleString() + '</td><td>' + (r.lot_no_record || '<span style="color:#bbb">' + returnLotNo(r) + '</span>') + '</td>';
+        if (editable) {
+          h += '<td><select onchange="setReturnMode(' + i + ', this.value)" style="padding:5px 8px;border:1px solid #ddd;border-radius:6px;font-size:12px;">'
+             + '<option value="return"' + (r.ret_mode === 'return' ? ' selected' : '') + '>반품 → 입고대기(검사대기)</option>'
+             + '<option value="manual"' + (r.ret_mode === 'manual' ? ' selected' : '') + '>수동 처리(기록만)</option></select></td>';
+        } else {
+          h += '<td>' + (r.ret_mode === 'return' ? '<span style="color:#5b21b6;font-weight:600">입고대기 등록(검사대기)</span>' : '<span style="color:#888">기록만 · 수동 등록</span>') + '</td>';
+        }
+        h += '</tr>';
+      }
+      h += '</tbody></table></div></div>';
+      return h;
+    }
+    // 입고대기 → 입고 시: 반품-검사대기 건은 확인, 입고되면 비고를 '검사완료'로
+    function isReturnPending(lot) { return lot && lot.source_type === 'return' && /반품-검사대기/.test(String(lot.note || '')); }
+    function returnGuard(lot) {
+      if (!isReturnPending(lot)) return true;
+      return confirm('반품-검사대기 품목이에요.\n' + (lot.product_code || '') + ' / ' + (lot.lot_no || '') + ' · ' + (lot.quantity || 0).toLocaleString() + '개\n\n선별·검사를 마쳤다면 [확인] (비고가 "반품-검사완료"로 바뀝니다), 아직이면 [취소]');
+    }
+    function withReturnDone(lot, upd) {
+      if (isReturnPending(lot)) upd.note = String(lot.note).replace('반품-검사대기', '반품-검사완료');
+      return upd;
+    }
+
     function parseEcountData(jsonData) {
       parsedRows = [];
       var headerIdx = -1;
@@ -983,7 +1035,7 @@
 
         // 2026-11-25 소계/합계 행 판정: '계'로 끝나는 칸만 (예전엔 '계' 포함 여부라 ㈜광진기계·○○기계 거래처가 통째로 빠졌음)
         if (isSubtotalCell(dateVal) || isSubtotalCell(customer) || isSubtotalCell(pc)) continue;
-        if (!dateVal || !pc || qty <= 0) continue;
+        if (!dateVal || !pc || qty === 0) continue;   // 2026-11-30 음수(고객 반품·반입)는 건너뛰지 않고 반입 행으로 분리 (예전엔 qty<=0 이라 말없이 빠졌음)
 
         var shipDate = '', shipNo = '';
         if (dateVal.indexOf('-') !== -1) {
@@ -997,35 +1049,39 @@
           product_code: pc, ecount_code: ec, product_name: pn, quantity: qty,
           unit_price: parseFloat(r[7]) || 0, supply_amount: parseFloat(r[8]) || 0,
           vat: parseFloat(r[9]) || 0, total_amount: parseFloat(r[10]) || 0,
-          lot_no_record: String(r[11] || ''), remark1: String(r[12] || ''), remark2: String(r[13] || '')
+          lot_no_record: String(r[11] || ''), remark1: String(r[12] || ''), remark2: String(r[13] || ''),
+          ret_mode: qty < 0 ? 'return' : ''   // 2026-11-30 반입 행 기본: 반품 → 입고대기(검사대기). '수동 처리'로 바꿀 수 있음
         });
       }
+      // 2026-11-30 출고(양수)와 반입(음수) 분리 — FIFO 차감은 출고 행만
+      returnRows = parsedRows.filter(function(r) { return r.quantity < 0; });
+      parsedRows = parsedRows.filter(function(r) { return r.quantity > 0; });
     }
 
     var skippedProcessed = [];   // 2026-11-25 이미 처리돼 제외된 행
     function excludeProcessedRows() {
       skippedProcessed = [];
-      var dates = {}; parsedRows.forEach(function(r) { if (r.ship_date) dates[r.ship_date] = 1; });
+      var dates = {}; parsedRows.concat(returnRows).forEach(function(r) { if (r.ship_date) dates[r.ship_date] = 1; });   // 2026-11-30 반입 행 포함
       var dl = Object.keys(dates); if (!dl.length) return Promise.resolve();
       return supabase.from('inventory_shipment_items').select('ship_date, ship_no, customer, product_code, quantity').in('ship_date', dl).limit(5000)
         .then(function(res) {
           if (res.error) { console.warn(res.error); return; }
           var seen = {};
           (res.data || []).forEach(function(x) { var k = [x.ship_date, x.ship_no || '', x.customer || '', x.product_code, x.quantity].join('|'); seen[k] = (seen[k] || 0) + 1; });
-          var keep = [];
-          parsedRows.forEach(function(r) {
+          var keep = [], keepR = [];
+          parsedRows.concat(returnRows).forEach(function(r) {   // 2026-11-30 반입 행(음수)도 같은 키로 중복 제외
             var k = [r.ship_date, r.ship_no || '', r.customer || '', r.product_code, r.quantity].join('|');
-            if (seen[k] > 0) { seen[k]--; skippedProcessed.push(r); } else keep.push(r);
+            if (seen[k] > 0) { seen[k]--; skippedProcessed.push(r); } else (r.quantity < 0 ? keepR : keep).push(r);
           });
-          parsedRows = keep;
-          if (!parsedRows.length) showToast('이 파일의 ' + skippedProcessed.length + '건은 모두 이미 출고 처리된 행이에요');
+          parsedRows = keep; returnRows = keepR;
+          if (!parsedRows.length && !returnRows.length) showToast('이 파일의 ' + skippedProcessed.length + '건은 모두 이미 처리된 행이에요');
         });
     }
     function renderOutPreview() {
       var h = '';
       h += '<div class="file-info">';
       h += '<div>&#128202;</div><div><div class="file-name">' + uploadedFile.name + '</div>';
-      h += '<div class="file-detail">' + parsedRows.length + '건의 출하 데이터' + (skippedProcessed.length ? ' · <span style="color:#b45309">이미 처리된 ' + skippedProcessed.length + '건 제외</span>' : '') + '</div></div>';
+      h += '<div class="file-detail">' + parsedRows.length + '건의 출하 데이터' + (returnRows.length ? ' · <span style="color:#7c3aed">반입(마이너스) ' + returnRows.length + '건</span>' : '') + (skippedProcessed.length ? ' · <span style="color:#b45309">이미 처리된 ' + skippedProcessed.length + '건 제외</span>' : '') + '</div></div>';
       h += '<button class="btn-remove" onclick="renderOutbound()">&#10005;</button></div>';
 
       var totalQty = 0;
@@ -1035,8 +1091,10 @@
       h += '<div class="match-card"><div class="mc-label">출하일</div><div class="mc-value blue">' + (parsedRows[0] ? parsedRows[0].ship_date : '-') + '</div></div>';
       h += '<div class="match-card"><div class="mc-label">총 건수</div><div class="mc-value blue">' + parsedRows.length + '</div></div>';
       h += '<div class="match-card"><div class="mc-label">총 수량</div><div class="mc-value orange">' + totalQty.toLocaleString() + '</div></div>';
+      if (returnRows.length) h += '<div class="match-card"><div class="mc-label">반입(반품)</div><div class="mc-value" style="color:#7c3aed">' + returnRows.length + '건 · ' + returnTotal().toLocaleString() + '</div></div>';   // 2026-11-30
       h += '</div>';
 
+      if (parsedRows.length) {
       h += '<div class="section-box">';
       h += '<div class="data-table-wrap"><table class="data-table"><thead><tr>';
       h += '<th>No</th><th>거래처</th><th>사번</th><th>품목명</th><th style="text-align:right">수량</th><th>LOT기록</th>';
@@ -1049,6 +1107,8 @@
       }
       h += '</tbody></table></div>';
       h += '</div>';
+      }
+      h += renderReturnSection(true);   // 2026-11-30 반입 행
 
       h += '<div class="action-bar">';
       h += '<button class="action-btn secondary" onclick="renderOutbound()">다시 선택</button>';
@@ -1167,10 +1227,11 @@
       }
       h += '</tbody></table></div>';
       h += '</div>';
+      h += renderReturnSection(false);   // 2026-11-30 반입 행 (처리 방식은 미리보기에서 정한 대로)
 
       h += '<div class="action-bar">';
       h += '<button class="action-btn secondary" onclick="renderOutbound()">취소</button>';
-      h += '<button class="action-btn danger" onclick="confirmOutbound()">출고 확정</button>';
+      h += '<button class="action-btn danger" onclick="confirmOutbound()">' + (matchResults.length ? '출고 확정' : '반입 확정') + '</button>';
       h += '</div>';
 
       document.getElementById('tabContent').innerHTML = h;
@@ -1179,17 +1240,19 @@
     function confirmOutbound() {
       var hasMatch = false;
       for (var i = 0; i < matchResults.length; i++) { if (matchResults[i].matched_slots.length > 0) { hasMatch = true; break; } }
-      if (!hasMatch) { showToast('매칭된 재고가 없습니다'); return; }
-      if (!confirm('출고를 확정하시겠습니까? 재고가 차감됩니다.')) return;
+      if (!hasMatch && !returnRows.length) { showToast('매칭된 재고가 없습니다'); return; }   // 2026-11-30 반입만 있어도 확정 가능
+      var retN = returnRows.filter(function(r) { return r.ret_mode === 'return'; }).length;
+      if (!confirm((hasMatch ? '출고를 확정하시겠습니까? 재고가 차감됩니다.' : '반입을 확정하시겠습니까?') + (returnRows.length ? '\n\n반입 ' + returnRows.length + '건 중 ' + retN + '건이 입고대기(반품-검사대기)에 등록되고, 나머지는 기록만 남습니다.' : ''))) return;
 
       showLoading('출고 처리 중...');
-      var shipDate = parsedRows.length > 0 ? parsedRows[0].ship_date : new Date().toISOString().slice(0, 10);
+      var allRows = parsedRows.concat(returnRows);   // 2026-11-30 반입 행 포함(음수 → 출하 통계 상계)
+      var shipDate = allRows.length > 0 ? allRows[0].ship_date : new Date().toISOString().slice(0, 10);
       var totalQty = 0, totalAmt = 0;
-      for (var q = 0; q < parsedRows.length; q++) { totalQty += parsedRows[q].quantity; totalAmt += parsedRows[q].total_amount; }
+      for (var q = 0; q < allRows.length; q++) { totalQty += allRows[q].quantity; totalAmt += allRows[q].total_amount; }
 
       supabase.from('inventory_shipments').insert({
         ship_date: shipDate, upload_file_name: uploadedFile ? uploadedFile.name : '',
-        total_rows: parsedRows.length, total_quantity: totalQty, total_amount: totalAmt,
+        total_rows: allRows.length, total_quantity: totalQty, total_amount: totalAmt,
         status: 'processed', uploaded_by: 'system', processed_at: new Date().toISOString()
       }).select().then(function(shipRes) {
         if (shipRes.error) { hideLoading(); showToast('오류: ' + shipRes.error.message); return; }
@@ -1244,6 +1307,35 @@
           })(matchResults[i]);
         }
 
+        // 2026-11-30 반입 행: 출하내역에 음수로 기록(상계·중복방지) + 반품이면 입고대기 등록(반품-검사대기)
+        var retPlan = 0, retApplied = 0;
+        for (var ri = 0; ri < returnRows.length; ri++) {
+          (function(row) {
+            var isRet = row.ret_mode === 'return';
+            tasks.push({ kind: 'item', label: row.product_code + '(반입)', run: function() {
+              return supabase.from('inventory_shipment_items').insert({
+                shipment_id: shipId, ship_date: row.ship_date, ship_no: row.ship_no,
+                customer: row.customer, destination: row.destination, product_code: row.product_code,
+                ecount_code: row.ecount_code, product_name: row.product_name, quantity: row.quantity,
+                unit_price: row.unit_price, supply_amount: row.supply_amount, vat: row.vat,
+                total_amount: row.total_amount, lot_no_record: row.lot_no_record,
+                remark1: row.remark1, remark2: row.remark2, match_status: isRet ? 'return' : 'return_manual'
+              });
+            }});
+            if (!isRet) return;
+            retPlan++;
+            tasks.push({ kind: 'return', label: row.product_code + '(입고대기)', run: function() {
+              return supabase.from('inventory_lots').insert({
+                product_code: row.product_code, product_name: row.product_name,
+                lot_no: returnLotNo(row), quantity: Math.abs(row.quantity), initial_quantity: Math.abs(row.quantity),
+                status: 'waiting', source_type: 'return',
+                note: '반품-검사대기 · ' + row.customer + (row.destination ? '(' + row.destination + ')' : '') + ' · 전표 ' + row.ship_date + (row.ship_no ? '-' + row.ship_no : '') + (row.lot_no_record ? ' · LOT기록 ' + row.lot_no_record : ''),
+                created_by: 'system'
+              }).select('id');
+            }});
+          })(returnRows[ri]);
+        }
+
         // 슬롯당 최종 UPDATE 1건만 실행 목록에 추가 (경합 불가능)
         Object.keys(slotFinal).forEach(function(sid) {
           var sf = slotFinal[sid];
@@ -1271,6 +1363,10 @@
                 if (r && r.data && r.data.length > 0) slotApplied++;
                 else errList.push('slot ' + t.label + ': 반영 0건(권한 또는 슬롯ID 불일치)');
               }
+              if (t.kind === 'return') {   // 2026-11-30
+                if (r && r.data && r.data.length > 0) retApplied++;
+                else errList.push('return ' + t.label + ': 입고대기 등록 0건(권한 확인)');
+              }
             }
             done += chunk.length;
             runBatch(start + BATCH);
@@ -1282,10 +1378,10 @@
             showToast('출고 처리 중 ' + errList.length + '건 실패: ' + errList[0]);
             console.error('출고 실패 상세:', errList);
           }
-          var okAll = errList.length === 0 && slotApplied === slotPlanCount;
+          var okAll = errList.length === 0 && slotApplied === slotPlanCount && retApplied === retPlan;
           var h = '<div class="complete-area"><div class="complete-icon">' + (okAll ? '&#10004;' : '&#9888;') + '</div>';
           h += '<div class="complete-title">' + (okAll ? '출고 처리 완료!' : '출고 처리 일부 실패') + '</div>';
-          h += '<div class="complete-sub">출하 ID: #' + shipId + ' · 슬롯 차감 ' + slotApplied + '/' + slotPlanCount + '건 반영' + (errList.length ? ' · 실패 ' + errList.length + '건(콘솔 확인)' : '') + '</div></div>';
+          h += '<div class="complete-sub">출하 ID: #' + shipId + ' · 슬롯 차감 ' + slotApplied + '/' + slotPlanCount + '건 반영' + (returnRows.length ? ' · 반입 ' + returnRows.length + '건 기록 · 입고대기 등록 ' + retApplied + '/' + retPlan + '건' : '') + (errList.length ? ' · 실패 ' + errList.length + '건(콘솔 확인)' : '') + '</div></div>';
           h += '<div class="action-bar"><button class="action-btn primary" onclick="renderOutbound()">새 출고</button>';
           h += '<button class="action-btn secondary" onclick="switchTab(\'history\')">처리이력</button></div>';
           document.getElementById('tabContent').innerHTML = h;

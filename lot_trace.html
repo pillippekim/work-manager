@@ -320,7 +320,7 @@
           s += '<div class="kv" style="margin-bottom:8px;"><div><div class="lbl">재고 LOT</div><div class="val">#' + l.id + ' · ' + statusKo(l.status) + (l.stocked_at ? ' · 입고 ' + fmtKst(l.stocked_at, true) : '') + '</div></div>'
             + '<div><div class="lbl">위치</div><div class="val">' + esc(locLabel(l)) + '</div></div>'
             + '<div><div class="lbl">수량</div><div class="val">' + (l.quantity || 0).toLocaleString() + ' / ' + (l.initial_quantity || 0).toLocaleString() + '</div></div>'
-            + '<div><div class="lbl">출처</div><div class="val">' + esc({ manual: '수동', excel: '엑셀', packaging: '포장일지' }[l.source_type] || l.source_type || '-') + '</div></div></div>';
+            + '<div><div class="lbl">출처</div><div class="val">' + esc({ manual: '수동', excel: '엑셀', packaging: '포장일지', 'return': '고객 반품' }[l.source_type] || l.source_type || '-') + '</div></div></div>';
           var others = splitLots(l.lot_no).filter(function(x) { return x !== L; });
           if (others.length) s += '<div style="font-size:12px;color:#6b7280;margin-bottom:6px;">같은 재고 LOT에 묶인 성형 LOT ' + others.length + '개: ' + others.map(function(x) { return '<a href="#" onclick="go(\'' + esc(x) + '\');return false;">' + esc(x) + '</a>'; }).join(' · ') + '</div>';
         });
