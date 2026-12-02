@@ -1260,40 +1260,50 @@ async function renderCoating(rows){
   if (!rows.length){ body.innerHTML = '<div class="empty-msg">해당 기간에 제출된 도포 작업일지가 없습니다.</div>'; return; }
   await loadProducts();
 
-  var bySabun = {}, byType = {}, byWorker = {}, totalQty = 0, totalDef = 0;
+  // 2026-12-02 사용자 요청: 총 작업수량은 사번별 — 같은 사번의 1차·2차 약칠은 같은 제품이므로 작업유형별 합계 중 큰 값만 (503100 1차 2,000 + 2차 2,000 → 2,000)
+  //  · 품목별(1)·작업자별(3)·상단 카드: 중복 제외 수량(qty) + 횟수 합계(pass) 함께 보관 / 작업유형별(2)·불량률: 도포 횟수 기준 그대로
+  var bySabun = {}, byType = {}, byWorker = {}, passQty = 0, totalDef = 0;
   rows.forEach(function(r){
     var q = r.total_qty || 0, d = r.defect_qty || 0;
-    totalQty += q; totalDef += d;
+    passQty += q; totalDef += d;
     var sb = r.worker_id || '(사번미입력)';
-    if (!bySabun[sb]) bySabun[sb] = { qty:0, def:0, cnt:0, workers:{}, types:{}, rows:[] };
+    if (!bySabun[sb]) bySabun[sb] = { qty:0, pass:0, def:0, cnt:0, workers:{}, types:{}, typeQty:{}, rows:[] };
     var g = bySabun[sb];
-    g.qty += q; g.def += d; g.cnt++; g.rows.push(r);
+    g.pass += q; g.def += d; g.cnt++; g.rows.push(r);
     if (r.worker_name) g.workers[r.worker_name] = 1;
-    if (r.work_type) g.types[r.work_type] = 1;
     var t = r.work_type || '(유형미지정)';
+    if (r.work_type) g.types[r.work_type] = 1;
+    g.typeQty[t] = (g.typeQty[t] || 0) + q;
     if (!byType[t]) byType[t] = { qty:0, def:0, cnt:0, sabuns:{} };
     byType[t].qty += q; byType[t].def += d; byType[t].cnt++; byType[t].sabuns[sb] = 1;
     var w = r.worker_name || '(미지정)';
-    if (!byWorker[w]) byWorker[w] = { qty:0, def:0, cnt:0 };
-    byWorker[w].qty += q; byWorker[w].def += d; byWorker[w].cnt++;
+    if (!byWorker[w]) byWorker[w] = { qty:0, pass:0, def:0, cnt:0, sabunType:{} };
+    byWorker[w].pass += q; byWorker[w].def += d; byWorker[w].cnt++;
+    if (!byWorker[w].sabunType[sb]) byWorker[w].sabunType[sb] = {};
+    byWorker[w].sabunType[sb][t] = (byWorker[w].sabunType[sb][t] || 0) + q;
   });
+  var maxOf = function(o){ var m = 0; Object.keys(o).forEach(function(k){ if (o[k] > m) m = o[k]; }); return m; };
+  var totalQty = 0;
+  Object.keys(bySabun).forEach(function(sb){ bySabun[sb].qty = maxOf(bySabun[sb].typeQty); totalQty += bySabun[sb].qty; });
+  Object.keys(byWorker).forEach(function(w){ var g = byWorker[w]; g.qty = 0; Object.keys(g.sabunType).forEach(function(sb){ g.qty += maxOf(g.sabunType[sb]); }); });
   var sabuns = Object.keys(bySabun).sort(function(a,b){ return bySabun[b].qty - bySabun[a].qty; });
   var types = Object.keys(byType).sort(function(a,b){ return byType[b].qty - byType[a].qty; });
   var workers = Object.keys(byWorker).sort(function(a,b){ return byWorker[b].qty - byWorker[a].qty; });
-  var defRate = totalQty > 0 ? (Math.round(totalDef/totalQty*10000)/100) : 0;
+  var defRate = passQty > 0 ? (Math.round(totalDef/passQty*10000)/100) : 0;   // 불량률은 도포 횟수 기준
+  var passNote = function(g){ return g.pass !== g.qty ? '<div style="font-size:10px;color:#98a0b0;font-weight:400">횟수 합계 '+num(g.pass)+'</div>' : ''; };
 
   var h = '';
   h += '<div class="sum-grid">'
-    + '<div class="sum-card"><div class="n">'+num(totalQty)+'</div><div class="l">총 작업수량</div></div>'
+    + '<div class="sum-card"><div class="n">'+num(totalQty)+'</div><div class="l">총 작업수량 <span style="color:#98a0b0">(사번별 · 1·2차 중복 제외'+(passQty !== totalQty ? ' · 횟수 합계 '+num(passQty) : '')+')</span></div></div>'
     + '<div class="sum-card"><div class="n" style="color:'+(totalDef>0?'#dc2626':'#222')+'">'+num(totalDef)+'</div><div class="l">불량</div></div>'
-    + '<div class="sum-card"><div class="n" style="color:'+(totalDef>0?'#dc2626':'#222')+'">'+defRate+'%</div><div class="l">불량률</div></div>'
+    + '<div class="sum-card"><div class="n" style="color:'+(totalDef>0?'#dc2626':'#222')+'">'+defRate+'%</div><div class="l">불량률 <span style="color:#98a0b0">(도포 횟수 기준)</span></div></div>'
     + '<div class="sum-card"><div class="n">'+num(sabuns.length)+'</div><div class="l">품목(사번) 수</div></div>'
     + '<div class="sum-card"><div class="n">'+num(workers.length)+'</div><div class="l">투입 작업자</div></div>'
     + '</div>';
 
   /* 1. 품목별 도포 실적 */
   h += '<h2 class="sec">1. 품목(사번)별 도포 실적 <span style="font-weight:400;font-size:11px;color:#98a0b0">— 행 클릭 시 상세</span></h2>';
-  h += '<table class="rp"><tr><th style="width:74px">사번</th><th style="width:108px">품번</th><th>품명</th><th style="width:100px">작업자</th><th style="width:120px">작업유형</th><th style="width:80px">총수량</th><th style="width:54px">불량</th><th style="width:46px">건수</th><th style="width:26px"></th></tr>';
+  h += '<table class="rp"><tr><th style="width:74px">사번</th><th style="width:108px">품번</th><th>품명</th><th style="width:100px">작업자</th><th style="width:120px">작업유형</th><th style="width:80px">총수량<div style="font-size:9px;font-weight:400;color:#98a0b0">중복 제외</div></th><th style="width:54px">불량</th><th style="width:46px">건수</th><th style="width:26px"></th></tr>';
   sabuns.forEach(function(sb, i){
     var g = bySabun[sb];
     var prod = PRODUCTS[sb] || { partNo:'-', partName:'-' };
@@ -1301,7 +1311,7 @@ async function renderCoating(rows){
       + '<td>'+esc(sb)+'</td><td>'+esc(prod.partNo||'-')+'</td><td class="left">'+esc(prod.partName||'-')+'</td>'
       + '<td style="font-size:11px">'+esc(Object.keys(g.workers).join(', ')||'-')+'</td>'
       + '<td style="font-size:11px" class="left">'+esc(Object.keys(g.types).join(' · ')||'-')+'</td>'
-      + '<td class="right" style="font-weight:700">'+num(g.qty)+'</td>'
+      + '<td class="right" style="font-weight:700">'+num(g.qty)+passNote(g)+'</td>'
       + '<td style="color:'+(g.def>0?'#dc2626':'#999')+'">'+num(g.def)+'</td>'
       + '<td>'+num(g.cnt)+'</td>'
       + '<td class="arrow" id="ar-ct'+i+'">▼</td></tr>';
@@ -1329,10 +1339,10 @@ async function renderCoating(rows){
 
   /* 3. 작업자별 실적 */
   h += '<h2 class="sec">3. 작업자별 실적</h2>';
-  h += '<table class="rp" style="max-width:480px"><tr><th>작업자</th><th style="width:86px">총수량</th><th style="width:64px">불량</th><th style="width:60px">건수</th></tr>';
+  h += '<table class="rp" style="max-width:480px"><tr><th>작업자</th><th style="width:86px">총수량<div style="font-size:9px;font-weight:400;color:#98a0b0">중복 제외</div></th><th style="width:64px">불량</th><th style="width:60px">건수</th></tr>';
   workers.forEach(function(w){
     var g = byWorker[w];
-    h += '<tr><td>'+esc(w)+'</td><td class="right">'+num(g.qty)+'</td>'
+    h += '<tr><td>'+esc(w)+'</td><td class="right">'+num(g.qty)+passNote(g)+'</td>'
       + '<td style="color:'+(g.def>0?'#dc2626':'#999')+'">'+num(g.def)+'</td><td>'+num(g.cnt)+'</td></tr>';
   });
   h += '</table>';
@@ -1356,15 +1366,15 @@ async function renderCoating(rows){
   body.innerHTML = h;
 
   /* 엑셀 */
-  var sh1 = [['사번','품번','품명','작업자','작업유형','총수량','불량','건수']];
+  var sh1 = [['사번','품번','품명','작업자','작업유형','총수량(중복 제외)','도포 횟수 합계','불량','건수']];
   sabuns.forEach(function(sb){
     var g=bySabun[sb], prod=PRODUCTS[sb]||{partNo:'',partName:''};
-    sh1.push([sb, prod.partNo, prod.partName, Object.keys(g.workers).join(', '), Object.keys(g.types).join(' · '), g.qty, g.def, g.cnt]);
+    sh1.push([sb, prod.partNo, prod.partName, Object.keys(g.workers).join(', '), Object.keys(g.types).join(' · '), g.qty, g.pass, g.def, g.cnt]);
   });
   var sh2 = [['작업유형','총수량','불량','건수','품목 수']];
   types.forEach(function(t){ var g=byType[t]; sh2.push([t, g.qty, g.def, g.cnt, Object.keys(g.sabuns).length]); });
-  var sh3 = [['작업자','총수량','불량','건수']];
-  workers.forEach(function(w){ var g=byWorker[w]; sh3.push([w, g.qty, g.def, g.cnt]); });
+  var sh3 = [['작업자','총수량(중복 제외)','도포 횟수 합계','불량','건수']];
+  workers.forEach(function(w){ var g=byWorker[w]; sh3.push([w, g.qty, g.pass, g.def, g.cnt]); });
   var sh4 = [['일자','사번','품번','품명','작업유형','라인당 수량','라인 수','총수량','불량','작업자','비고']];
   rows.forEach(function(r){
     var prod = PRODUCTS[r.worker_id]||{partNo:'',partName:''};
