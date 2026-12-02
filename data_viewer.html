@@ -1483,14 +1483,18 @@ function renderStats() {
     `;
   } else if (currentProcess === '도포') {
     const coat = cachedData.도포 || [];
-    const totalQty = coat.reduce((s,r)=>s+(r.total_qty||0),0);
+    const passQty = coat.reduce((s,r)=>s+(r.total_qty||0),0);   // 도포 횟수(1차+2차) 기준 합계
+    // 2026-12-02 사용자 요청: 총 작업수량은 사번별로 계산 — 같은 사번의 1차·2차 약칠은 같은 제품이므로 작업종류별 합계 중 큰 값만 (503100 1차 2,000 + 2차 2,000 → 2,000)
+    const bySabun = {};
+    coat.forEach(r => { const k = String(r.worker_id||'').trim(), t = String(r.work_type||'').trim(); if (!bySabun[k]) bySabun[k] = {}; bySabun[k][t] = (bySabun[k][t]||0) + (r.total_qty||0); });
+    const totalQty = Object.keys(bySabun).reduce((s,k) => s + Math.max(0, ...Object.values(bySabun[k])), 0);
     const totalDefect = coat.reduce((s,r)=>s+(r.defect_qty||0),0);
-    const defectRate = totalQty > 0 ? ((totalDefect/totalQty)*100).toFixed(1) : '0.0';
+    const defectRate = passQty > 0 ? ((totalDefect/passQty)*100).toFixed(1) : '0.0';   // 불량률은 도포 횟수 기준 유지
     statsEl.innerHTML = `
       <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-label">도포 건수</div><div class="stat-num blue">${coat.length} <span class="stat-unit">건</span></div></div>
-      <div class="stat-card"><div class="stat-icon">🎨</div><div class="stat-label">총 작업수량</div><div class="stat-num green">${totalQty.toLocaleString()} <span class="stat-unit">EA</span></div></div>
+      <div class="stat-card"><div class="stat-icon">🎨</div><div class="stat-label">총 작업수량 <span style="font-weight:400;color:#999">(사번별 · 1·2차 중복 제외)</span></div><div class="stat-num green">${totalQty.toLocaleString()} <span class="stat-unit">EA</span></div>${passQty !== totalQty ? `<div style="font-size:11px;color:#999;margin-top:2px">도포 횟수 합계 ${passQty.toLocaleString()} EA</div>` : ''}</div>
       <div class="stat-card"><div class="stat-icon">⚠️</div><div class="stat-label">불량수량</div><div class="stat-num red">${totalDefect.toLocaleString()} <span class="stat-unit">EA</span></div></div>
-      <div class="stat-card"><div class="stat-icon">📊</div><div class="stat-label">불량률</div><div class="stat-num">${defectRate} <span class="stat-unit">%</span></div></div>
+      <div class="stat-card"><div class="stat-icon">📊</div><div class="stat-label">불량률 <span style="font-weight:400;color:#999">(도포 횟수 기준)</span></div><div class="stat-num">${defectRate} <span class="stat-unit">%</span></div></div>
     `;
   } else if (currentProcess === '2차가류') {
     const totalInput = pc.reduce((s,r)=>s+(r.input_qty||0),0);
