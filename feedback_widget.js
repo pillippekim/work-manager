@@ -1,5 +1,8 @@
 /* =====================================================================
-   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-08 v5, 양 저장소 공통 파일)
+   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-08 v6, 양 저장소 공통 파일)
+   · v6: 요청자 알림 — 답변뿐 아니라 상태 변경(배포완료 등)도 배지에 셈(feedback.status_changed_at, 문의 관리에서 기록).
+         읽음은 DB(feedback.reply_seen_at)에 저장 → 태블릿·PC 어디서 봐도 같음(권한 없으면 브라우저 저장으로 폴백). 5분마다 다시 보고 새로 생기면 토스트 1회.
+         [내 요청] 목록에 아직 안 본 항목 NEW 표시
    · v5: 관리자(user_type admin/super) 알림 — 🎧 배지가 "미처리(접수) 문의 수"로 바뀌고 5분마다 다시 셈(화면이 보일 때만).
          새 문의가 늘어나면 토스트 1회(누르면 문의 관리로), 모달 상단에 "미처리 N건 · 문의 관리 열기" 줄, 포털 사이드바 '개선 요청 관리' 메뉴 옆 숫자(#sb-fb-cnt)
    · v4: 사진 첨부 3가지 추가 — 📷 카메라 바로 촬영(태블릿) · Ctrl+V 붙여넣기(PC 캡처) · 🖥 이 화면 캡처(vendor/html2canvas-1.4.1.min.js, 버튼 누를 때만 로드)
@@ -53,6 +56,9 @@
     fail:       { ko: '전송 실패: ',         id: 'Gagal: ',              en: 'Failed: ' },
     noMine:     { ko: '아직 보낸 요청이 없어요.', id: 'Belum ada laporan.', en: 'No requests yet.' },
     reply:      { ko: '답변',                id: 'Jawaban',              en: 'Reply' },
+    toastReply: { ko: '문의 답변 도착',       id: 'Ada jawaban',          en: 'Reply received' },
+    toastStatus:{ ko: '요청 상태 변경',       id: 'Status berubah',       en: 'Status updated' },
+    toastSub:   { ko: '누르면 [내 요청]이 열려요', id: 'Ketuk untuk membuka [Laporan saya]', en: 'Tap to open [My requests]' },
     noReply:    { ko: '(아직 답변 없음)',     id: '(belum ada jawaban)',  en: '(no reply yet)' },
     tooBig:     { ko: '이미지가 너무 큽니다(2MB 초과).', id: 'Gambar terlalu besar (>2MB).', en: 'Image too large (>2MB).' },
     notLogin:   { ko: '로그인 정보를 찾을 수 없어요. 다시 로그인해 주세요.', id: 'Belum login.', en: 'Not logged in.' }
@@ -73,6 +79,7 @@
     + '#fbw-badge{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:800;display:none;align-items:center;justify-content:center;box-sizing:border-box}'
     + '#fbw-badge.on{display:inline-flex}'
     + '#fbw-badge.adm{background:#ea580c}'
+    + '.fbw-new{display:inline-block;background:#dc2626;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:middle}'
     + '#fbw-admbar{display:none;align-items:center;gap:8px;padding:9px 14px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:12.5px;color:#9a3412;font-weight:600}#fbw-admbar.on{display:flex}#fbw-admbar a{margin-left:auto;color:#fff;background:#ea580c;padding:5px 10px;border-radius:6px;text-decoration:none;font-size:12px;white-space:nowrap}'
     + '#fbw-toast{position:fixed;right:18px;bottom:18px;z-index:100000;background:#1e293b;color:#fff;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:none;max-width:320px;line-height:1.4}#fbw-toast.on{display:block}#fbw-toast small{display:block;font-weight:400;opacity:.8;margin-top:2px}'
     + '@media (max-width:640px){#fbw-btn .lb{display:none}#fbw-btn{padding:5px 9px}}'
@@ -180,12 +187,56 @@
     document.getElementById('fbw-new').style.display = name === 'new' ? '' : 'none';
     document.getElementById('fbw-mine').style.display = name === 'mine' ? '' : 'none';
     document.getElementById('fbw-send').style.display = name === 'new' ? '' : 'none';
-    if (name === 'mine') { loadMine(); markSeen(); }
+    if (name === 'mine') { loadMine().then(markSeen); }   // v6: 목록을 그린 뒤 읽음 처리 (NEW 표시가 보이도록)
   }
   // ── 새 답변 배지: 마지막으로 [내 요청]을 본 시각 이후에 달린 답변 수 ──
   var _uidForSeen = null;
   function seenKey() { return 'fbw_seen_' + (_uidForSeen || 'x'); }
-  function markSeen() { try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch (e) {} if (!ADMIN) setBadge(0); }
+  // ── v6 요청자: 답변·상태변경 중 아직 안 본 것 ──
+  var _unseen = [], _userTimer = null;
+  function lastChange(x) { var a = x.replied_at || '', b = x.status_changed_at || ''; return a > b ? a : b; }
+  function isUnseen(x) {
+    var lc = lastChange(x); if (!lc) return false;
+    var seen = x.reply_seen_at || '';
+    if (!seen) { try { seen = localStorage.getItem(seenKey()) || ''; } catch (e) {} }   // DB 읽음이 없으면 브라우저 기록으로 폴백(구버전 호환)
+    return !seen || lc > seen;
+  }
+  async function loadUserUnseen(silent) {
+    try {
+      var u = await me(); if (!u) return;
+      var r = await client().from('feedback').select('id, status, replied_at, status_changed_at, reply_seen_at').eq('reporter_uid', u.uid).or('replied_at.not.is.null,status_changed_at.not.is.null').limit(100);
+      if (r.error || !r.data) return;
+      var prevIds = {}; _unseen.forEach(function (x) { prevIds[x.id] = lastChange(x); });
+      var now = r.data.filter(isUnseen);
+      if (!silent) {
+        var fresh = now.filter(function (x) { return prevIds[x.id] !== lastChange(x); });
+        if (fresh.length) {
+          fresh.sort(function (a, b) { return lastChange(b) > lastChange(a) ? 1 : -1; });
+          var f = fresh[0], st = STATUS[f.status] || STATUS['접수'];
+          var isReply = (f.replied_at || '') >= (f.status_changed_at || '');
+          toast((isReply ? '💬 ' + t('toastReply') : (f.status === '배포완료' ? '✅ ' : '🔔 ') + t('toastStatus')) + ' · #' + f.id + ' ' + (st[LANG] || st.ko) + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ')' : ''),
+                t('toastSub'), function () { ov.classList.add('show'); showTab('mine'); });
+        }
+      }
+      _unseen = now; setBadge(now.length);
+    } catch (e) {}
+  }
+  function startUserPoll() {
+    if (_userTimer) return;
+    _userTimer = setInterval(function () { if (document.visibilityState === 'visible') loadUserUnseen(false); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadUserUnseen(false); });
+  }
+  async function markSeen() {
+    try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch (e) {}
+    if (ADMIN) return;
+    var ids = _unseen.map(function (x) { return x.id; });
+    _unseen = []; setBadge(0);
+    if (!ids.length) return;
+    try {   // DB 에 읽음 저장 (요청자 본인 행만 — 권한이 없으면 0건이지만 브라우저 기록으로 동작)
+      var r = await client().from('feedback').update({ reply_seen_at: new Date().toISOString() }).in('id', ids).select('id');
+      if (r.error || !r.data || !r.data.length) console.warn('feedback reply_seen_at 저장 안 됨(권한?)', r.error);
+    } catch (e) {}
+  }
   function setBadge(n) { var b = document.getElementById('fbw-badge'); if (!b) return; b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('on', n > 0); }
   // ── v5 관리자: 미처리(접수) 문의 수 배지 + 5분 폴링 + 새 문의 토스트 ──
   var ADMIN = false, _admLast = null, _admTimer = null;
@@ -221,11 +272,7 @@
       var u = await me(); if (!u) return; _uidForSeen = u.uid;
       ADMIN = (u.user_type === 'admin' || u.user_type === 'super');
       if (ADMIN) { await loadAdminCount(true); startAdminPoll(); return; }   // v5: 관리자는 미처리 수 (본인 답변 배지는 [내 요청]에서 확인)
-      var since = ''; try { since = localStorage.getItem(seenKey()) || ''; } catch (e) {}
-      var q = client().from('feedback').select('id, replied_at').eq('reporter_uid', u.uid).not('replied_at', 'is', null).limit(100);
-      if (since) q = q.gt('replied_at', since);
-      var r = await q; if (r.error || !r.data) return;
-      setBadge(r.data.length);
+      await loadUserUnseen(true); startUserPoll();   // v6
     } catch (e) {}
   }
   function msg(text, kind) { var m = document.getElementById('fbw-msg'); m.textContent = text; m.className = 'fbw-msg' + (kind ? ' ' + kind : ''); }
@@ -351,13 +398,14 @@
     var box = document.getElementById('fbw-mine'); box.innerHTML = '<div style="color:#888;font-size:12px">...</div>';
     try {
       var u = await me(); if (!u) { box.innerHTML = '<div class="fbw-msg err">' + esc(t('notLogin')) + '</div>'; return; }
-      var r = await client().from('feedback').select('id, created_at, page, category, content, status, admin_reply, replied_at, screenshot').eq('reporter_uid', u.uid).order('created_at', { ascending: false }).limit(30);
+      var r = await client().from('feedback').select('id, created_at, page, category, content, status, admin_reply, replied_at, status_changed_at, reply_seen_at, screenshot').eq('reporter_uid', u.uid).order('created_at', { ascending: false }).limit(30);
       if (r.error) throw new Error(r.error.message);
       if (!r.data || !r.data.length) { box.innerHTML = '<div style="color:#888;font-size:12.5px;text-align:center;padding:20px">' + esc(t('noMine')) + '</div>'; return; }
       var h = '';
       r.data.forEach(function (x) {
         var s = STATUS[x.status] || STATUS['접수'];
-        h += '<div class="fbw-item"><div class="top"><span>#' + x.id + ' · ' + esc((x.created_at || '').slice(0, 10)) + ' · ' + esc(x.page || '') + ' · ' + esc(x.category) + '</span><span class="fbw-st" style="color:' + s.c + ';background:' + s.bg + '">' + esc(s[LANG] || s.ko) + '</span></div>'
+        var nw = isUnseen(x) ? '<span class="fbw-new">NEW</span>' : '';   // v6
+        h += '<div class="fbw-item"><div class="top"><span>#' + x.id + nw + ' · ' + esc((x.created_at || '').slice(0, 10)) + ' · ' + esc(x.page || '') + ' · ' + esc(x.category) + '</span><span class="fbw-st" style="color:' + s.c + ';background:' + s.bg + '">' + esc(s[LANG] || s.ko) + '</span></div>'
            + '<div class="txt">' + esc(x.content) + '</div>'
            + (x.screenshot ? '<div style="margin-top:4px"><a href="' + SU + '/storage/v1/object/public/' + BUCKET + '/' + esc(x.screenshot) + '" target="_blank" style="font-size:11px;color:#243bb2">📎 screenshot</a></div>' : '')
            + '<div class="rep">' + (x.admin_reply ? '<b>' + esc(t('reply')) + '</b> (' + esc((x.replied_at || '').slice(0, 10)) + ')<br>' + esc(x.admin_reply) : '<span style="color:#999">' + esc(t('noReply')) + '</span>') + '</div></div>';

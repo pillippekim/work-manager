@@ -183,6 +183,7 @@ async function saveItem(id){
   var x = rows.find(function(r){ return r.id===id; }) || {};
   var status = document.getElementById('dStatus').value, reply = document.getElementById('dReply').value.trim();
   var upd = { status: status };
+  if (status !== x.status) upd.status_changed_at = new Date().toISOString();   // 2026-12-08 요청자 알림용(배포완료 등)
   if (reply !== (x.admin_reply||'')) { upd.admin_reply = reply || null; upd.replied_by = me.name || null; upd.replied_at = reply ? new Date().toISOString() : null; }
   var r = await db.from('feedback').update(upd).eq('id', id).select('id');
   b.disabled = false;
