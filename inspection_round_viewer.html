@@ -157,6 +157,8 @@
       <input type="text" id="filterEquip" placeholder="설비명" style="width:100px;">
       <label>작성자</label>
       <input type="text" id="filterInsp" placeholder="작성자" style="width:100px;">
+      <label>사번</label>
+      <input type="text" id="filterSabun" placeholder="예) 503110" style="width:100px;" onkeydown="if(event.key==='Enter')loadData()"><!-- 2026-12-08 품번(사번) 검색 -->
       <button class="btn-search" onclick="loadData()">조회</button>
     </div>
 
@@ -244,23 +246,34 @@ function setPeriod(type, btn) {
 async function loadData() {
     var s = document.getElementById('startDate').value;
     var e = document.getElementById('endDate').value;
-    var q = 'order=equipment.desc,inspect_date.desc,face.asc';
+    var q = 'order=inspect_date.desc,equipment.asc,face.asc';   // 2026-12-08 사용자 요청: 일자별 → 설비별 순 (전: 설비 → 일자)
     if (s) q += '&inspect_date=gte.'+s;
     if (e) q += '&inspect_date=lte.'+e;
 
     var fEquip = document.getElementById('filterEquip').value.trim();
     var fInsp = document.getElementById('filterInsp').value.trim();
-    if (fEquip) q += '&equipment=ilike.*'+fEquip+'*';
-    if (fInsp) q += '&inspector=ilike.*'+fInsp+'*';
+    var fSabun = document.getElementById('filterSabun').value.trim();   // 2026-12-08 품번(사번) 검색 — 부분 일치
+    if (fEquip) q += '&equipment=ilike.*'+encodeURIComponent(fEquip)+'*';
+    if (fInsp) q += '&inspector=ilike.*'+encodeURIComponent(fInsp)+'*';
+    if (fSabun) q += '&sabun=ilike.*'+encodeURIComponent(fSabun)+'*';
 
     if (myInfo && myInfo.user_type === 'worker') {
         q += '&inspector=eq.'+encodeURIComponent(myInfo.name);
     }
 
     try {
-        var r = await fetch(SU+'/rest/v1/inspection_rounds?'+q, {headers: HR()});
-        allData = await r.json();
-        currentSort = { key: 'equipment', dir: 'desc' };
+        // 2026-12-08 PostgREST 는 한 번에 최대 1,000행만 주므로 1,000행씩 이어서 받음 (3개월 조회 시 뒷부분·엑셀 누락 원인)
+        allData = [];
+        for (var off = 0; ; off += 1000) {
+            var hd = HR(); hd['Range-Unit'] = 'items'; hd['Range'] = off + '-' + (off + 999);
+            var r = await fetch(SU+'/rest/v1/inspection_rounds?'+q, {headers: hd});
+            if (!r.ok && r.status !== 206) throw new Error('HTTP ' + r.status);
+            var part = await r.json();
+            if (!Array.isArray(part)) throw new Error(part && part.message || 'bad response');
+            allData = allData.concat(part);
+            if (part.length < 1000) break;
+        }
+        currentSort = { key: 'inspect_date', dir: 'desc' };
         renderTable();
         renderStats();
     } catch(err) {
