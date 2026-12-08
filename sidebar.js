@@ -284,7 +284,7 @@ function initSidebar() {
                     '<a class="nav-link' + usersActive + '" href="users.html"><span class="n-icon">👥</span>사용자 관리</a>' +
                     '<a class="nav-link' + permActive + '" href="permissions.html"><span class="n-icon">🔐</span>권한 관리</a>' +
                     '<a class="nav-link" href="audit.html"><span class="n-icon">📋</span>변경 이력</a>' +
-                    '<a class="nav-link' + fbActive + '" href="feedback_admin.html"><span class="n-icon">💬</span>개선 요청 관리</a>' + // 2026-11-04
+                    '<a class="nav-link' + fbActive + '" href="feedback_admin.html"><span class="n-icon">💬</span>개선 요청 관리<span id="sb-fb-cnt" style="display:none;margin-left:auto;background:#ea580c;color:#fff;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px"></span></a>' + // 2026-11-04 · 2026-12-08 미처리 수(feedback_widget 이 채움)
                 '</div>' +
             '</div>' +
         '</div>' +

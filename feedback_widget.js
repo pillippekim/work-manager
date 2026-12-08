@@ -1,5 +1,7 @@
 /* =====================================================================
-   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-11-11 v4, 양 저장소 공통 파일)
+   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-08 v5, 양 저장소 공통 파일)
+   · v5: 관리자(user_type admin/super) 알림 — 🎧 배지가 "미처리(접수) 문의 수"로 바뀌고 5분마다 다시 셈(화면이 보일 때만).
+         새 문의가 늘어나면 토스트 1회(누르면 문의 관리로), 모달 상단에 "미처리 N건 · 문의 관리 열기" 줄, 포털 사이드바 '개선 요청 관리' 메뉴 옆 숫자(#sb-fb-cnt)
    · v4: 사진 첨부 3가지 추가 — 📷 카메라 바로 촬영(태블릿) · Ctrl+V 붙여넣기(PC 캡처) · 🖥 이 화면 캡처(vendor/html2canvas-1.4.1.min.js, 버튼 누를 때만 로드)
          어떤 경로든 같은 축소 함수(긴 변 1280px·JPEG 0.8·2MB 제한)를 거침 → 저장 용량 정책 동일
    · auth_guard.js 가 로드하는 모든 페이지 상단 헤더(날짜/사용자 왼쪽)에 🎧 버튼 — 2026-11-04 v2: 우하단 떠 있는 버튼 → 헤더 고정(사용자 의견: 페이지 버튼 가림)
@@ -70,6 +72,9 @@
     + '#fbw-btn.fbw-fixed{position:fixed;top:10px;right:14px;z-index:99990;box-shadow:0 2px 8px rgba(0,0,0,.12)}'
     + '#fbw-badge{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:800;display:none;align-items:center;justify-content:center;box-sizing:border-box}'
     + '#fbw-badge.on{display:inline-flex}'
+    + '#fbw-badge.adm{background:#ea580c}'
+    + '#fbw-admbar{display:none;align-items:center;gap:8px;padding:9px 14px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:12.5px;color:#9a3412;font-weight:600}#fbw-admbar.on{display:flex}#fbw-admbar a{margin-left:auto;color:#fff;background:#ea580c;padding:5px 10px;border-radius:6px;text-decoration:none;font-size:12px;white-space:nowrap}'
+    + '#fbw-toast{position:fixed;right:18px;bottom:18px;z-index:100000;background:#1e293b;color:#fff;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:none;max-width:320px;line-height:1.4}#fbw-toast.on{display:block}#fbw-toast small{display:block;font-weight:400;opacity:.8;margin-top:2px}'
     + '@media (max-width:640px){#fbw-btn .lb{display:none}#fbw-btn{padding:5px 9px}}'
     + '@media print{#fbw-btn,#fbw-ov{display:none!important}}'
     + '#fbw-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99991;display:none;align-items:center;justify-content:center;padding:16px}'
@@ -110,6 +115,7 @@
   ov.innerHTML = ''
     + '<div id="fbw-box">'
     + '  <h3><span>' + esc(t('title')) + '</span><button type="button" id="fbw-x" aria-label="close">✕</button></h3>'
+    + '  <div id="fbw-admbar"><span>📥 <span id="fbw-admn">0</span>건 미처리 문의 (접수 상태)</span><a id="fbw-admlink" href="#">문의 관리 열기 →</a></div>'
     + '  <div class="fbw-tabs"><div class="fbw-tab on" data-tab="new">' + esc(t('tabNew')) + '</div><div class="fbw-tab" data-tab="mine">' + esc(t('tabMine')) + '</div></div>'
     + '  <div class="fbw-body" id="fbw-new">'
     + '    <div class="fbw-msg" id="fbw-msg"></div>'
@@ -179,11 +185,42 @@
   // ── 새 답변 배지: 마지막으로 [내 요청]을 본 시각 이후에 달린 답변 수 ──
   var _uidForSeen = null;
   function seenKey() { return 'fbw_seen_' + (_uidForSeen || 'x'); }
-  function markSeen() { try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch (e) {} setBadge(0); }
+  function markSeen() { try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch (e) {} if (!ADMIN) setBadge(0); }
   function setBadge(n) { var b = document.getElementById('fbw-badge'); if (!b) return; b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('on', n > 0); }
+  // ── v5 관리자: 미처리(접수) 문의 수 배지 + 5분 폴링 + 새 문의 토스트 ──
+  var ADMIN = false, _admLast = null, _admTimer = null;
+  var ADMIN_URL = SOURCE === 'portal' ? 'feedback_admin.html' : 'https://pillippekim.github.io/work-manager/feedback_admin.html';
+  function setAdminCount(n) {
+    var b = document.getElementById('fbw-badge'); if (b) { b.classList.add('adm'); b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('on', n > 0); b.title = '미처리 문의 ' + n + '건'; }
+    var bar = document.getElementById('fbw-admbar'); if (bar) { bar.classList.add('on'); document.getElementById('fbw-admn').textContent = String(n); document.getElementById('fbw-admlink').href = ADMIN_URL; }
+    var sb = document.getElementById('sb-fb-cnt'); if (sb) { sb.textContent = n > 0 ? String(n) : ''; sb.style.display = n > 0 ? '' : 'none'; }   // 포털 사이드바 메뉴 숫자
+  }
+  function toast(text, sub, onclick) {
+    var tt = document.getElementById('fbw-toast');
+    if (!tt) { tt = el('div', { id: 'fbw-toast' }); document.body.appendChild(tt); }
+    tt.innerHTML = esc(text) + (sub ? '<small>' + esc(sub) + '</small>' : '');
+    tt.onclick = function () { tt.classList.remove('on'); if (onclick) onclick(); };
+    tt.classList.add('on'); clearTimeout(tt._h); tt._h = setTimeout(function () { tt.classList.remove('on'); }, 10000);
+  }
+  async function loadAdminCount(silent) {
+    try {
+      var r = await client().from('feedback').select('id').eq('status', '접수').limit(500);
+      if (r.error || !r.data) return;
+      var n = r.data.length;
+      if (!silent && _admLast !== null && n > _admLast) toast('📥 새 문의 ' + (n - _admLast) + '건 접수', '미처리 ' + n + '건 · 누르면 문의 관리로', function () { location.href = ADMIN_URL; });
+      _admLast = n; setAdminCount(n);
+    } catch (e) {}
+  }
+  function startAdminPoll() {
+    if (_admTimer) return;
+    _admTimer = setInterval(function () { if (document.visibilityState === 'visible') loadAdminCount(false); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadAdminCount(false); });
+  }
   async function loadBadge() {
     try {
       var u = await me(); if (!u) return; _uidForSeen = u.uid;
+      ADMIN = (u.user_type === 'admin' || u.user_type === 'super');
+      if (ADMIN) { await loadAdminCount(true); startAdminPoll(); return; }   // v5: 관리자는 미처리 수 (본인 답변 배지는 [내 요청]에서 확인)
       var since = ''; try { since = localStorage.getItem(seenKey()) || ''; } catch (e) {}
       var q = client().from('feedback').select('id, replied_at').eq('reporter_uid', u.uid).not('replied_at', 'is', null).limit(100);
       if (since) q = q.gt('replied_at', since);
