@@ -304,7 +304,7 @@
       })();
       SUM['도포 (약칠)'] = (c.coat && c.coat.length) ? c.coat.map(function(r) { return esc(md(r.work_date)) + ' ' + esc((r.work_type || '').replace(/\s*\(.*\)/, '')) + ' ' + num(r.total_qty); }).join(' · ') + ' <span class="tag ok">' + c.coat.length + '건</span>' : '<span class="tag warn">도포 기록 없음</span>';
       SUM['인서트 부자재'] = lab && lab.insert_lot ? '<b>' + esc(lab.insert_lot) + '</b>' + (c.insertRow ? ' · ' + esc(c.insertRow.supplier || '-') + ' · ' + esc(c.insertRow.received_date) : ' · 입고 내역 없음') : '';
-      SUM['원자재 입고'] = c.cmbLot ? '<b>' + esc(c.cmbLot) + '</b>' + (c.cmbReceipt ? ' · ' + esc(c.cmbReceipt.supplier || '-') + ' · ' + esc(c.cmbReceipt.received_date) + (c.cmbReceipt.mfg_date ? ' · 제조 ' + esc(c.cmbReceipt.mfg_date) : '') : ' · <span class="tag warn">입고 내역 없음</span>')
+      SUM['원자재 입고'] = c.cmbLot ? '<b>' + esc(c.cmbLot) + '</b>' + (c.cmbReceipt ? ' · ' + esc(c.cmbReceipt.supplier || '-') + ' · ' + esc(c.cmbReceipt.received_date) + (c.cmbReceipt.mfg_date ? ' · 제조 ' + esc(c.cmbReceipt.mfg_date) : '') + expiryTag(c.cmbReceipt) : ' · <span class="tag warn">입고 내역 없음</span>')
                        : (lab && /^I/i.test(lab.batch_no || '') ? '위 구매 재료 = 원자재' : '<span class="tag gray">미연결</span>');
       stageSummaries = SUM;
 
@@ -415,10 +415,16 @@
       h += '</div>';
       document.getElementById('result').innerHTML = h;
     }
+    // 2026-12-08 유효일 표시: 지났으면 경고 (MES 입고 내역 유효일시 → material_receipts.expiry_date)
+    function expiryTag(r) {
+      if (!r || !r.expiry_date) return '';
+      var today = new Date().toISOString().slice(0, 10);
+      return ' · 유효 ' + esc(r.expiry_date) + (r.expiry_date < today ? ' <span class="tag warn">기한 경과</span>' : '');
+    }
     function receiptBlock(r, lotId) {
       if (!r) return '<div class="miss"><span class="tag warn">입고 내역 없음</span> <b>' + esc(lotId) + '</b> — 원자재 입고 내역 업로드 범위에 없어요. (해당 입고일 파일을 올리면 채워짐)</div>';
       return '<div class="kv"><div><div class="lbl">입고 LOT</div><div class="val">' + esc(r.lot_id) + '</div></div><div><div class="lbl">거래처 · 입고일</div><div class="val">' + esc(r.supplier || '-') + ' · ' + esc(r.received_date) + '</div></div>'
-        + '<div><div class="lbl">품명 · 수량</div><div class="val">' + esc(r.item_name || '-') + ' · ' + num(r.quantity) + ' ' + esc(r.unit || '') + '</div></div><div><div class="lbl">제조일 · 창고</div><div class="val">' + esc(r.mfg_date || '미입력') + ' · ' + esc(r.warehouse || '-') + '</div></div></div>'
+        + '<div><div class="lbl">품명 · 수량</div><div class="val">' + esc(r.item_name || '-') + ' · ' + num(r.quantity) + ' ' + esc(r.unit || '') + '</div></div><div><div class="lbl">제조일 · 유효일 · 창고</div><div class="val">' + esc(r.mfg_date || '미입력') + ' · ' + esc(r.expiry_date || '미입력') + expiryTag(r) + ' · ' + esc(r.warehouse || '-') + '</div></div></div>'
         + '<div style="margin-top:6px;"><a href="#" class="btn" onclick="go(\'' + esc(r.lot_id) + '\');return false;">이 입고 LOT 정추적</a></div>';
     }
     var stageSummaries = {};
@@ -512,7 +518,7 @@
       } else {
         var r = c.head;
         headHtml = '<div class="lbl">검색 LOT</div><div style="font-size:20px;font-weight:700;letter-spacing:.03em;">' + esc(X) + '</div>'
-          + (r ? '<div class="lbl" style="margin-top:2px;">입고 LOT · ' + esc(r.received_date) + ' · ' + esc(r.supplier || '-') + ' · ' + esc(r.item_name || '-') + ' · ' + num(r.quantity) + ' ' + esc(r.unit || '') + (r.mfg_date ? ' · 제조 ' + esc(r.mfg_date) : '') + '</div>'
+          + (r ? '<div class="lbl" style="margin-top:2px;">입고 LOT · ' + esc(r.received_date) + ' · ' + esc(r.supplier || '-') + ' · ' + esc(r.item_name || '-') + ' · ' + num(r.quantity) + ' ' + esc(r.unit || '') + (r.mfg_date ? ' · 제조 ' + esc(r.mfg_date) : '') + expiryTag(r) + '</div>'
                  : '<div class="lbl" style="margin-top:2px;"><span class="tag warn">입고 내역 없음</span> 업로드 범위에 없는 입고 LOT 이에요</div>')
           + '<div style="margin-top:10px;font-size:12.5px;">' + (c.mesMix && c.mesMix.length
               ? '<span class="lbl">이 재료가 들어간 혼련 배치</span> ' + c.mesMix.map(function(m) { return '<a href="#" onclick="go(\'' + esc(m.batch_no) + '\');return false;"><b>' + esc(m.batch_no) + '</b></a><span style="color:#6b7280">(' + esc(md(m.work_date)) + ')</span>'; }).join(' · ')

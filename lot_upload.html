@@ -273,7 +273,8 @@
         lot: colIndex(H, ['LotID', 'Lot ID', 'LOT']), date: colIndex(H, ['입고일자']), supplier: colIndex(H, ['거래처']), item: colIndex(H, ['사번']),
         cpn: colIndex(H, ['고객품번']), car: colIndex(H, ['차종']), name: colIndex(H, ['품명']), qty: colIndex(H, ['입고수량']), unit: colLike(H, '단위'),
         remark: colIndex(H, ['비고']), rtype: colIndex(H, ['입고구분']), wh: colIndex(H, ['입고후창고']), recv: colIndex(H, ['입고처명']),
-        ono: colIndex(H, ['발주번호']), oname: colIndex(H, ['발주명']), rno: colIndex(H, ['입고번호']), mfg: colLike(H, '제조일')
+        ono: colIndex(H, ['발주번호']), oname: colIndex(H, ['발주명']), rno: colIndex(H, ['입고번호']), mfg: colLike(H, '제조일'),
+        exp: colLike(H, '유효일')   // 2026-12-08 유효일시 (MES 12/1 부터 기재)
       };
       // '입고\n단위' 처럼 줄바꿈 포함 헤더 → 화폐단위와 구분
       var hc = H.map(norm); for (var j = 0; j < hc.length; j++) if (hc[j] === '입고단위') C.unit = j;
@@ -294,13 +295,15 @@
           quantity: parseNum(r[C.qty]), unit: str(r[C.unit]), receipt_type: str(r[C.rtype]), warehouse: str(r[C.wh]), receiver: str(r[C.recv]),
           order_no: str(r[C.ono]), order_name: str(r[C.oname]), remark: str(r[C.remark]), receipt_no: str(r[C.rno]),
           mfg_date: C.mfg >= 0 ? parseDate(r[C.mfg]) : null,
+          expiry_date: C.exp >= 0 ? parseDate(r[C.exp]) : null,   // 2026-12-08
           raw: rawObj, uploaded_by: ME.name || null
         });
       }
       var colInfo = [
         ['LotID', '→ 입고 LOT (필수)', C.lot >= 0], ['입고일자 · 거래처', '→ 공급사 · 입고일', C.date >= 0 && C.supplier >= 0],
         ['사번', '→ 쓰이는 제품 (여러 개면 콤마로 분리)', C.item >= 0], ['품명 · 입고수량 · 단위 · 입고후창고', '→ 재료 정보', C.name >= 0 && C.qty >= 0],
-        ['제조일자', C.mfg >= 0 ? '→ 인식됨' : '열 없음 · 생기면 자동', true]
+        ['제조일시', C.mfg >= 0 ? '→ 인식됨 (제조일)' : '열 없음 · 생기면 자동', true],
+        ['유효일시', C.exp >= 0 ? '→ 인식됨 (유효일) · 이미 등록된 LOT 도 비어 있으면 보완' : '열 없음 · 생기면 자동', true]   // 2026-12-08
       ];
       return { kind: 'receipts', rows: rows, stats: stats, colInfo: colInfo };
     }
@@ -313,16 +316,27 @@
       var existing = {};
       var chunks = []; for (var i = 0; i < keys.length; i += 200) chunks.push(keys.slice(i, i + 200));
       var p = Promise.resolve();
+      var selCols = res.kind === 'labels' ? keyCol : 'lot_id, mfg_date, expiry_date';   // 2026-12-08 입고: 제조/유효일 보완 판단용
       chunks.forEach(function(ch) {
         p = p.then(function() {
-          return supabase.from(table).select(keyCol).in(keyCol, ch).then(function(q) {
+          return supabase.from(table).select(selCols).in(keyCol, ch).then(function(q) {
             if (q.error) throw new Error('기존 등록분 조회 실패: ' + q.error.message);
-            (q.data || []).forEach(function(x) { existing[x[keyCol]] = true; });
+            (q.data || []).forEach(function(x) { existing[x[keyCol]] = x; });
           });
         });
       });
       p.then(function() {
-        res.rows.forEach(function(r) { if (!r._skip && existing[r[keyCol]]) r._skip = 'DUP'; });
+        res.rows.forEach(function(r) {
+          if (r._skip || !existing[r[keyCol]]) return;
+          r._skip = 'DUP';
+          // 2026-12-08 이미 등록된 입고 LOT 인데 파일에는 제조/유효일이 있고 DB 는 비어 있으면 → 그 두 칸만 보완
+          if (res.kind === 'receipts') {
+            var ex = existing[r[keyCol]], fill = {};
+            if (r.mfg_date && !ex.mfg_date) fill.mfg_date = r.mfg_date;
+            if (r.expiry_date && !ex.expiry_date) fill.expiry_date = r.expiry_date;
+            if (Object.keys(fill).length) { r._skip = 'FILL'; r._fill = fill; }
+          }
+        });
         return res.kind === 'labels' ? matchMolding(res) : null;
       }).then(function() {
         hideLoading(); parsed = res; renderPreview();
@@ -348,7 +362,8 @@
     function renderPreview() {
       var res = parsed, rows = res.rows, st = res.stats;
       var nNew = rows.filter(function(r) { return !r._skip; }).length;
-      var nDup = rows.filter(function(r) { return r._skip === 'DUP'; }).length;
+      var nDup = rows.filter(function(r) { return r._skip === 'DUP' || r._skip === 'FILL'; }).length;
+      var nFill = rows.filter(function(r) { return r._skip === 'FILL'; }).length;   // 2026-12-08
       document.getElementById('previewBox').style.display = '';
       document.getElementById('previewTitle').textContent = '업로드 전 검토 — ' + res.fileName;
       var sb = '<div class="lu-stat"><div class="l">읽은 행</div><div class="n">' + st.read.toLocaleString() + '</div></div>';
@@ -376,19 +391,19 @@
             + '<td>' + statusTag(r) + '</td></tr>';
         });
       } else {
-        hh = '<tr><th>LotID</th><th>입고일</th><th>거래처</th><th>사번</th><th>품명</th><th style="text-align:right">수량</th><th>단위</th><th>창고</th><th>제조일</th><th>상태</th></tr>';
+        hh = '<tr><th>LotID</th><th>입고일</th><th>거래처</th><th>사번</th><th>품명</th><th style="text-align:right">수량</th><th>단위</th><th>창고</th><th>제조일</th><th>유효일</th><th>상태</th></tr>';
         shown.forEach(function(r) {
           bb += '<tr' + (r._skip ? ' class="skip"' : '') + '><td><b>' + esc(r.lot_id) + '</b></td><td>' + esc(r.received_date || '-') + '</td><td>' + esc(r.supplier || '-') + '</td>'
             + '<td>' + esc(r.item_code || '-') + '</td><td>' + esc(r.item_name || '-') + '</td>'
             + '<td style="text-align:right">' + (r.quantity != null ? r.quantity.toLocaleString() : '-') + '</td><td>' + esc(r.unit || '-') + '</td><td>' + esc(r.warehouse || '-') + '</td>'
-            + '<td>' + esc(r.mfg_date || '-') + '</td><td>' + statusTag(r) + '</td></tr>';
+            + '<td>' + esc(r.mfg_date || '-') + '</td><td>' + esc(r.expiry_date || '-') + '</td><td>' + statusTag(r) + '</td></tr>';
         });
       }
-      if (rows.length > shown.length) bb += '<tr><td colspan="10" style="color:#6b7280">… 외 ' + (rows.length - shown.length) + '행 (등록에는 모두 포함)</td></tr>';
+      if (rows.length > shown.length) bb += '<tr><td colspan="11" style="color:#6b7280">… 외 ' + (rows.length - shown.length) + '행 (등록에는 모두 포함)</td></tr>';
       document.getElementById('previewHead').innerHTML = hh;
       document.getElementById('previewBody').innerHTML = bb;
       document.getElementById('btnCommit').textContent = nNew + '건 등록';
-      document.getElementById('btnCommit').disabled = nNew === 0;
+      document.getElementById('btnCommit').disabled = (nNew + nFill) === 0;
       document.getElementById('commitHint').textContent = res.kind === 'labels'
         ? '"일지 없음" 건도 등록되며, 성형 일지가 나중에 들어오면 추적 화면에서 자동으로 이어져요.' : '';
       document.getElementById('colBox').innerHTML = res.colInfo.map(function(c) {
@@ -398,6 +413,7 @@
     function statusTag(r) {
       if (r._skip === 'PL') return '<span class="tag gray">작업지시 → 제외</span>';
       if (r._skip === 'DUP') return '<span class="tag gray">이미 등록</span>';
+      if (r._skip === 'FILL') return '<span class="tag warn">이미 등록 · 제조/유효일 보완</span>';   // 2026-12-08
       if (r._skip === 'BAD') return '<span class="tag err">날짜 없음 → 제외</span>';
       if (parsed.kind === 'labels') return r._match ? '<span class="tag ok">일지 일치</span>' : '<span class="tag warn">일지 없음</span>';
       return '<span class="tag ok">신규</span>';
@@ -416,10 +432,11 @@
       var live = res.rows.filter(function(r) { return !r._skip; }).map(function(r) {
         var o = {}; Object.keys(r).forEach(function(k) { if (k.charAt(0) !== '_') o[k] = r[k]; }); return o;
       });
-      if (!live.length) return;
+      var fills = res.rows.filter(function(r) { return r._skip === 'FILL'; });   // 2026-12-08 제조/유효일 보완
+      if (!live.length && !fills.length) return;
       document.getElementById('btnCommit').disabled = true;
       showLoading('등록 중... 0 / ' + live.length);
-      var done = 0, p = Promise.resolve();
+      var done = 0, filled = 0, p = Promise.resolve();
       for (var i = 0; i < live.length; i += 300) {
         (function(chunk) {
           p = p.then(function() {
@@ -431,14 +448,24 @@
           });
         })(live.slice(i, i + 300));
       }
+      fills.forEach(function(r) {
+        p = p.then(function() {
+          document.getElementById('loadingText').textContent = '제조/유효일 보완 중... ' + filled + ' / ' + fills.length;
+          return supabase.from('material_receipts').update(r._fill).eq('lot_id', r.lot_id).select('id').then(function(q) {
+            if (q.error) throw new Error('보완 실패 ' + r.lot_id + ': ' + q.error.message);
+            if (q.data && q.data.length) filled++;
+          });
+        });
+      });
       p.then(function() {
+        if (!live.length) return;   // 보완만 한 경우 이력 생략
         var dates = live.map(function(r) { return r.work_date || r.received_date; }).filter(Boolean).sort();
         return supabase.from('lot_uploads').insert({
           kind: res.kind, file_name: res.fileName, rows_read: res.stats.read, rows_new: done, rows_skipped: res.stats.read - done,
           date_from: dates[0] || null, date_to: dates[dates.length - 1] || null, uploaded_by: ME.name || null
         }).then(function(q) { if (q.error) console.warn('이력 기록 실패', q.error); });
       }).then(function() {
-        hideLoading(); showToast(done + '건 등록 완료'); resetUpload(); loadRecent();
+        hideLoading(); showToast(done + '건 등록 완료' + (filled ? ' · 제조/유효일 보완 ' + filled + '건' : '')); resetUpload(); loadRecent();
       }).catch(function(e) {
         hideLoading(); document.getElementById('btnCommit').disabled = false;
         showToast('등록 실패 (' + done + '건까지 등록됨): ' + e.message + '\n같은 파일을 다시 올리면 등록된 건은 건너뛰고 이어서 등록돼요.');
