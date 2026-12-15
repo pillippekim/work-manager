@@ -37,6 +37,12 @@ table.cm tr.sel td { background:#eef2ff; }
 .cm-box { white-space:pre-wrap; font-size:13px; line-height:1.6; background:#f8fafc; padding:10px 12px; border-radius:8px; margin-bottom:10px; }
 .cm-box.q { background:#fffbeb; border:1px solid #fde68a; }
 .cm-box.r { background:#f0fdf4; border:1px solid #bbf7d0; }
+.cm-thread { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
+.cm-bub { max-width:92%; padding:7px 10px; border-radius:10px; font-size:12.5px; line-height:1.5; white-space:pre-wrap; }
+.cm-bub.reporter { align-self:flex-start; background:#fffbeb; border:1px solid #fde68a; border-bottom-left-radius:3px; }
+.cm-bub.claude, .cm-bub.admin { align-self:flex-end; background:#f0fdf4; border:1px solid #bbf7d0; border-bottom-right-radius:3px; }
+.cm-bub.master { align-self:flex-end; background:#fff7ed; border:1px solid #fed7aa; border-bottom-right-radius:3px; }
+.cm-bub small { display:block; font-size:10.5px; color:#777; font-weight:600; margin-bottom:2px; }
 .cm-detail label { display:block; font-size:12px; color:#555; font-weight:600; margin:10px 0 4px; }
 .cm-detail textarea { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #d1d5db; border-radius:8px; font-size:13px; font-family:inherit; min-height:72px; resize:vertical; }
 .cm-detail .acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
@@ -106,7 +112,7 @@ var SU = 'https://vpaixxlhzkwtgcllimvn.supabase.co';
 var SK = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwYWl4eGxoemt3dGdjbGxpbXZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzNzk4NjMsImV4cCI6MjA5MTk1NTg2M30.V8Bj0cMbM0E2TFhklYYa7TM-vO6Fi70ctACA7uUf4Ig';
 var ST = { '접수':{c:'#b45309',bg:'#fef3c7'}, '작업중':{c:'#1d4ed8',bg:'#dbeafe'}, '검토중':{c:'#1d4ed8',bg:'#dbeafe'}, '배포완료':{c:'#15803d',bg:'#dcfce7'}, '확인완료':{c:'#6b7280',bg:'#f3f4f6'}, '보완요청':{c:'#b45309',bg:'#ffedd5'}, '보류':{c:'#7c3aed',bg:'#ede9fe'} };
 var SRC_KO = { feedback:'담당자 문의', master:'사장님 지시', self:'자체 개선' };
-var me = null, db = null, rows = [], fbMap = {}, selId = null, statFilter = '';
+var me = null, db = null, rows = [], fbMap = {}, msgsByFb = {}, selId = null, statFilter = '';
 
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function showToast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},2500); }
@@ -136,6 +142,12 @@ async function loadAll(){
     var q = await db.from('feedback').select('id, created_at, reporter_name, reporter_dept, source, page, page_title, category, content, status, admin_reply, replied_at, reply_seen_at').in('id', ids.slice(i, i + 200));
     if (q.error) { showToast('문의 조회 오류: ' + q.error.message); break; }
     (q.data || []).forEach(function(f){ fbMap[f.id] = f; });
+  }
+  msgsByFb = {};   // 스레드
+  for (var j = 0; j < ids.length; j += 200) {
+    var mq = await db.from('feedback_messages').select('id, feedback_id, created_at, author_type, author_name, body').in('feedback_id', ids.slice(j, j + 200)).order('created_at', {ascending:true});
+    if (mq.error) { showToast('스레드 조회 오류: ' + mq.error.message); break; }
+    (mq.data || []).forEach(function(m){ (msgsByFb[m.feedback_id] = msgsByFb[m.feedback_id] || []).push(m); });
   }
   renderStats(); render();
   if (selId) showDetail(selId);
@@ -211,14 +223,19 @@ function showDetail(id){
   h += '<div class="cm-meta">출처: <b>' + esc(SRC_KO[x.source_type] || x.source_type) + '</b>' + (f ? ' · 문의 #' + f.id + ' · ' + esc(f.reporter_name || '') + (f.reporter_dept ? '(' + esc(f.reporter_dept) + ')' : '') + ' · ' + esc(f.page_title || f.page || '') : '') + '<br>'
      + '저장소: ' + esc(x.repo || '-') + (x.commit_url ? ' · <a class="link" href="' + esc(x.commit_url) + '" target="_blank" rel="noopener">바뀐 줄 보기 (GitHub) ↗</a>' : '') + '<br>'
      + '처리: ' + esc(x.handled_by || '-') + (f && x.deployed_at ? ' · 접수→배포 ' + fmtHours(hoursBetween(f.created_at, x.deployed_at)) : '') + '</div>';
-  if (f) h += '<label>담당자 문의</label><div class="cm-box q">' + esc(f.content || '') + '</div>';
+  if (f) {
+    var WHO = { reporter:'요청자', claude:'Claude', admin:'관리자', master:'대표' };
+    var ms = msgsByFb[f.id] || [];
+    h += '<label>담당자 문의 · 대화</label><div class="cm-thread"><div class="cm-bub reporter"><small>' + esc(f.reporter_name || '요청자') + ' · ' + esc(fmtDt(f.created_at)) + '</small>' + esc(f.content || '') + '</div>'
+       + ms.map(function(m){ return '<div class="cm-bub ' + esc(m.author_type) + '"><small>' + esc(WHO[m.author_type] || m.author_type) + (m.author_name && m.author_type !== 'claude' ? ' ' + esc(m.author_name) : '') + ' · ' + esc(fmtDt(m.created_at)) + '</small>' + esc(m.body) + '</div>'; }).join('') + '</div>';
+  }
   if (x.summary) h += '<label>무엇을 왜 바꿨나</label><div class="cm-box">' + esc(x.summary) + '</div>';
   if (x.detail) h += '<label>어디가 어떻게 바뀌었나</label><div class="cm-box">' + esc(x.detail) + '</div>';
   if ((x.files && x.files.length) || (x.sql_files && x.sql_files.length)) {
     h += '<label>바뀐 파일</label><div class="files">' + (x.files || []).map(function(p){ return '<code>' + esc(p) + '</code>'; }).join(' ')
        + ((x.sql_files && x.sql_files.length) ? '<div style="margin-top:4px">SQL: ' + x.sql_files.map(function(p){ return '<code>' + esc(p) + '</code>'; }).join(' ') + '</div>' : '') + '</div>';
   }
-  if (f && f.admin_reply) h += '<label>담당자에게 보낸 답변' + (f.reply_seen_at ? ' <span style="font-weight:400;color:#15803d">· 담당자 읽음 ' + esc(fmtDt(f.reply_seen_at).slice(5)) + '</span>' : ' <span style="font-weight:400;color:#999">· 아직 안 읽음</span>') + '</label><div class="cm-box r">' + esc(f.admin_reply) + '</div>';
+  if (f && f.replied_at) h += '<div style="font-size:11.5px;color:' + (f.reply_seen_at && f.reply_seen_at >= f.replied_at ? '#15803d' : '#999') + ';margin:-4px 0 8px">' + (f.reply_seen_at && f.reply_seen_at >= f.replied_at ? '담당자 읽음 ' + esc(fmtDt(f.reply_seen_at).slice(5)) : '담당자가 아직 안 읽음') + '</div>';
   h += '<label>사장님 메모 / 보완 요청 내용</label><textarea id="dNote" placeholder="보완 요청 시: 무엇이 어떻게 달라야 하는지 적으면 그대로 Claude 에게 접수돼요">' + esc(x.master_note || '') + '</textarea>';
   h += '<div class="acts">';
   if (x.status !== '확인완료') h += '<button class="btn-ok" id="dOk" onclick="confirmChange(' + x.id + ')">✓ 확인 완료</button>';
@@ -251,7 +268,15 @@ async function requestFix(id){
   if (!confirm('보완 요청으로 접수할까요?\n\n' + note + '\n\n→ Claude 가 다음 예약 세션에서 처리하고 답변을 남겨요.')) return;
   var b = document.getElementById('dFix'); if (b) b.disabled = true;
   var u = await db.auth.getUser(); var uid = u && u.data && u.data.user ? u.data.user.id : null;
-  // 1) 문의로 접수 (Claude 의 inbox 로 들어감)
+  if (x.feedback_id && fbMap[x.feedback_id]) {   // 2026-12-15 원 문의가 있으면 그 스레드에 이어서 (담당자도 같이 봄)
+    var mi = await db.from('feedback_messages').insert({ feedback_id: x.feedback_id, author_type: 'master', author_uid: uid, author_name: me.name || '대표', body: '[보완 요청] ' + note }).select('id');
+    if (mi.error || !mi.data || !mi.data.length) { if (b) b.disabled = false; showToast('접수 실패: ' + (mi.error ? mi.error.message : '권한 확인')); return; }
+    var fu = await db.from('feedback').update({ status: '접수' }).eq('id', x.feedback_id).select('id');
+    if (fu.error || !fu.data || !fu.data.length) { if (b) b.disabled = false; showToast('문의 상태 변경 실패' + (fu.error ? ': ' + fu.error.message : '')); return; }
+    await updateChange(id, { status: '보완요청', master_note: note }, '보완 요청을 문의 #' + x.feedback_id + ' 스레드에 남겼어요');
+    return;
+  }
+  // 1) 원 문의가 없는 건(자체 개선 등): 새 문의로 접수 (Claude 의 inbox 로 들어감)
   var ins = await db.from('feedback').insert({
     reporter_uid: uid, reporter_name: me.name || '마스터', reporter_dept: '마스터', source: 'portal',
     page: 'change_master.html', page_title: '수정 관리', category: '보완요청',

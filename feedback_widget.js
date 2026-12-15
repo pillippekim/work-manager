@@ -1,5 +1,7 @@
 /* =====================================================================
-   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-08 v6, 양 저장소 공통 파일)
+   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-15 v7, 양 저장소 공통 파일)
+   · v7: 스레드형 — 문의 1건 아래 대화(feedback_messages)가 말풍선으로 쌓임. 요청자는 [내 요청]에서 답글을 보낼 수 있고,
+         답글을 보내면 문의 상태가 '접수'로 돌아가 Claude 가 다음 예약 세션에서 이어서 답함.
    · v6: 요청자 알림 — 답변뿐 아니라 상태 변경(배포완료 등)도 배지에 셈(feedback.status_changed_at, 문의 관리에서 기록).
          읽음은 DB(feedback.reply_seen_at)에 저장 → 태블릿·PC 어디서 봐도 같음(권한 없으면 브라우저 저장으로 폴백). 5분마다 다시 보고 새로 생기면 토스트 1회.
          [내 요청] 목록에 아직 안 본 항목 NEW 표시
@@ -60,6 +62,10 @@
     toastStatus:{ ko: '요청 상태 변경',       id: 'Status berubah',       en: 'Status updated' },
     toastSub:   { ko: '누르면 [내 요청]이 열려요', id: 'Ketuk untuk membuka [Laporan saya]', en: 'Tap to open [My requests]' },
     noReply:    { ko: '(아직 답변 없음)',     id: '(belum ada jawaban)',  en: '(no reply yet)' },
+    replyPh:    { ko: '답글을 남기면 Claude 가 이어서 답해요 (평일 09:10·14:10 처리)', id: 'Tulis balasan…', en: 'Write a reply…' },
+    replyBtn:   { ko: '답글 보내기',          id: 'Kirim balasan',        en: 'Send reply' },
+    replySent:  { ko: '답글을 보냈어요. 다음 처리 시간에 답이 와요.', id: 'Balasan terkirim.', en: 'Reply sent.' },
+    me:         { ko: '나',                  id: 'Saya',                 en: 'Me' },
     tooBig:     { ko: '이미지가 너무 큽니다(2MB 초과).', id: 'Gambar terlalu besar (>2MB).', en: 'Image too large (>2MB).' },
     notLogin:   { ko: '로그인 정보를 찾을 수 없어요. 다시 로그인해 주세요.', id: 'Belum login.', en: 'Not logged in.' }
   };
@@ -110,6 +116,14 @@
     + '.fbw-st{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}'
     + '.fbw-item .txt{white-space:pre-wrap;line-height:1.5}'
     + '.fbw-item .rep{margin-top:8px;padding:8px 10px;background:#f8fafc;border-left:3px solid #243bb2;border-radius:6px;white-space:pre-wrap}'
+    + '.fbw-thread{margin-top:8px;display:flex;flex-direction:column;gap:6px}'
+    + '.fbw-bub{max-width:88%;padding:7px 10px;border-radius:10px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;position:relative}'
+    + '.fbw-bub.them{align-self:flex-start;background:#eef2ff;border:1px solid #c7d2fe;border-bottom-left-radius:3px}'
+    + '.fbw-bub.me{align-self:flex-end;background:#f3f4f6;border:1px solid #e5e7eb;border-bottom-right-radius:3px}'
+    + '.fbw-bub.master{background:#fff7ed;border-color:#fed7aa}'
+    + '.fbw-bub small{display:block;font-size:10.5px;color:#777;margin-bottom:2px;font-weight:600}'
+    + '.fbw-replybox{display:flex;gap:6px;margin-top:8px}.fbw-replybox textarea{flex:1;min-height:38px;padding:7px 9px;border:1px solid #d1d5db;border-radius:8px;font-size:12.5px;font-family:inherit;resize:vertical}'
+    + '.fbw-replybox button{flex:0 0 auto;padding:0 12px;border:none;border-radius:8px;background:#243bb2;color:#fff;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit}.fbw-replybox button:disabled{opacity:.5}'
     + '.fbw-msg{font-size:12.5px;padding:10px;border-radius:8px;margin-bottom:10px;display:none}.fbw-msg.ok{background:#dcfce7;color:#166534;display:block}.fbw-msg.err{background:#fee2e2;color:#991b1b;display:block}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -401,18 +415,51 @@
       var r = await client().from('feedback').select('id, created_at, page, category, content, status, admin_reply, replied_at, status_changed_at, reply_seen_at, screenshot').eq('reporter_uid', u.uid).order('created_at', { ascending: false }).limit(30);
       if (r.error) throw new Error(r.error.message);
       if (!r.data || !r.data.length) { box.innerHTML = '<div style="color:#888;font-size:12.5px;text-align:center;padding:20px">' + esc(t('noMine')) + '</div>'; return; }
+      // v7 스레드 메시지
+      var byFb = {};
+      try {
+        var mr = await client().from('feedback_messages').select('id, feedback_id, created_at, author_type, author_name, body').in('feedback_id', r.data.map(function (x) { return x.id; })).order('created_at', { ascending: true });
+        if (!mr.error) (mr.data || []).forEach(function (m) { (byFb[m.feedback_id] = byFb[m.feedback_id] || []).push(m); });
+      } catch (e) {}
       var h = '';
       r.data.forEach(function (x) {
         var s = STATUS[x.status] || STATUS['접수'];
         var nw = isUnseen(x) ? '<span class="fbw-new">NEW</span>' : '';   // v6
+        var msgs = byFb[x.id] || [];
+        var thread = msgs.length ? '<div class="fbw-thread">' + msgs.map(function (m) {
+          var mine = m.author_type === 'reporter';
+          var who = mine ? t('me') : (m.author_type === 'claude' ? 'Claude' : (m.author_type === 'master' ? '대표' : (m.author_name || t('reply'))));
+          return '<div class="fbw-bub ' + (mine ? 'me' : 'them') + (m.author_type === 'master' ? ' master' : '') + '"><small>' + esc(who) + ' · ' + esc(fmtLocal(m.created_at)) + '</small>' + esc(m.body) + '</div>';
+        }).join('') + '</div>' : '';
+        var replyBox = (x.status === '확인완료') ? '' : '<div class="fbw-replybox"><textarea placeholder="' + esc(t('replyPh')) + '" data-fb="' + x.id + '"></textarea><button type="button" onclick="window.__fbwReply(' + x.id + ', this)">' + esc(t('replyBtn')) + '</button></div>';
         h += '<div class="fbw-item"><div class="top"><span>#' + x.id + nw + ' · ' + esc((x.created_at || '').slice(0, 10)) + ' · ' + esc(x.page || '') + ' · ' + esc(x.category) + '</span><span class="fbw-st" style="color:' + s.c + ';background:' + s.bg + '">' + esc(s[LANG] || s.ko) + '</span></div>'
            + '<div class="txt">' + esc(x.content) + '</div>'
            + (x.screenshot ? '<div style="margin-top:4px"><a href="' + SU + '/storage/v1/object/public/' + BUCKET + '/' + esc(x.screenshot) + '" target="_blank" style="font-size:11px;color:#243bb2">📎 screenshot</a></div>' : '')
-           + '<div class="rep">' + (x.admin_reply ? '<b>' + esc(t('reply')) + '</b> (' + esc((x.replied_at || '').slice(0, 10)) + ')<br>' + esc(x.admin_reply) : '<span style="color:#999">' + esc(t('noReply')) + '</span>') + '</div></div>';
+           + (msgs.length ? thread : '<div class="rep"><span style="color:#999">' + esc(t('noReply')) + '</span></div>') + replyBox + '</div>';   // v7: 스레드 (구 admin_reply 는 002 에서 메시지로 이관됨)
       });
       box.innerHTML = h;
     } catch (e) { box.innerHTML = '<div class="fbw-msg err">' + esc(e.message || e) + '</div>'; }
   }
+
+  function fmtLocal(iso) { var d = new Date(iso || ''); if (isNaN(d)) return ''; var z = function (n) { return String(n).padStart(2, '0'); }; return z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  // v7 요청자 답글: 메시지 저장 → 문의 상태 '접수'(Claude inbox 로) → 읽음 갱신
+  window.__fbwReply = async function (fbId, btn) {
+    var ta = btn.parentNode.querySelector('textarea'); var body = (ta.value || '').trim();
+    if (!body) { ta.focus(); return; }
+    btn.disabled = true;
+    try {
+      var u = await me(); if (!u) throw new Error(t('notLogin'));
+      var ins = await client().from('feedback_messages').insert({ feedback_id: fbId, author_type: 'reporter', author_uid: u.uid, author_name: u.name, body: body }).select('id');
+      if (ins.error) throw new Error(ins.error.message);
+      if (!ins.data || !ins.data.length) throw new Error('권한 확인');
+      var up = await client().from('feedback').update({ status: '접수', reply_seen_at: new Date().toISOString() }).eq('id', fbId).select('id');
+      if (up.error) console.warn('feedback status', up.error);
+      ta.value = '';
+      toast('✉️ ' + t('replySent'), '', null);
+      await loadMine(); loadUserUnseen(true);
+    } catch (e) { alert((e && e.message) || e); }
+    btn.disabled = false;
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

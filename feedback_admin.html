@@ -36,6 +36,13 @@ table.fb tr.sel td { background:#eef2ff; }
 .fb-meta { font-size:12px; color:#666; line-height:1.7; margin-bottom:10px; }
 .fb-content { white-space:pre-wrap; font-size:13px; line-height:1.6; background:#f8fafc; padding:10px 12px; border-radius:8px; margin-bottom:10px; }
 .fb-shot img { max-width:100%; border:1px solid #e5e7eb; border-radius:8px; cursor:zoom-in; }
+/* 2026-12-15 스레드 */
+.fb-thread { display:flex; flex-direction:column; gap:6px; margin:10px 0; }
+.fb-bub { max-width:90%; padding:7px 10px; border-radius:10px; font-size:12.5px; line-height:1.5; white-space:pre-wrap; }
+.fb-bub.reporter { align-self:flex-start; background:#f8fafc; border:1px solid #e5e7eb; border-bottom-left-radius:3px; }
+.fb-bub.claude, .fb-bub.admin { align-self:flex-end; background:#eef2ff; border:1px solid #c7d2fe; border-bottom-right-radius:3px; }
+.fb-bub.master { align-self:flex-end; background:#fff7ed; border:1px solid #fed7aa; border-bottom-right-radius:3px; }
+.fb-bub small { display:block; font-size:10.5px; color:#777; font-weight:600; margin-bottom:2px; }
 .fb-detail label { display:block; font-size:12px; color:#555; font-weight:600; margin:10px 0 4px; }
 .fb-detail select, .fb-detail textarea { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #d1d5db; border-radius:8px; font-size:13px; font-family:inherit; }
 .fb-detail textarea { min-height:90px; resize:vertical; }
@@ -100,6 +107,7 @@ var BUCKET = 'feedback-shots';
 var ST = { '접수':{c:'#b45309',bg:'#fef3c7'}, '검토중':{c:'#1d4ed8',bg:'#dbeafe'}, '배포완료':{c:'#15803d',bg:'#dcfce7'}, '확인완료':{c:'#6b7280',bg:'#f3f4f6'}, '보류':{c:'#7c3aed',bg:'#ede9fe'} };
 var ORDER = ['접수','검토중','배포완료','보류','확인완료'];
 var me = null, db = null, rows = [], selId = null, statFilter = '';
+var msgsByFb = {};   // 2026-12-15 스레드 메시지
 
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function showToast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},2500); }
@@ -120,8 +128,20 @@ async function loadAll(){
   var r = await db.from('feedback').select('*').order('created_at', {ascending:false}).limit(1000);
   if (r.error) { showToast('조회 오류: ' + r.error.message); return; }
   rows = r.data || [];
+  msgsByFb = {};   // 2026-12-15 스레드
+  var ids = rows.map(function(x){ return x.id; });
+  for (var i = 0; i < ids.length; i += 200) {
+    var mq = await db.from('feedback_messages').select('id, feedback_id, created_at, author_type, author_name, body').in('feedback_id', ids.slice(i, i + 200)).order('created_at', {ascending:true});
+    if (mq.error) { showToast('스레드 조회 오류: ' + mq.error.message); break; }
+    (mq.data || []).forEach(function(m){ (msgsByFb[m.feedback_id] = msgsByFb[m.feedback_id] || []).push(m); });
+  }
   renderStats(); render();
   if (selId) showDetail(selId);
+}
+function threadHtml(fbId){
+  var ms = msgsByFb[fbId] || []; if (!ms.length) return '<div class="src" style="margin:6px 0 10px">(아직 답글 없음)</div>';
+  var WHO = { reporter:'요청자', claude:'Claude', admin:'관리자', master:'대표' };
+  return '<div class="fb-thread">' + ms.map(function(m){ return '<div class="fb-bub ' + esc(m.author_type) + '"><small>' + esc(WHO[m.author_type] || m.author_type) + (m.author_name && m.author_type !== 'claude' ? ' ' + esc(m.author_name) : '') + ' · ' + fmtDt(m.created_at) + '</small>' + esc(m.body) + '</div>'; }).join('') + '</div>';
 }
 
 function renderStats(){
@@ -172,7 +192,8 @@ function showDetail(id){
     + '<div class="fb-content">'+esc(x.content)+'</div>'
     + (x.screenshot ? '<div class="fb-shot"><a href="'+shotUrl(x.screenshot)+'" target="_blank"><img src="'+shotUrl(x.screenshot)+'" alt="screenshot"></a></div>' : '')
     + '<label>상태</label><select id="dStatus">'+ORDER.map(function(s){ return '<option value="'+s+'"'+(x.status===s?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>'
-    + '<label>답변 (요청자의 [내 요청]에 표시됨)</label><textarea id="dReply" placeholder="처리 내용·배포 일자·대안 등">'+esc(x.admin_reply||'')+'</textarea>'
+    + '<label>대화</label>' + threadHtml(x.id)
+    + '<label>답글 추가 (요청자의 [내 요청]에 말풍선으로 표시·알림)</label><textarea id="dReply" placeholder="처리 내용·배포 일자·되묻기 등"></textarea>'
     + (x.replied_at ? '<div class="src" style="margin-top:4px">마지막 답변: '+esc(x.replied_by||'')+' · '+fmtDt(x.replied_at)+'</div>' : '')
     + '<div class="acts"><button class="btn-del" onclick="delItem('+x.id+')">삭제</button><button class="btn-save" id="dSave" onclick="saveItem('+x.id+')">저장</button></div>';
   document.getElementById('fbDetail').innerHTML = h;
@@ -184,7 +205,12 @@ async function saveItem(id){
   var status = document.getElementById('dStatus').value, reply = document.getElementById('dReply').value.trim();
   var upd = { status: status };
   if (status !== x.status) upd.status_changed_at = new Date().toISOString();   // 2026-12-08 요청자 알림용(배포완료 등)
-  if (reply !== (x.admin_reply||'')) { upd.admin_reply = reply || null; upd.replied_by = me.name || null; upd.replied_at = reply ? new Date().toISOString() : null; }
+  if (reply) {   // 2026-12-15 답글은 스레드 메시지로 (admin_reply 는 '마지막 답변' 호환용)
+    var u = await db.auth.getUser(); var uid = u && u.data && u.data.user ? u.data.user.id : null;
+    var mi = await db.from('feedback_messages').insert({ feedback_id: id, author_type: 'admin', author_uid: uid, author_name: me.name || null, body: reply }).select('id');
+    if (mi.error || !mi.data || !mi.data.length) { b.disabled = false; showToast('답글 저장 실패: ' + (mi.error ? mi.error.message : '권한 확인')); return; }
+    upd.admin_reply = reply; upd.replied_by = me.name || null; upd.replied_at = new Date().toISOString();
+  }
   var r = await db.from('feedback').update(upd).eq('id', id).select('id');
   b.disabled = false;
   if (r.error) { showToast('저장 실패: ' + r.error.message); return; }
