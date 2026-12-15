@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수정 관리 - HKHT</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="common.css">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="auth_guard.js"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js"></script>
+<style>
+/* 2026-12-15 수정 관리 마스터 — change_log (hkht-ops 자동 동기화) 를 사장님이 확인하는 화면 */
+.container { max-width: 100% !important; margin: 0 !important; padding: 16px 20px !important; }
+.cm-stats { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-bottom:14px; }
+.cm-stat { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:12px 14px; cursor:pointer; }
+.cm-stat.on { border-color:#243bb2; box-shadow:0 0 0 2px #e0e7ff; }
+.cm-stat .n { font-size:22px; font-weight:800; }
+.cm-stat .l { font-size:11.5px; color:#666; margin-top:2px; }
+.cm-filter { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+.cm-filter select, .cm-filter input { padding:7px 10px; border:1px solid #d1d5db; border-radius:8px; font-size:13px; font-family:inherit; }
+table.cm { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; }
+table.cm th { background:#f8fafc; font-size:12px; color:#555; padding:10px 10px; text-align:left; border-bottom:1px solid #e5e7eb; position:sticky; top:0; }
+table.cm td { padding:10px; font-size:12.5px; border-bottom:1px solid #f1f5f9; vertical-align:top; }
+table.cm tr:hover td { background:#fafbff; cursor:pointer; }
+table.cm tr.sel td { background:#eef2ff; }
+.st { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+.src { display:inline-block; padding:1px 7px; border-radius:4px; font-size:11px; font-weight:600; white-space:nowrap; }
+.src-feedback { background:#dbeafe; color:#1e40af; } .src-master { background:#fef3c7; color:#92400e; } .src-self { background:#f3f4f6; color:#374151; }
+.cm-layout { display:grid; grid-template-columns: 1fr 440px; gap:14px; align-items:start; }
+@media (max-width:1100px) { .cm-layout { grid-template-columns:1fr; } }
+.cm-detail { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:16px; position:sticky; top:12px; max-height:calc(100vh - 120px); overflow:auto; }
+.cm-detail h3 { margin:0 0 8px; font-size:15px; line-height:1.4; }
+.cm-meta { font-size:12px; color:#666; line-height:1.8; margin-bottom:10px; }
+.cm-box { white-space:pre-wrap; font-size:13px; line-height:1.6; background:#f8fafc; padding:10px 12px; border-radius:8px; margin-bottom:10px; }
+.cm-box.q { background:#fffbeb; border:1px solid #fde68a; }
+.cm-box.r { background:#f0fdf4; border:1px solid #bbf7d0; }
+.cm-detail label { display:block; font-size:12px; color:#555; font-weight:600; margin:10px 0 4px; }
+.cm-detail textarea { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #d1d5db; border-radius:8px; font-size:13px; font-family:inherit; min-height:72px; resize:vertical; }
+.cm-detail .acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.btn-ok { font-size:13px; padding:8px 18px; border-radius:8px; background:#15803d; color:#fff; border:none; cursor:pointer; font-family:inherit; font-weight:600; }
+.btn-fix { font-size:13px; padding:8px 18px; border-radius:8px; background:#fff; color:#b45309; border:1px solid #fcd34d; cursor:pointer; font-family:inherit; font-weight:600; }
+.btn-note { font-size:12px; padding:8px 12px; border-radius:8px; background:#fff; color:#374151; border:1px solid #d1d5db; cursor:pointer; font-family:inherit; }
+.btn-ok:disabled, .btn-fix:disabled, .btn-note:disabled { opacity:.6; }
+.files { font-size:12px; color:#444; line-height:1.7; }
+.files code { background:#f1f5f9; padding:1px 5px; border-radius:4px; font-size:11.5px; }
+.link { color:#243bb2; text-decoration:none; font-weight:600; }
+.empty { padding:40px; text-align:center; color:#999; font-size:13px; }
+.toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#111; color:#fff; padding:10px 18px; border-radius:8px; font-size:13px; opacity:0; transition:.2s; z-index:9999; pointer-events:none; }
+.toast.show { opacity:1; }
+.timeline { display:flex; gap:6px; flex-wrap:wrap; font-size:11.5px; color:#555; margin:6px 0 10px; }
+.timeline span { background:#f1f5f9; border-radius:999px; padding:2px 9px; }
+.timeline span.on { background:#dcfce7; color:#166534; font-weight:700; }
+</style>
+</head>
+<body>
+
+<div id="authCheckOverlay" style="position:fixed;inset:0;background:#f1f3f9;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+  <div style="width:36px;height:36px;border:3px solid #e5e5e5;border-top-color:#243bb2;border-radius:50%;animation:authSpin 0.8s linear infinite"></div>
+  <div style="font-size:13px;color:#888;font-family:inherit">권한 확인 중...</div>
+  <style>@keyframes authSpin { to { transform: rotate(360deg); } }</style>
+</div>
+
+<div id="top-header" class="top-header"></div>
+<nav id="sidebar-nav" class="sidebar"></nav>
+
+<div class="main">
+  <div class="page-header">
+    <div class="header-row">
+      <div>
+        <h1>🛠️ 수정 관리</h1>
+        <div class="sub">담당자 문의 → Claude 조치 → 배포 → 담당자 답변까지 한 줄로 · 사장님은 여기서 확인하거나 보완을 요청</div>
+      </div>
+      <div class="header-actions"><button class="btn-excel" onclick="exportXlsx()">📥 엑셀</button></div>
+    </div>
+  </div>
+
+<div class="container">
+  <div class="cm-stats" id="cmStats"></div>
+
+  <div class="cm-filter">
+    <select id="fStatus"><option value="">상태 전체</option><option value="배포완료">배포완료 (확인 대기)</option><option value="확인완료">확인완료</option><option value="보완요청">보완요청</option><option value="검토중">검토중</option><option value="보류">보류</option><option value="접수">접수</option><option value="작업중">작업중</option></select>
+    <select id="fSource"><option value="">출처 전체</option><option value="feedback">담당자 문의</option><option value="master">사장님 지시·보완</option><option value="self">자체 개선</option></select>
+    <select id="fRepo"><option value="">저장소 전체</option><option value="work-manager">포털(work-manager)</option><option value="project-moon">현장(project-moon)</option><option value="hkht-ops">운영(hkht-ops)</option></select>
+    <select id="fDays"><option value="7">최근 7일</option><option value="30" selected>최근 30일</option><option value="90">최근 90일</option><option value="0">전체</option></select>
+    <input type="text" id="fQ" placeholder="제목·내용·파일 검색" style="width:220px">
+    <button class="btn-secondary" onclick="loadAll()">🔄 새로고침</button>
+  </div>
+
+  <div class="cm-layout">
+    <div><div style="overflow:auto;max-height:calc(100vh - 300px)"><table class="cm" id="cmTable">
+      <thead><tr><th style="width:92px">일시</th><th style="width:110px">출처</th><th>제목</th><th style="width:120px">저장소</th><th style="width:84px">상태</th></tr></thead>
+      <tbody id="cmBody"><tr><td colspan="5" class="empty">로딩 중...</td></tr></tbody>
+    </table></div></div>
+    <div class="cm-detail" id="cmDetail"><div class="empty">왼쪽 목록에서 건을 선택하세요</div></div>
+  </div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var SU = 'https://vpaixxlhzkwtgcllimvn.supabase.co';
+var SK = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwYWl4eGxoemt3dGdjbGxpbXZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzNzk4NjMsImV4cCI6MjA5MTk1NTg2M30.V8Bj0cMbM0E2TFhklYYa7TM-vO6Fi70ctACA7uUf4Ig';
+var ST = { '접수':{c:'#b45309',bg:'#fef3c7'}, '작업중':{c:'#1d4ed8',bg:'#dbeafe'}, '검토중':{c:'#1d4ed8',bg:'#dbeafe'}, '배포완료':{c:'#15803d',bg:'#dcfce7'}, '확인완료':{c:'#6b7280',bg:'#f3f4f6'}, '보완요청':{c:'#b45309',bg:'#ffedd5'}, '보류':{c:'#7c3aed',bg:'#ede9fe'} };
+var SRC_KO = { feedback:'담당자 문의', master:'사장님 지시', self:'자체 개선' };
+var me = null, db = null, rows = [], fbMap = {}, selId = null, statFilter = '';
+
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function showToast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},2500); }
+function fmtDt(s){ if(!s) return '-'; var d=new Date(s); if (isNaN(d)) return String(s); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function fmtD(s){ return fmtDt(s).slice(0,10); }
+function hoursBetween(a, b){ var x = new Date(a), y = new Date(b); if (isNaN(x) || isNaN(y)) return null; return (y - x) / 36e5; }
+function fmtHours(h){ if (h == null) return '-'; if (h < 1) return Math.round(h * 60) + '분'; if (h < 48) return (Math.round(h * 10) / 10) + '시간'; return (Math.round(h / 24 * 10) / 10) + '일'; }
+
+(async function(){
+  me = await checkAuth(); if (!me) return;
+  if (me.user_type !== 'super' && me.user_type !== 'admin') { document.body.innerHTML = '<div class="empty" style="padding:80px">관리자만 볼 수 있는 화면이에요.</div>'; return; }
+  document.getElementById('authCheckOverlay').style.display = 'none';
+  db = (typeof agClient === 'function') ? agClient() : window.supabase.createClient(SU, SK);
+  ['fStatus','fSource','fRepo','fDays'].forEach(function(id){ document.getElementById(id).addEventListener('change', render); });
+  document.getElementById('fQ').addEventListener('input', render);
+  loadAll();
+})();
+
+async function loadAll(){
+  var r = await db.from('change_log').select('*').order('created_at', {ascending:false}).limit(1000);
+  if (r.error) { showToast('조회 오류: ' + r.error.message); document.getElementById('cmBody').innerHTML = '<tr><td colspan="5" class="empty">조회 오류 — ' + esc(r.error.message) + '<br><span style="font-size:11px">change_log 표가 아직 없으면 hkht-ops 마이그레이션 적용 여부를 확인</span></td></tr>'; return; }
+  rows = r.data || [];
+  // 연결된 문의(요청자·내용·답변) 함께 보기
+  fbMap = {};
+  var ids = rows.map(function(x){ return x.feedback_id; }).filter(function(v, i, a){ return v && a.indexOf(v) === i; });
+  for (var i = 0; i < ids.length; i += 200) {
+    var q = await db.from('feedback').select('id, created_at, reporter_name, reporter_dept, source, page, page_title, category, content, status, admin_reply, replied_at, reply_seen_at').in('id', ids.slice(i, i + 200));
+    if (q.error) { showToast('문의 조회 오류: ' + q.error.message); break; }
+    (q.data || []).forEach(function(f){ fbMap[f.id] = f; });
+  }
+  renderStats(); render();
+  if (selId) showDetail(selId);
+}
+
+function weekStart(){ var d = new Date(); var day = (d.getDay() + 6) % 7; d.setHours(0,0,0,0); d.setDate(d.getDate() - day); return d; }
+function renderStats(){
+  var ws = weekStart();
+  var thisWeek = rows.filter(function(x){ return new Date(x.created_at) >= ws; });
+  var deployedWeek = thisWeek.filter(function(x){ return x.deployed_at; }).length;
+  var waiting = rows.filter(function(x){ return x.status === '배포완료'; }).length;
+  var fixReq = rows.filter(function(x){ return x.status === '보완요청'; }).length;
+  var held = rows.filter(function(x){ return x.status === '보류' || x.status === '검토중'; }).length;
+  // 평균 처리 시간: 문의 접수 → 배포 (최근 30일, 문의에서 온 건)
+  var since = new Date(); since.setDate(since.getDate() - 30);
+  var hs = [];
+  rows.forEach(function(x){ var f = fbMap[x.feedback_id]; if (f && x.deployed_at && new Date(x.deployed_at) >= since) { var h = hoursBetween(f.created_at, x.deployed_at); if (h != null && h >= 0) hs.push(h); } });
+  var avg = hs.length ? hs.reduce(function(a,b){ return a+b; }, 0) / hs.length : null;
+  var cards = [
+    { k:'', n: thisWeek.length, l:'이번 주 수정 건수' },
+    { k:'', n: deployedWeek, l:'이번 주 배포' , c:'#15803d' },
+    { k:'배포완료', n: waiting, l:'사장님 확인 대기', c: waiting ? '#b45309' : '#333' },
+    { k:'보완요청', n: fixReq, l:'보완 요청 중', c: fixReq ? '#dc2626' : '#333' },
+    { k:'보류', n: held, l:'보류·검토중', c:'#7c3aed' },
+    { k:'', n: fmtHours(avg), l:'평균 처리 시간 (접수→배포, 30일)', small:true }
+  ];
+  document.getElementById('cmStats').innerHTML = cards.map(function(c){
+    return '<div class="cm-stat' + (c.k && statFilter === c.k ? ' on' : '') + '" onclick="statClick(\'' + c.k + '\')"><div class="n" style="color:' + (c.c || '#243bb2') + (c.small ? ';font-size:18px' : '') + '">' + esc(c.n) + '</div><div class="l">' + esc(c.l) + '</div></div>';
+  }).join('');
+}
+function statClick(k){ if (!k) return; statFilter = (statFilter === k) ? '' : k; document.getElementById('fStatus').value = statFilter; renderStats(); render(); }
+
+function filtered(){
+  var st = document.getElementById('fStatus').value, src = document.getElementById('fSource').value, repo = document.getElementById('fRepo').value;
+  var days = Number(document.getElementById('fDays').value), q = document.getElementById('fQ').value.trim().toLowerCase();
+  var since = days ? new Date(Date.now() - days * 864e5) : null;
+  return rows.filter(function(x){
+    if (st && x.status !== st) return false;
+    if (src && x.source_type !== src) return false;
+    if (repo && String(x.repo || '').indexOf(repo) < 0) return false;
+    if (since && new Date(x.created_at) < since && x.status === '확인완료') return false;   // 기간은 끝난 건만 접음 (대기 중인 건은 항상 보임)
+    if (q) { var f = fbMap[x.feedback_id]; var hay = [x.title, x.summary, x.detail, (x.files || []).join(' '), f && f.content, f && f.reporter_name].join(' ').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
+    return true;
+  });
+}
+function render(){
+  var list = filtered(); var tb = document.getElementById('cmBody');
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="5" class="empty">해당하는 건이 없어요</td></tr>'; return; }
+  tb.innerHTML = list.map(function(x){
+    var s = ST[x.status] || ST['접수']; var f = fbMap[x.feedback_id];
+    var srcCell = '<span class="src src-' + esc(x.source_type) + '">' + esc(SRC_KO[x.source_type] || x.source_type) + '</span>' + (f ? '<div style="font-size:11px;color:#777;margin-top:2px">#' + f.id + ' ' + esc(f.reporter_name || '') + '</div>' : '');
+    return '<tr class="' + (x.id === selId ? 'sel' : '') + '" onclick="showDetail(' + x.id + ')">'
+      + '<td>' + esc(fmtDt(x.created_at)) + '</td><td>' + srcCell + '</td>'
+      + '<td><b>' + esc(x.title) + '</b>' + (x.summary ? '<div style="font-size:11.5px;color:#666;margin-top:2px">' + esc(x.summary).slice(0, 90) + (x.summary.length > 90 ? '…' : '') + '</div>' : '') + '</td>'
+      + '<td style="font-size:11.5px;color:#555">' + esc(x.repo || '-') + (x.files && x.files.length ? '<div style="color:#999">' + x.files.length + '개 파일</div>' : '') + '</td>'
+      + '<td><span class="st" style="color:' + s.c + ';background:' + s.bg + '">' + esc(x.status) + '</span></td></tr>';
+  }).join('');
+}
+
+function showDetail(id){
+  selId = id; var x = rows.find(function(r){ return r.id === id; }); if (!x) return;
+  render();
+  var f = fbMap[x.feedback_id]; var s = ST[x.status] || ST['접수'];
+  var steps = [
+    { l:'접수', on: true, t: f ? f.created_at : x.created_at },
+    { l:'조치', on: !!(x.commit_url || x.deployed_at), t: x.created_at },
+    { l:'배포', on: !!x.deployed_at, t: x.deployed_at },
+    { l:'담당자 답변', on: !!x.replied_at, t: x.replied_at },
+    { l:'사장님 확인', on: !!x.confirmed_at, t: x.confirmed_at }
+  ];
+  var h = '<h3>' + esc(x.title) + ' <span class="st" style="color:' + s.c + ';background:' + s.bg + ';vertical-align:middle">' + esc(x.status) + '</span></h3>';
+  h += '<div class="timeline">' + steps.map(function(p){ return '<span class="' + (p.on ? 'on' : '') + '" title="' + esc(p.t ? fmtDt(p.t) : '') + '">' + (p.on ? '✓ ' : '') + p.l + (p.on && p.t ? ' ' + esc(fmtDt(p.t).slice(5)) : '') + '</span>'; }).join('') + '</div>';
+  h += '<div class="cm-meta">출처: <b>' + esc(SRC_KO[x.source_type] || x.source_type) + '</b>' + (f ? ' · 문의 #' + f.id + ' · ' + esc(f.reporter_name || '') + (f.reporter_dept ? '(' + esc(f.reporter_dept) + ')' : '') + ' · ' + esc(f.page_title || f.page || '') : '') + '<br>'
+     + '저장소: ' + esc(x.repo || '-') + (x.commit_url ? ' · <a class="link" href="' + esc(x.commit_url) + '" target="_blank" rel="noopener">바뀐 줄 보기 (GitHub) ↗</a>' : '') + '<br>'
+     + '처리: ' + esc(x.handled_by || '-') + (f && x.deployed_at ? ' · 접수→배포 ' + fmtHours(hoursBetween(f.created_at, x.deployed_at)) : '') + '</div>';
+  if (f) h += '<label>담당자 문의</label><div class="cm-box q">' + esc(f.content || '') + '</div>';
+  if (x.summary) h += '<label>무엇을 왜 바꿨나</label><div class="cm-box">' + esc(x.summary) + '</div>';
+  if (x.detail) h += '<label>어디가 어떻게 바뀌었나</label><div class="cm-box">' + esc(x.detail) + '</div>';
+  if ((x.files && x.files.length) || (x.sql_files && x.sql_files.length)) {
+    h += '<label>바뀐 파일</label><div class="files">' + (x.files || []).map(function(p){ return '<code>' + esc(p) + '</code>'; }).join(' ')
+       + ((x.sql_files && x.sql_files.length) ? '<div style="margin-top:4px">SQL: ' + x.sql_files.map(function(p){ return '<code>' + esc(p) + '</code>'; }).join(' ') + '</div>' : '') + '</div>';
+  }
+  if (f && f.admin_reply) h += '<label>담당자에게 보낸 답변' + (f.reply_seen_at ? ' <span style="font-weight:400;color:#15803d">· 담당자 읽음 ' + esc(fmtDt(f.reply_seen_at).slice(5)) + '</span>' : ' <span style="font-weight:400;color:#999">· 아직 안 읽음</span>') + '</label><div class="cm-box r">' + esc(f.admin_reply) + '</div>';
+  h += '<label>사장님 메모 / 보완 요청 내용</label><textarea id="dNote" placeholder="보완 요청 시: 무엇이 어떻게 달라야 하는지 적으면 그대로 Claude 에게 접수돼요">' + esc(x.master_note || '') + '</textarea>';
+  h += '<div class="acts">';
+  if (x.status !== '확인완료') h += '<button class="btn-ok" id="dOk" onclick="confirmChange(' + x.id + ')">✓ 확인 완료</button>';
+  h += '<button class="btn-fix" id="dFix" onclick="requestFix(' + x.id + ')">↩ 보완 요청</button>';
+  h += '<button class="btn-note" id="dNoteBtn" onclick="saveNote(' + x.id + ')">메모만 저장</button>';
+  h += '</div>';
+  if (x.confirmed_at) h += '<div style="font-size:11.5px;color:#15803d;margin-top:8px">확인: ' + esc(x.confirmed_by || '') + ' · ' + esc(fmtDt(x.confirmed_at)) + '</div>';
+  document.getElementById('cmDetail').innerHTML = h;
+}
+
+async function updateChange(id, upd, okMsg){
+  var r = await db.from('change_log').update(upd).eq('id', id).select('id');
+  if (r.error) { showToast('저장 실패: ' + r.error.message); return false; }
+  if (!r.data || !r.data.length) { showToast('저장 실패 — 권한을 확인하세요'); return false; }
+  showToast(okMsg); await loadAll(); return true;
+}
+async function confirmChange(id){
+  var note = (document.getElementById('dNote') || {}).value || '';
+  var b = document.getElementById('dOk'); if (b) b.disabled = true;
+  await updateChange(id, { status: '확인완료', confirmed_at: new Date().toISOString(), confirmed_by: me.name || null, master_note: note.trim() || null }, '확인 완료로 표시했어요');
+}
+async function saveNote(id){
+  var note = (document.getElementById('dNote') || {}).value || '';
+  await updateChange(id, { master_note: note.trim() || null }, '메모를 저장했어요');
+}
+async function requestFix(id){
+  var x = rows.find(function(r){ return r.id === id; }); if (!x) return;
+  var note = ((document.getElementById('dNote') || {}).value || '').trim();
+  if (!note) { showToast('보완 요청 내용을 먼저 적어 주세요'); return; }
+  if (!confirm('보완 요청으로 접수할까요?\n\n' + note + '\n\n→ Claude 가 다음 예약 세션에서 처리하고 답변을 남겨요.')) return;
+  var b = document.getElementById('dFix'); if (b) b.disabled = true;
+  var u = await db.auth.getUser(); var uid = u && u.data && u.data.user ? u.data.user.id : null;
+  // 1) 문의로 접수 (Claude 의 inbox 로 들어감)
+  var ins = await db.from('feedback').insert({
+    reporter_uid: uid, reporter_name: me.name || '마스터', reporter_dept: '마스터', source: 'portal',
+    page: 'change_master.html', page_title: '수정 관리', category: '보완요청',
+    content: '[수정 #' + x.id + ' 보완요청] ' + x.title + '\n' + note + (x.commit_url ? '\n(원 커밋: ' + x.commit_url + ')' : '')
+  }).select('id');
+  if (ins.error || !ins.data || !ins.data.length) { if (b) b.disabled = false; showToast('접수 실패: ' + (ins.error ? ins.error.message : '권한 확인')); return; }
+  // 2) 수정 기록 상태
+  await updateChange(id, { status: '보완요청', master_note: note }, '보완 요청을 접수했어요 (문의 #' + ins.data[0].id + ')');
+}
+
+function exportXlsx(){
+  var list = filtered();
+  var data = [['일시','출처','문의#','요청자','제목','요약','상세','저장소','파일','커밋','SQL','배포','담당자 답변','상태','사장님 메모','확인']];
+  list.forEach(function(x){ var f = fbMap[x.feedback_id] || {};
+    data.push([fmtDt(x.created_at), SRC_KO[x.source_type] || x.source_type, x.feedback_id || '', f.reporter_name || '', x.title, x.summary || '', x.detail || '', x.repo || '', (x.files || []).join(', '), x.commit_url || '', (x.sql_files || []).join(', '), fmtDt(x.deployed_at), f.admin_reply || '', x.status, x.master_note || '', x.confirmed_at ? fmtDt(x.confirmed_at) + ' ' + (x.confirmed_by || '') : '']);
+  });
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), '수정 관리');
+  XLSX.writeFile(wb, '수정관리_' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+</script>
+<script src="sidebar.js"></script>
+</body>
+</html>

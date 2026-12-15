@@ -48,7 +48,7 @@ window.MENU_STRUCTURE = {
     logistics:  { name: '물류관리', pages: ['inventory_layout.html', 'inventory_rack.html', 'inventory_zone.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_special.html'] },
     management: { name: '경영지원', pages: ['asset_manage.html'], sensitive: true },
     data:       { name: '데이터 관리', pages: ['data_viewer.html', 'safety_viewer.html', 'docs_manager.html', 'process_report.html', 'molding_condition.html'] },
-    system:     { name: '시스템 관리', pages: ['master_data.html', 'users.html', 'permissions.html', 'feedback_admin.html'] } // 2026-11-04 개선 요청 관리
+    system:     { name: '시스템 관리', pages: ['master_data.html', 'users.html', 'permissions.html', 'feedback_admin.html', 'change_master.html'] } // 2026-11-04 개선 요청 관리 · 2026-12-15 수정 관리
 };
 
 // 페이지가 속한 대분류 코드 반환
