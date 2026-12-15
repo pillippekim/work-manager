@@ -245,6 +245,12 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
                     <span class="c-icon">📢</span><span class="c-label">공지사항</span><span class="c-badge on">NEW</span>
                 </a>
             </div>
+            <!-- 2026-12-15 개선 요청 — 모든 사용자 -->
+            <div class="cat-item">
+                <a class="cat-btn" href="feedback_admin.html" style="text-decoration:none;color:inherit;">
+                    <span class="c-icon">💬</span><span class="c-label">개선 요청</span><span id="sb-fb-cnt" class="c-badge" style="display:none;background:#ea580c;color:#fff"></span>
+                </a>
+            </div>
         </div>
         <div class="menu-divider"></div>
         <!-- 1. 업무관리 -->
@@ -377,7 +383,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
                     <a class="nav-link" href="users.html"><span class="n-icon">👥</span>사용자 관리</a>
                     <a class="nav-link" href="permissions.html"><span class="n-icon">🔐</span>권한 관리</a>
                     <a class="nav-link" href="audit.html"><span class="n-icon">📋</span>변경 이력</a>
-                    <a class="nav-link" href="feedback_admin.html"><span class="n-icon">💬</span>개선 요청 관리<span id="sb-fb-cnt" style="display:none;margin-left:auto;background:#ea580c;color:#fff;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px"></span></a><!-- 2026-11-04 · 2026-12-08 미처리 수 -->
                     <a class="nav-link" href="change_master.html"><span class="n-icon">🛠️</span>수정 관리</a><!-- 2026-12-15 -->
                 </div>
             </div>
@@ -596,7 +601,7 @@ var ALL_MENU=[
     {icon:'👥',name:'사용자 관리',url:'users.html'},
     {icon:'🔐',name:'권한 관리',url:'permissions.html'},
     {icon:'📋',name:'변경 이력',url:'audit.html'},
-    {icon:'💬',name:'개선 요청 관리',url:'feedback_admin.html'}, // 2026-11-04
+    {icon:'💬',name:'개선 요청',url:'feedback_admin.html'}, // 2026-11-04 · 2026-12-15 모두 접근
     {icon:'🛠️',name:'수정 관리',url:'change_master.html'}, // 2026-12-15
     {icon:'📊',name:'재고 조회',url:'inventory_viewer.html'},
     {icon:'📤',name:'입출고 관리',url:'inventory_io.html'},

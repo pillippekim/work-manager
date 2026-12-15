@@ -24,7 +24,7 @@ function initSidebar() {
     var isQualityPage = ['inspection_round_viewer.html', 'inspection_report.html'].indexOf(page) !== -1;
     var isLotPage = ['lot_trace.html', 'lot_upload.html'].indexOf(page) !== -1;   // 2026-11-16 품질관리 > LOT 관리
     var isDataPage = ['data_viewer.html','safety_viewer.html','docs_manager.html','process_report.html','molding_condition.html'].indexOf(page) !== -1;
-    var isSystemPage = ['master_data.html','users.html','feedback_admin.html','change_master.html'].indexOf(page) !== -1; // 2026-11-04 · 2026-12-15
+    var isSystemPage = ['master_data.html','users.html','change_master.html'].indexOf(page) !== -1; // 2026-11-04 · 2026-12-15 (개선 요청은 공통 메뉴로 이동)
     var isInventoryPage = ['inventory_layout.html','inventory_rack.html','inventory_io.html','inventory_viewer.html','inventory_zone.html','inventory_special.html'].indexOf(page) !== -1;
     var isAssetPage = ['asset_manage.html'].indexOf(page) !== -1;
 
@@ -131,6 +131,12 @@ function initSidebar() {
             '<div class="cat-item">' +
                 '<a class="cat-btn" href="notices.html" style="text-decoration:none;color:inherit;' + (page === 'notices.html' ? 'background:#eef1fb;border-radius:8px;' : '') + '">' +
                     '<span class="c-icon">📢</span><span class="c-label">공지사항</span><span class="c-badge on">NEW</span>' +
+                '</a>' +
+            '</div>' +
+            /* 2026-12-15 개선 요청 — 모든 사용자 (내 문의 스레드 / 관리자는 전체). 숫자는 feedback_widget 이 채움(관리자: 미처리 수) */
+            '<div class="cat-item">' +
+                '<a class="cat-btn" href="feedback_admin.html" style="text-decoration:none;color:inherit;' + (page === 'feedback_admin.html' ? 'background:#eef1fb;border-radius:8px;' : '') + '">' +
+                    '<span class="c-icon">💬</span><span class="c-label">개선 요청</span><span id="sb-fb-cnt" class="c-badge" style="display:none;background:#ea580c;color:#fff"></span>' +
                 '</a>' +
             '</div>' +
         '</div>' +
@@ -285,7 +291,6 @@ function initSidebar() {
                     '<a class="nav-link' + usersActive + '" href="users.html"><span class="n-icon">👥</span>사용자 관리</a>' +
                     '<a class="nav-link' + permActive + '" href="permissions.html"><span class="n-icon">🔐</span>권한 관리</a>' +
                     '<a class="nav-link" href="audit.html"><span class="n-icon">📋</span>변경 이력</a>' +
-                    '<a class="nav-link' + fbActive + '" href="feedback_admin.html"><span class="n-icon">💬</span>개선 요청 관리<span id="sb-fb-cnt" style="display:none;margin-left:auto;background:#ea580c;color:#fff;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px"></span></a>' + // 2026-11-04 · 2026-12-08 미처리 수(feedback_widget 이 채움)
                     '<a class="nav-link' + cmActive + '" href="change_master.html"><span class="n-icon">🛠️</span>수정 관리</a>' + // 2026-12-15 Claude 조치 이력·사장님 확인
                 '</div>' +
             '</div>' +
