@@ -98,6 +98,7 @@ window.canShowMenuLink = function (u, perms, href) {
         if (u.user_type === 'super') return true;  // 슈퍼관리자: 제한 없음
         href = String(href || '');
         var pageName = href.split('/').pop().split('?')[0].split('#')[0];
+        if (pageName === 'calendar.html') return true;   // 12/16 2차: 일정관리는 홈처럼 전 직원(회사 일정 공통). 쓰기 권한은 DB RLS 가 가름
 
         // ── 권한 레코드가 있으면: page_permissions 기반 ──
         if (perms && (perms.categories || perms.pages)) {

@@ -12,8 +12,9 @@
   window.HKHT_MENU = {
     groups: [
       { id: 'work', label: '업무관리', items: [
-          { id: 'home', label: '내 업무 (홈)', href: 'index.html', icon: '🏠' }
-          // 2차: 일정관리 · 결재·보고함 · 정기 업무 설정
+          { id: 'home',     label: '내 업무 (홈)', href: 'index.html',    icon: '🏠' },
+          { id: 'calendar', label: '일정관리',     href: 'calendar.html', icon: '📅' }   // 12/16 2차: 달력 전체 화면
+          // 다음: 결재·보고함 · 정기 업무 설정
         ] },
       { id: 'prod', label: '생산관리', items: [
           { id: 'mold', label: '금형', icon: '🔧', children: [
@@ -28,7 +29,8 @@
           { id: 'inspection_round',        label: '공정검사 작성 ↗', href: PM + 'inspection_round.html', repo: 'pm', external: true, icon: '📋' },
           { id: 'inspection_round_viewer', label: '공정검사 조회',   href: 'inspection_round_viewer.html', icon: '📂' },
           { id: 'inspection_report',       label: '공정검사 리포트', href: 'inspection_report.html', icon: '📑' },
-          { id: 'lot_trace',               label: 'LOT 추적',        href: 'lot_trace.html', icon: '🔎' } ] },
+          { id: 'lot_trace',               label: 'LOT 추적',        href: 'lot_trace.html', icon: '🔎' },
+          { id: 'docs_manager',            label: '문서 관리',       href: 'docs_manager.html', icon: '📄' } ] },   // 12/16 사장님: 경영지원 → 품질관리 (개선 업무 진행 예정)
       { id: 'logi', label: '물류관리', items: [
           { id: 'inventory_io',      label: '입출고 관리',     href: 'inventory_io.html',      icon: '📤' },
           { id: 'inventory_viewer',  label: '재고 조회',       href: 'inventory_viewer.html',  icon: '📊' },
@@ -39,9 +41,7 @@
           { id: 'inventory_special', label: '특별관리 품목',   href: 'inventory_special.html', icon: '⭐', hide: true } ] },   // 저조: 메뉴 숨김, URL 유지
       { id: 'biz', label: '경영지원', items: [
           { id: 'notices',        label: '공지사항', href: 'notices.html',        icon: '📢' },
-          { id: 'docs_manager',   label: '문서 관리', href: 'docs_manager.html',   icon: '📄' },
-          { id: 'feedback_admin', label: '개선 요청', href: 'feedback_admin.html', icon: '💬' },
-          { id: 'asset_manage',   label: '자산 관리', href: 'asset_manage.html',   icon: '📦' } ] },     // 12/16 결정: 경영지원
+          { id: 'asset_manage',   label: '자산 관리', href: 'asset_manage.html',   icon: '📦' } ] },     // 12/16 결정: 경영지원 (문서 관리→품질, 개선 요청→시스템 으로 이동 12/16 15:40)
       { id: 'data', label: '데이터', items: [
           { id: 'data_viewer',    label: '데이터 조회 및 추출',       href: 'data_viewer.html',    icon: '📊' },
           { id: 'process_report', label: '공정별 생산보고서',         href: 'process_report.html', icon: '📈' },
@@ -53,7 +53,8 @@
           { id: 'users',         label: '사용자 관리',   href: 'users.html',         icon: '👥' },
           { id: 'permissions',   label: '권한 관리',     href: 'permissions.html',   icon: '🔐' },
           { id: 'audit',         label: '변경 이력',     href: 'audit.html',         icon: '📋' },
-          { id: 'change_master', label: '수정 관리',     href: 'change_master.html', icon: '🛠️' } ] }
+          { id: 'change_master', label: '수정 관리',     href: 'change_master.html', icon: '🛠️' },
+          { id: 'feedback_admin', label: '개선 요청',    href: 'feedback_admin.html', icon: '💬' } ] }   // 12/16 사장님: 경영지원 → 시스템 (상단 오른쪽 버튼은 그대로)
     ],
     // 현장 프로그램 공정 탭 (흐름 순). 더보기에 들어가는 것은 more:true, 공정이 아니지만 탭 줄에 고정하는 것은 pin:true (short = 탭 짧은 이름)
     field: [

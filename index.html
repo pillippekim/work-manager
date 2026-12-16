@@ -114,7 +114,7 @@ button{font-family:inherit;cursor:pointer;}
 </style>
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="auth_guard.js"></script>
-<script src="menu.js?v=20261216b"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
+<script src="menu.js?v=20261216c"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
 <script src="topnav.js?v=20261216b"></script><!-- 상단 메뉴 (되돌리기: localStorage.hkht_menu_legacy=1 → 예전 사이드바) -->
 </head>
 <body>
@@ -144,7 +144,7 @@ button{font-family:inherit;cursor:pointer;}
       <div class="legend">
         <span class="ev co lg">회사</span><span class="ev dp lg" id="lgDept">부서</span><span class="ev me lg">내 일정</span><span class="ev ho lg">공휴일</span>
         <button type="button" onclick="openEvModal()">+ 일정 추가</button>
-        <span class="muted" title="전체 화면 달력은 다음 단계">달력 전체 화면 (준비 중)</span>
+        <a href="calendar.html" style="font-weight:700">달력 전체 화면 →</a>
       </div>
     </div>
     <div class="week" id="week"><div class="empty">불러오는 중…</div></div>
