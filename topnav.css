@@ -169,7 +169,7 @@ body.tn-field #topBar{display:none !important;}
 .tn-procpick input{display:none;}
 
 /* ═══ 반응형 ═══ */
-@media (max-width:1300px){ .tn-date{display:none;} .tn-logo .tn-brand{display:none;} }   /* 1280 태블릿: 7개 + 즐겨찾기 한 줄 */
+@media (max-width:1560px){ .tn-date{display:none;} .tn-logo .tn-brand{display:none;} }   /* 12/16 v7.1: 1300→1560 — 1366·1440·1536 노트북에서도 7개 + 즐겨찾기 + 오른쪽(🎧·개선 요청·사용자) 한 줄 (1366 은 전부터 40px 넘침) */
 @media (max-width:1023px){
   .tn-nav,.tn-date,.tn-logo .tn-brand{display:none;}
   .tn-burger{display:inline-flex;}

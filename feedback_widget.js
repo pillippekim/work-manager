@@ -1,5 +1,6 @@
 /* =====================================================================
-   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-15 v7, 양 저장소 공통 파일)
+   feedback_widget.js — 개선 요청(의견 접수) 위젯  (2026-12-16 v7.1, 양 저장소 공통 파일)
+   · v7.1: 리디자인 1차(상단 메뉴) — 상단바(#topnav)가 있는 페이지(포털·현장)는 🎧 버튼을 .tn-right('개선 요청' 링크 왼쪽)에 끼운다. 상단바가 그려질 때까지 기다림(되돌리기 모드는 예전 자리).
    · v7: 스레드형 — 대화는 포털 "개선 요청" 페이지(feedback_admin.html)에서. 이 위젯은 ① 새 요청(화면 캡처 포함) ② 안 읽은 답변 배지·토스트
          ③ [내 요청] 간단 목록 → "대화 열기"로 페이지 이동 만 담당 (현장 프로그램에서는 포털 페이지가 새 탭으로 열림)
    · v6: 요청자 알림 — 답변뿐 아니라 상태 변경(배포완료 등)도 배지에 셈(feedback.status_changed_at, 문의 관리에서 기록).
@@ -87,6 +88,9 @@
     + '#fbw-admbar{display:none;align-items:center;gap:8px;padding:9px 14px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:12.5px;color:#9a3412;font-weight:600}#fbw-admbar.on{display:flex}#fbw-admbar a{margin-left:auto;color:#fff;background:#ea580c;padding:5px 10px;border-radius:6px;text-decoration:none;font-size:12px;white-space:nowrap}'
     + '#fbw-toast{position:fixed;right:18px;bottom:18px;z-index:100000;background:#1e293b;color:#fff;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:none;max-width:320px;line-height:1.4}#fbw-toast.on{display:block}#fbw-toast small{display:block;font-weight:400;opacity:.8;margin-top:2px}'
     + '@media (max-width:640px){#fbw-btn .lb{display:none}#fbw-btn{padding:5px 9px}}'
+    + '#topnav .tn-right #fbw-btn{height:36px;padding:0 12px;border-radius:10px;font-size:13px}'   // v7.1 상단바 안: 개선 요청 링크(.tn-fb)와 같은 크기
+    + '@media (max-width:1365px){#topnav:not([data-field]) .tn-right #fbw-btn .lb{display:none}#topnav:not([data-field]) .tn-right #fbw-btn{padding:0 10px}}'   // 포털 1280 태블릿·1300대 창: 1단 7개가 한 줄에 들어오도록 아이콘만
+    + '@media (max-width:1023px){#topnav .tn-right #fbw-btn .lb{display:none}#topnav .tn-right #fbw-btn{padding:0 10px}}'
     + '@media print{#fbw-btn,#fbw-ov{display:none!important}}'
     + '#fbw-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99991;display:none;align-items:center;justify-content:center;padding:16px}'
     + '#fbw-ov.show{display:flex}'
@@ -144,6 +148,15 @@
 
   // 헤더에 끼워 넣기: 포털 top-header(날짜 왼쪽) → 현장 .top-bar(사용자 정보 왼쪽) → .header-row → 폴백(상단 우측 고정)
   function place() {
+    // v7.1 리디자인 1차: 상단바(#topnav, 포털·현장 공통)가 있으면 오른쪽 묶음(.tn-right) 맨 앞(= '개선 요청' 링크 왼쪽). 아직 안 그려졌으면 기다린다.
+    //      현장 홈(index/pm_index)은 예전 #topBar 가 topnav.css 로 숨겨져 🎧 가 안 보이던 것도 이것으로 해결.
+    var tn = document.getElementById('topnav');
+    if (tn) {
+      var tr = tn.querySelector('.tn-right');
+      if (tr) { tr.insertBefore(btn, tr.firstChild); return true; }
+      var legacy = document.body.classList.contains('hkht-legacy'); try { legacy = legacy || localStorage.getItem('hkht_menu_legacy') === '1'; } catch (e) {}
+      if (!legacy) return false;   // 상단바가 아직 안 그려짐 → 기다림. 되돌리기(이전 메뉴) 모드는 아래 예전 자리(.top-header-right / .top-bar)로
+    }
     var hr = document.querySelector('.top-header-right');
     if (hr) { var dt = hr.querySelector('.top-header-date'); hr.insertBefore(btn, dt || hr.firstChild); return true; }
     // 포털(#top-header 자리가 있는 페이지)은 사이드바가 헤더를 그릴 때까지 기다림 — 페이지 자체 header-row 에 먼저 꽂히는 것 방지(위치 통일)
