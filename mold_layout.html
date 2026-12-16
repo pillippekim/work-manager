@@ -11,79 +11,67 @@
 <style>
 /* ── mold_layout 고유 스타일 ── */
 
-/* 요약 카드 */
-.summary-bar { display:flex; gap:10px; padding:14px 24px 0; flex-wrap:wrap; }
-.summary-card { flex:1 1 110px; background:#fff; border-radius:12px; padding:12px 16px; min-width:110px; text-align:left; border:1px solid #e2e8f0; transition:all 0.15s; cursor:pointer; }   /* 2026-12-16 2차: 홈 위젯 칸과 같은 모양 */
-.summary-card:hover { border-color:#c7d2fe; }
-.summary-card .num { font-size:24px; font-weight:800; line-height:1.1; }
-.summary-card .label { font-size:12px; color:#64748b; font-weight:600; margin-top:4px; }
-.sc-total .num { color:#243bb2; }
-.sc-stored .num { color:#16a34a; }
-.sc-inuse .num { color:#dc2626; }
-.sc-repair .num { color:#f59e0b; }
-.sc-retired .num { color:#9ca3af; }
-
-/* 검색 */
-.search-wrap { padding:10px 24px 8px; }
-.search-box { width:100%; padding:10px 14px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; outline:none; }
-.search-box:focus { border-color:#243bb2; box-shadow:0 0 0 3px rgba(36,59,178,0.15); }
-
-/* 구역 탭 + 범례 같은 줄 */
-.zone-legend-row { display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid #e2e8f0; }
-.zone-tabs { display:flex; gap:0; flex-shrink:0; }
-.zone-tab { padding:10px 18px; font-size:14px; font-weight:600; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; white-space:nowrap; transition:all 0.2s; }
-.zone-tab.active { color:#243bb2; border-bottom-color:#243bb2; }
-.zone-tab:hover { color:#243bb2; }
-
-/* 범례 (구역탭 옆) */
-.legend { display:flex; gap:10px; flex-shrink:0; }
-
-/* 동 선택 버튼 */
-.building-selector { display:flex; gap:6px; padding:10px 24px; flex-wrap:wrap; }
-.building-btn { padding:8px 16px; border:1px solid #d1d5db; border-radius:8px; background:#fff; font-size:13px; font-weight:600; cursor:pointer; transition:all 0.2s; }
-.building-btn.active { background:#243bb2; color:#fff; border-color:#243bb2; }
-.building-btn:hover:not(.active) { background:#eef0ff; border-color:#243bb2; }
-
-/* 동 정보 바 */
-.building-info { padding:6px 24px; display:flex; align-items:center; gap:12px; font-size:13px; color:#475569; }
-.building-info span { background:#f1f5f9; padding:3px 10px; border-radius:4px; }
-
-/* 전체 고정 영역 */
-.sticky-top { position:sticky; top:56px; z-index:90; background:#f4f6fb; border-bottom:1px solid #e2e8f0; }   /* 2026-12-16 2차: 상단바 56px 아래 고정 */
-
-/* 그리드 컨테이너 */
-.split-layout { display:flex; gap:0; }
-.split-left { flex:1; min-width:0; }
-.split-right { width:35%; min-width:320px; flex-shrink:0; border-left:1px solid #e2e8f0; background:#fff; display:flex; flex-direction:column; height:calc(100vh - 56px - 50px); position:sticky; top:106px; }
-.split-right.collapsed { width:40px; min-width:40px; }
-.split-right.collapsed .detail-panel-body { display:none; }
-.split-right.collapsed .detail-panel-header { writing-mode:vertical-rl; text-orientation:mixed; padding:16px 8px; }
-.detail-panel-header { padding:12px 16px; border-bottom:1px solid #e2e8f0; background:#f8fafc; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
-.detail-panel-title { font-size:14px; font-weight:700; color:#1e293b; display:flex; align-items:center; gap:8px; }
-.detail-panel-toggle { background:none; border:none; cursor:pointer; font-size:16px; color:#94a3b8; padding:4px; }
-.detail-panel-toggle:hover { color:#1e293b; }
-.detail-panel-body { flex:1; overflow-y:auto; }
-.detail-panel-toolbar { padding:8px 12px; border-bottom:1px solid #f1f5f9; display:flex; gap:6px; align-items:center; flex-shrink:0; }
-.detail-panel-toolbar input { flex:1; padding:6px 10px; border:1.5px solid #e2e8f0; border-radius:6px; font-size:12px; outline:none; font-family:inherit; }
-.detail-panel-toolbar input:focus { border-color:#243bb2; }
-.detail-panel-toolbar select { padding:5px 8px; border:1.5px solid #e2e8f0; border-radius:6px; font-size:11px; font-family:inherit; outline:none; background:#fff; }
+/* ═══ 2026-12-16 2차 C안: 상단 1줄(검색·구역·동·동 정보) + 왼쪽 금형 목록 + 상태 칩(요약·범례·필터) + 격자 ═══ */
+.ml-top { position:sticky; top:56px; z-index:90; background:#fff; border-bottom:1px solid #e2e8f0; padding:8px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.ml-search { height:36px; width:230px; padding:0 10px 0 32px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; outline:none; font-family:inherit; background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.5-3.5'/></svg>") no-repeat 10px center; }
+.ml-search:focus { border-color:#243bb2; box-shadow:0 0 0 3px rgba(36,59,178,0.15); }
+.seg { display:inline-flex; gap:2px; background:#f1f5f9; border-radius:999px; padding:3px; flex-wrap:wrap; }
+.seg-btn { height:30px; padding:0 12px; border:0; border-radius:999px; background:none; font-size:13px; font-weight:600; color:#475569; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.seg-btn small { font-size:11px; font-weight:500; color:#94a3b8; }
+.seg-btn:hover { color:#243bb2; background:#fff; }
+.seg-btn.active { background:#243bb2; color:#fff; }
+.seg-btn.active small { color:#c7d2fe; }
+.ml-info { margin-left:auto; font-size:12px; color:#64748b; white-space:nowrap; }
+.ml-info b { color:#1e293b; }
+.ml-body { display:flex; min-height:0; }
+/* 왼쪽 금형 목록 */
+.ml-list { width:330px; flex:0 0 auto; background:#fff; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; height:calc(100vh - 56px - 53px); position:sticky; top:109px; }
+.ml-list.collapsed { width:40px; }
+.ml-list.collapsed .ml-list-body, .ml-list.collapsed .ml-list-head > *:not(.detail-panel-toggle) { display:none; }
+.ml-list.collapsed .ml-list-head { justify-content:center; padding:10px 0; }
+.ml-list-head { display:flex; align-items:center; gap:8px; padding:0 10px 0 14px; height:40px; border-bottom:1px solid #e2e8f0; font-size:12px; flex-shrink:0; }
+.ml-list-head b { font-size:13px; color:#1e293b; }
+.ml-list-head .cnt { color:#94a3b8; }
+.ml-scope { margin-left:auto; height:26px; padding:0 8px; border:1px solid #e2e8f0; border-radius:999px; background:#fff; font-size:11px; font-weight:600; color:#475569; cursor:pointer; font-family:inherit; white-space:nowrap; }
+.ml-scope.on { background:#eef2ff; border-color:#c7d2fe; color:#243bb2; }
+.detail-panel-toggle { background:none; border:none; cursor:pointer; font-size:14px; color:#94a3b8; padding:4px 6px; border-radius:6px; }
+.detail-panel-toggle:hover { color:#1e293b; background:#f1f5f9; }
+.ml-list-body { flex:1; overflow-y:auto; }
 .detail-table { width:100%; border-collapse:collapse; font-size:12px; }
-.detail-table th { padding:10px 12px; background:#f8f9fc; color:#64748b; font-weight:600; font-size:11px; text-align:left; border-bottom:2px solid #e2e8f0; position:sticky; top:0; z-index:2; white-space:nowrap; cursor:pointer; user-select:none; transition:background 0.12s; }
-.detail-table th:hover { background:#eef2ff; color:#243bb2; }
-.detail-table th .sort-arrow { font-size:10px; margin-left:3px; color:#94a3b8; }
+.detail-table th { padding:6px 12px; background:#f8fafc; color:#94a3b8; font-weight:600; font-size:11px; text-align:left; border-bottom:1px solid #e2e8f0; position:sticky; top:0; z-index:2; white-space:nowrap; cursor:pointer; user-select:none; }
+.detail-table th:hover { color:#243bb2; }
+.detail-table th .sort-arrow { font-size:10px; margin-left:3px; color:#cbd5e1; }
 .detail-table th.sort-active .sort-arrow { color:#243bb2; }
-.detail-table td { padding:9px 12px; border-bottom:1px solid #f1f5f9; color:#334155; vertical-align:middle; }
-.detail-table tr:hover { background:#eef2ff; }
-.detail-table .badge { padding:2px 8px; border-radius:10px; font-size:10px; font-weight:600; }
-.detail-table .badge-stored { background:#dcfce7; color:#166534; }
-.detail-table .badge-inuse { background:#fee2e2; color:#991b1b; }
-.detail-table .badge-repair { background:#fef3c7; color:#92400e; }
-.detail-table .badge-retired { background:#f1f5f9; color:#64748b; }
-.detail-table .td-code { font-weight:600; color:#243bb2; cursor:pointer; }
-.detail-table .td-code:hover { text-decoration:underline; }
+.detail-table th.r, .detail-table td.r { text-align:right; }
+.detail-table td { padding:7px 12px; border-bottom:1px solid #f1f5f9; color:#334155; vertical-align:middle; }
+.detail-table tr.row { cursor:pointer; }
+.detail-table tr.row:hover td { background:#f8fafc; }
+.detail-table tr.row.sel td { background:#eef2ff; }
+.detail-table .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:middle; }
+.detail-table .code { font-weight:700; color:#1e293b; }
+.detail-table .pcode { color:#94a3b8; font-size:11px; margin-left:4px; }
+.detail-table .shots { font-variant-numeric:tabular-nums; }
+.detail-table .bar { height:4px; width:64px; background:#e2e8f0; border-radius:2px; margin:3px 0 0 auto; overflow:hidden; }
+.detail-table .bar i { display:block; height:100%; background:#243bb2; }
+.detail-table .bar.warn i { background:#f59e0b; } .detail-table .bar.danger i { background:#ef4444; }
 .detail-empty { text-align:center; padding:40px 16px; color:#94a3b8; font-size:13px; }
-.grid-container { margin:8px 16px 16px; padding:0; overflow:auto; max-height:calc(100vh - 240px); border:1px solid #e2e8f0; border-radius:10px; background:#fff; }
-.grid-topscroll { margin:6px 16px 0; overflow-x:auto; overflow-y:hidden; height:16px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; }
+/* 격자 쪽 */
+.ml-main { flex:1 1 auto; min-width:0; padding:10px 16px 16px; display:flex; flex-direction:column; gap:8px; }
+.ml-status { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.st-chip { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; font-size:12px; font-weight:600; color:#334155; background:#fff; border:1px solid #e2e8f0; cursor:pointer; font-family:inherit; }
+.st-chip i { width:9px; height:9px; border-radius:50%; display:inline-block; }
+.st-chip b { font-variant-numeric:tabular-nums; }
+.st-chip:hover { border-color:#c7d2fe; color:#243bb2; }
+.st-chip.active { background:#243bb2; color:#fff; border-color:#243bb2; }
+.st-chip.alert.active, .st-chip.alert.has { border-color:#fca5a5; color:#b91c1c; background:#fef2f2; }
+.ml-status .hint { margin-left:auto; font-size:11px; color:#94a3b8; }
+.slot-cell.slot-dim { opacity:.22; }
+.spinner { width:36px; height:36px; border:3px solid #e2e8f0; border-top-color:#243bb2; border-radius:50%; animation:mlspin .8s linear infinite; margin:0 auto; }
+@keyframes mlspin { to { transform:rotate(360deg); } }
+.loading { text-align:center; padding:60px 20px; color:#94a3b8; font-size:13px; }
+
+.grid-container { margin:0; padding:0; overflow:auto; max-height:calc(100vh - 56px - 53px - 60px); border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.grid-topscroll { margin:0; overflow-x:auto; overflow-y:hidden; height:16px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; }
 .grid-topscroll > div { height:1px; }
 .grid-table { border-collapse:separate; border-spacing:4px; padding:4px 8px 8px; }
 .grid-table th { font-size:13px; font-weight:600; color:#64748b; padding:6px 8px; text-align:center; min-width:70px; position:sticky; top:0; z-index:10; background:#eef1f8; box-shadow:0 2px 0 #fff; }
@@ -164,7 +152,6 @@
 }
 
 /* 범례 */
-.legend { display:flex; gap:12px; padding:8px 16px; flex-wrap:wrap; }
 .legend-item { display:flex; align-items:center; gap:4px; font-size:11px; color:#64748b; }
 .legend-dot { width:14px; height:14px; border-radius:3px; }
 
@@ -181,27 +168,21 @@
 .badge-retired { background:#f1f5f9; color:#64748b; }
 
 /* 반응형 */
+@media(max-width:1023px) {
+    .ml-body { flex-direction:column; }
+    .ml-list { width:100%; height:auto; position:relative; top:0; border-right:none; border-top:1px solid #e2e8f0; order:2; }
+    .ml-list.collapsed { width:100%; } .ml-list.collapsed .ml-list-head { justify-content:flex-start; padding:0 14px; }
+    .ml-list.collapsed .ml-list-head > *:not(.detail-panel-toggle) { display:inline-flex; }
+    .ml-list-body { max-height:50vh; }
+    .ml-main { order:1; }
+    .grid-container { max-height:none; }
+    .ml-info { display:none; }
+}
 @media(max-width:640px) {
     .slot-cell { width:56px; height:52px; font-size:10px; }
-    .summary-card { min-width:75px; padding:8px 10px; }
-    .summary-card .num { font-size:18px; }
     .grid-table th { font-size:11px; min-width:50px; }
-    .split-layout { flex-direction:column; }
-    .split-right { width:100%; height:auto; position:relative; top:0; border-left:none; border-top:1px solid #e2e8f0; max-height:50vh; }
+    .ml-top { padding:8px 12px; gap:8px; } .ml-search { width:100%; }
 }
-
-/* 유지보수 알람 배너 */
-.alert-banner { display:none; margin:0 16px 8px; padding:12px 16px; border-radius:10px; cursor:pointer; transition:all 0.2s; }
-.alert-banner:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.15); }
-.alert-banner.has-danger { display:flex; background:linear-gradient(135deg,#fef2f2,#fee2e2); border:1px solid #fca5a5; }
-.alert-banner.has-warning { display:flex; background:linear-gradient(135deg,#fffbeb,#fef3c7); border:1px solid #fcd34d; }
-.alert-icon { font-size:24px; margin-right:12px; }
-.alert-text { flex:1; }
-.alert-title { font-size:14px; font-weight:700; color:#991b1b; }
-.alert-banner.has-warning .alert-title { color:#92400e; }
-.alert-desc { font-size:12px; color:#b91c1c; margin-top:2px; }
-.alert-banner.has-warning .alert-desc { color:#a16207; }
-.alert-arrow { font-size:18px; color:#94a3b8; align-self:center; }
 
 /* 알람 목록 모달 */
 .alert-list { max-height:400px; overflow-y:auto; }
@@ -241,93 +222,45 @@
     </div>
 </div>
 
-<!-- 고정 영역 시작 -->
-<div class="sticky-top">
-
-<!-- 요약 카드 -->
-<div class="summary-bar" id="summaryBar">
-    <div class="summary-card sc-total" style="cursor:pointer;" onclick="filterByStatus('')"><div class="num" id="cntTotal">-</div><div class="label">전체</div></div>
-    <div class="summary-card sc-stored" style="cursor:pointer;" onclick="filterByStatus('stored')"><div class="num" id="cntStored">-</div><div class="label">보관중</div></div>
-    <div class="summary-card sc-inuse" style="cursor:pointer;" onclick="filterByStatus('in_use')"><div class="num" id="cntInuse">-</div><div class="label">사용중</div></div>
-    <div class="summary-card sc-repair" style="cursor:pointer;" onclick="filterByStatus('repairing')"><div class="num" id="cntRepair">-</div><div class="label">수리중</div></div>
-    <div class="summary-card sc-retired" style="cursor:pointer;" onclick="filterByStatus('retired')"><div class="num" id="cntRetired">-</div><div class="label">사용X</div></div>
-    <div class="summary-card sc-alert" style="cursor:pointer;" onclick="openAlertModal()"><div class="num" id="cntAlert">-</div><div class="label">⚠ 유지보수</div></div>
+<!-- 2026-12-16 2차 C안: 상단 1줄 -->
+<div class="ml-top">
+    <input type="text" class="ml-search" id="searchInput" placeholder="사번 · 금형번호" title="입력하면 목록이 걸러지고, Enter 를 누르면 격자에서 찾아갑니다">
+    <div class="seg" id="zoneTabs"></div>
+    <div class="seg" id="buildingSelector"></div>
+    <span class="ml-info" id="buildingInfo"></span>
 </div>
 
-<!-- 유지보수 알람 배너 -->
-<div class="alert-banner" id="alertBanner" onclick="openAlertModal()">
-    <div class="alert-icon" id="alertIcon">🔴</div>
-    <div class="alert-text">
-        <div class="alert-title" id="alertTitle">유지보수 필요 금형이 있습니다</div>
-        <div class="alert-desc" id="alertDesc">클릭하여 상세 내역을 확인하세요</div>
-    </div>
-    <div class="alert-arrow">›</div>
-</div>
-
-<!-- 검색 -->
-<div class="search-wrap">
-    <input type="text" class="search-box" id="searchInput" placeholder="사번 또는 금형번호로 검색 (예: 502264, M502264A)">
-</div>
-
-<!-- 구역 탭 + 범례 (같은 줄) -->
-<div class="zone-legend-row">
-    <div class="zone-tabs" id="zoneTabs"></div>
-    <div class="legend">
-        <div class="legend-item"><div class="legend-dot" style="background:#dcfce7;border:1px solid #86efac;"></div>보관중</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#fee2e2;border:1px solid #fca5a5;"></div>사용중</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#fef3c7;border:1px solid #fcd34d;"></div>수리중</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#f1f5f9;border:1px solid #cbd5e1;"></div>사용X</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#fafafa;border:1px dashed #d1d5db;"></div>빈칸</div>
-    </div>
-</div>
-
-<!-- 동 선택 -->
-<div class="building-selector" id="buildingSelector"></div>
-
-<!-- 동 정보 -->
-<div class="building-info" id="buildingInfo"></div>
-
-</div>
-<!-- 고정 영역 끝 -->
-
-<!-- 2분할 레이아웃: 좌측 적치대 + 우측 상세관리 -->
-<div class="split-layout">
-
-<!-- 좌측: 적치대 그리드 -->
-<div class="split-left">
-<div class="grid-topscroll" id="gridTopScroll" style="display:none"><div id="gridTopScrollInner"></div></div>
-<div class="grid-container" id="gridContainer">
-    <div class="loading"><div class="spinner"></div><br>데이터 불러오는 중...</div>
-</div>
-</div>
-
-<!-- 우측: 금형 리스트 패널 -->
-<div class="split-right" id="detailPanel">
-    <div class="detail-panel-header">
-        <div class="detail-panel-title" id="detailPanelTitle">📋 금형 List</div>
-        <button class="detail-panel-toggle" onclick="toggleDetailPanel()" title="접기/펼치기">◀</button>
+<div class="ml-body">
+<!-- 왼쪽: 금형 목록 -->
+<aside class="ml-list" id="detailPanel">
+    <div class="ml-list-head">
+        <b>금형 목록</b><span class="cnt" id="detailPanelTitle"></span>
+        <button type="button" class="ml-scope" id="listScopeBtn" onclick="toggleListScope()" title="이 동만 / 전체">전체 보기</button>
+        <button type="button" class="detail-panel-toggle" onclick="toggleDetailPanel()" title="목록 접기/펼치기">◀</button>
     </div>
     <input type="hidden" id="detailSearch" value="">
     <input type="hidden" id="detailStatusFilter" value="">
-    <div class="detail-panel-body">
+    <div class="ml-list-body">
         <table class="detail-table">
-            <thead>
-                <tr>
-                    <th onclick="sortDetailTable('mold_code')">금형코드 <span class="sort-arrow" id="sort_mold_code">↕</span></th>
-                    <th onclick="sortDetailTable('product_code')">사번 <span class="sort-arrow" id="sort_product_code">↕</span></th>
-                    <th onclick="sortDetailTable('address')">위치 <span class="sort-arrow" id="sort_address">↕</span></th>
-                    <th onclick="sortDetailTable('status')">상태 <span class="sort-arrow" id="sort_status">↕</span></th>
-                    <th onclick="sortDetailTable('total_shots')">타발수 <span class="sort-arrow" id="sort_total_shots">↕</span></th>
-                </tr>
-            </thead>
-            <tbody id="detailTableBody">
-                <tr><td colspan="5" class="detail-empty">불러오는 중...</td></tr>
-            </tbody>
+            <thead><tr>
+                <th onclick="sortDetailTable('mold_code')">금형코드 · 사번 <span class="sort-arrow" id="sort_mold_code">↕</span></th>
+                <th onclick="sortDetailTable('address')">위치 <span class="sort-arrow" id="sort_address">↕</span></th>
+                <th class="r" onclick="sortDetailTable('total_shots')">타발수 <span class="sort-arrow" id="sort_total_shots">↕</span></th>
+            </tr></thead>
+            <tbody id="detailTableBody"><tr><td colspan="3" class="detail-empty">불러오는 중...</td></tr></tbody>
         </table>
     </div>
-</div>
+</aside>
 
-</div><!-- split-layout 끝 -->
+<!-- 격자 -->
+<main class="ml-main">
+    <div class="ml-status" id="statusChips"></div>
+    <div class="grid-topscroll" id="gridTopScroll" style="display:none"><div id="gridTopScrollInner"></div></div>
+    <div class="grid-container" id="gridContainer">
+        <div class="loading"><div class="spinner"></div><br>데이터 불러오는 중...</div>
+    </div>
+</main>
+</div><!-- ml-body 끝 -->
 
 <!-- 금형 상세 팝업 -->
 <div class="modal-overlay" id="moldModal">
@@ -445,28 +378,24 @@ function updateSummary() {
             else if (pct >= 80) alertWarning++;
         }
     }
-    document.getElementById('cntTotal').textContent = total;
-    document.getElementById('cntStored').textContent = stored;
-    document.getElementById('cntInuse').textContent = inuse;
-    document.getElementById('cntRepair').textContent = repair;
-    document.getElementById('cntRetired').textContent = retired;
-    document.getElementById('cntAlert').textContent = alertDanger + alertWarning;
-
-    // 알람 배너 표시
-    var banner = document.getElementById('alertBanner');
-    if (alertDanger > 0) {
-        banner.className = 'alert-banner has-danger';
-        document.getElementById('alertIcon').textContent = '🔴';
-        document.getElementById('alertTitle').textContent = '유지보수 필요 금형 ' + alertDanger + '건!';
-        document.getElementById('alertDesc').textContent = '타발수 기준 초과 금형이 있습니다. 클릭하여 확인하세요.' + (alertWarning > 0 ? ' (주의 ' + alertWarning + '건 포함)' : '');
-    } else if (alertWarning > 0) {
-        banner.className = 'alert-banner has-warning';
-        document.getElementById('alertIcon').textContent = '🟡';
-        document.getElementById('alertTitle').textContent = '유지보수 주의 금형 ' + alertWarning + '건';
-        document.getElementById('alertDesc').textContent = '타발수 80% 이상 도달한 금형이 있습니다. 클릭하여 확인하세요.';
-    } else {
-        banner.className = 'alert-banner';
+    // 2026-12-16 2차: 요약 6칸·알람 띠 → 상태 칩 한 줄 (숫자 + 범례 + 목록·격자 공용 필터)
+    var cur = (document.getElementById('detailStatusFilter') || {}).value || '';
+    var chips = [
+        { k:'',          l:'전체',   n:total,  c:'#243bb2' },
+        { k:'stored',    l:'보관중', n:stored, c:'#22c55e' },
+        { k:'in_use',    l:'사용중', n:inuse,  c:'#ef4444' },
+        { k:'repairing', l:'수리중', n:repair, c:'#f59e0b' },
+        { k:'retired',   l:'사용X',  n:retired,c:'#94a3b8' }
+    ];
+    var h = '';
+    for (var ci = 0; ci < chips.length; ci++) {
+        var ch = chips[ci];
+        h += '<button type="button" class="st-chip' + (cur === ch.k ? ' active' : '') + '" onclick="filterByStatus(\'' + ch.k + '\')"><i style="background:' + ch.c + '"></i>' + ch.l + ' <b>' + ch.n + '</b></button>';
     }
+    var al = alertDanger + alertWarning;
+    h += '<button type="button" class="st-chip alert' + (al ? ' has' : '') + '" onclick="openAlertModal()" title="타발수 기준 80% 이상(주의) · 100% 이상(위험)">⚠ 유지보수 <b>' + al + '</b>' + (alertDanger ? ' <span style="font-weight:500">(위험 ' + alertDanger + ')</span>' : '') + '</button>';
+    h += '<span class="hint">칩을 누르면 목록·격자를 함께 거릅니다 · 점 색 = 칸 색</span>';
+    var sc = document.getElementById('statusChips'); if (sc) sc.innerHTML = h;
 }
 
 // =============================================
@@ -480,7 +409,7 @@ function renderZoneTabs() {
     }
     var html = '';
     for (var i = 0; i < zones.length; i++) {
-        html += '<div class="zone-tab' + (zones[i] === currentZone ? ' active' : '') + '" onclick="selectZone(\'' + zones[i] + '\')">' + zones[i] + '</div>';
+        html += '<button type="button" class="seg-btn' + (zones[i] === currentZone ? ' active' : '') + '" onclick="selectZone(\'' + zones[i] + '\')">' + zones[i] + '</button>';
     }
     document.getElementById('zoneTabs').innerHTML = html;
 }
@@ -501,11 +430,13 @@ function selectZone(zone) {
 // =============================================
 function renderBuildingSelector() {
     var zoneBuildings = buildings.filter(function(b) { return b.zone === currentZone; });
+    var counts = {};
+    for (var mi = 0; mi < molds.length; mi++) { var sl = molds[mi].mold_slots; if (sl && sl.building_id) counts[sl.building_id] = (counts[sl.building_id] || 0) + 1; }
     var html = '';
     for (var i = 0; i < zoneBuildings.length; i++) {
         var b = zoneBuildings[i];
         var cls = b.id === currentBuildingId ? ' active' : '';
-        html += '<button class="building-btn' + cls + '" onclick="selectBuilding(' + b.id + ')">' + b.building_name + '</button>';
+        html += '<button type="button" class="seg-btn' + cls + '" onclick="selectBuilding(' + b.id + ')">' + b.building_name + '<small>' + (counts[b.id] || 0) + '</small></button>';
     }
     document.getElementById('buildingSelector').innerHTML = html;
 }
@@ -531,11 +462,9 @@ function renderGrid() {
             dongMoldCount++;
         }
     }
+    var slotCount = (b.total_rows || 0) * (b.total_floors || 0);
     document.getElementById('buildingInfo').innerHTML =
-        '<strong>' + b.building_name + '</strong>' +
-        '<span>' + b.total_rows + '호 × ' + b.total_floors + '층</span>' +
-        '<span style="background:#243bb2;color:#fff;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:700;">' + dongMoldCount + '벌</span>' +
-        '<span>' + (b.description || '') + '</span>';
+        '<b>' + b.building_name + '</b> · ' + b.total_floors + '층 × ' + b.total_rows + '호 · ' + slotCount + '칸 · 금형 ' + dongMoldCount + '벌 · 빈칸 ' + Math.max(0, slotCount - dongMoldCount) + (b.description ? ' · ' + b.description : '');
 
     // 해당 동의 금형 수집 (slot의 building_id로 필터)
     var buildingMolds = {};
@@ -604,8 +533,21 @@ function renderGrid() {
     html += '</table>';
 
     document.getElementById('gridContainer').innerHTML = html;
+    applyGridStatusFilter();
     setupTopScroll();
     setTimeout(syncTopScroll, 0);
+}
+
+// 상태 칩 필터를 격자에도 적용 (해당 안 되는 칸은 흐리게)
+function applyGridStatusFilter() {
+    var f = (document.getElementById('detailStatusFilter') || {}).value || '';
+    var map = { stored:'slot-stored', in_use:'slot-inuse', repairing:'slot-repair', retired:'slot-retired' };
+    var cells = document.querySelectorAll('#gridContainer .slot-cell');
+    for (var i = 0; i < cells.length; i++) {
+        var c = cells[i];
+        if (!f || c.classList.contains('slot-empty')) { c.classList.remove('slot-dim'); continue; }
+        c.classList.toggle('slot-dim', !c.classList.contains(map[f]));
+    }
 }
 
 // 상단 가로 스크롤바 ↔ 그리드 가로 스크롤 연동
@@ -858,8 +800,10 @@ function renderDetailTable() {
 
     var search = (document.getElementById('detailSearch').value || '').trim().toLowerCase();
     var statusFilter = document.getElementById('detailStatusFilter').value;
+    var scopeAll = listScopeAll || !!search;   // 검색 중에는 전체에서 찾는다
 
     var filtered = molds.filter(function(m) {
+        if (!scopeAll && !(m.mold_slots && m.mold_slots.building_id === currentBuildingId)) return false;
         if (statusFilter === 'retired') {
             if (m.is_active) return false;
         } else {
@@ -896,7 +840,7 @@ function renderDetailTable() {
     });
 
     // 정렬 화살표 업데이트
-    var arrows = ['mold_code','product_code','address','status','total_shots'];
+    var arrows = ['mold_code','address','total_shots'];
     for (var ai = 0; ai < arrows.length; ai++) {
         var el = document.getElementById('sort_' + arrows[ai]);
         if (el) {
@@ -910,30 +854,39 @@ function renderDetailTable() {
         }
     }
 
+    var cb = buildings.find(function(x) { return x.id === currentBuildingId; });
+    var titleEl = document.getElementById('detailPanelTitle');
+    if (titleEl) titleEl.textContent = (scopeAll ? '전체' : (cb ? cb.building_name : '')) + ' ' + filtered.length + (search ? ' · 검색 "' + search + '"' : '');
+    var sb = document.getElementById('listScopeBtn');
+    if (sb) { sb.textContent = listScopeAll ? '이 동만' : '전체 보기'; sb.classList.toggle('on', listScopeAll); }
+
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="detail-empty">검색 결과가 없습니다</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" class="detail-empty">' + (search ? '검색 결과가 없습니다' : '금형이 없습니다') + '</td></tr>';
         return;
     }
 
+    var dotColor = { stored:'#22c55e', in_use:'#ef4444', repairing:'#f59e0b' };
     var html = '';
     for (var i = 0; i < filtered.length; i++) {
         var m = filtered[i];
         var addr = (m.mold_slots && m.mold_slots.address) ? m.mold_slots.address : '-';
-        var statusText = '보관중';
-        var badgeClass = 'badge-stored';
-        if (m.status === 'in_use') { statusText = '사용중'; badgeClass = 'badge-inuse'; }
-        else if (m.status === 'repairing') { statusText = '수리중'; badgeClass = 'badge-repair'; }
-
-        html += '<tr>'
-            + '<td class="td-code" onclick="scrollToMoldInGrid(\'' + addr + '\')">' + (m.mold_code || '-') + '</td>'
-            + '<td>' + (m.product_code || '-') + '</td>'
-            + '<td>' + addr + '</td>'
-            + '<td><span class="badge ' + badgeClass + '">' + statusText + '</span></td>'
-            + '<td>' + (m.total_shots || 0).toLocaleString() + '</td>'
+        var addrShow = (!scopeAll && cb && addr.indexOf(cb.building_name) === 0) ? addr.slice(cb.building_name.length) : addr;   // 이 동만 볼 때는 '303호'
+        var col = !m.is_active ? '#94a3b8' : (dotColor[m.status] || '#22c55e');
+        var shots = m.total_shots || 0, th = m.maintenance_threshold || 0, pct = th ? shots / th * 100 : 0;
+        var bar = th ? '<div class="bar' + (pct >= 100 ? ' danger' : (pct >= 80 ? ' warn' : '')) + '"><i style="width:' + Math.min(100, pct).toFixed(0) + '%"></i></div>' : '';
+        html += '<tr class="row' + (addr === selectedAddress ? ' sel' : '') + '" data-address="' + addr + '" onclick="scrollToMoldInGrid(\'' + addr + '\')" title="' + addr + (th ? ' · 기준 ' + th.toLocaleString() + '타' : '') + '">'
+            + '<td><span class="dot" style="background:' + col + '"></span><span class="code">' + (m.mold_code || '-') + '</span><span class="pcode">' + (m.product_code || '') + '</span></td>'
+            + '<td>' + addrShow + '</td>'
+            + '<td class="r shots">' + shots.toLocaleString() + bar + '</td>'
             + '</tr>';
     }
     tbody.innerHTML = html;
 }
+
+// 목록 범위: 이 동만(기본) / 전체
+var listScopeAll = false;
+var selectedAddress = null;
+function toggleListScope() { listScopeAll = !listScopeAll; renderDetailTable(); }
 
 // 정렬 상태
 var detailSortKey = 'mold_code';
@@ -953,30 +906,15 @@ function filterDetailTable() {
     renderDetailTable();
 }
 
-// 상단 요약 카드 클릭 → 우측 패널 필터 연동
+// 상태 칩 클릭 → 목록 + 격자 함께 거르기
 function filterByStatus(status) {
-    // 패널이 접혀있으면 펼치기
-    var panel = document.getElementById('detailPanel');
-    if (panel.classList.contains('collapsed')) {
-        panel.classList.remove('collapsed');
-        panel.querySelector('.detail-panel-toggle').textContent = '◀';
-    }
-
-    // 필터 설정
-    document.getElementById('detailStatusFilter').value = status;
-    document.getElementById('detailSearch').value = '';
-
-    // 타이틀 변경
-    var titleMap = { '': '📋 금형 List', 'stored': '📋 보관중 List', 'in_use': '📋 사용중 List', 'repairing': '📋 수리중 List', 'retired': '📋 사용X List' };
-    document.getElementById('detailPanelTitle').textContent = titleMap[status] || '📋 금형 List';
-
-    // 요약 카드 활성화 표시
-    var cards = document.querySelectorAll('.summary-card');
-    for (var i = 0; i < cards.length; i++) { cards[i].style.outline = 'none'; cards[i].style.outlineOffset = '0'; }
-    var classMap = { '': '.sc-total', 'stored': '.sc-stored', 'in_use': '.sc-inuse', 'repairing': '.sc-repair', 'retired': '.sc-retired' };
-    var activeCard = document.querySelector(classMap[status]);
-    if (activeCard) { activeCard.style.outline = '2px solid #243bb2'; activeCard.style.outlineOffset = '2px'; }
-
+    var cur = document.getElementById('detailStatusFilter').value;
+    document.getElementById('detailStatusFilter').value = (cur === status && status) ? '' : status;   // 같은 칩 다시 누르면 해제
+    var chips = document.querySelectorAll('#statusChips .st-chip:not(.alert)');
+    var now = document.getElementById('detailStatusFilter').value;
+    var keys = ['', 'stored', 'in_use', 'repairing', 'retired'];
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('active', keys[i] === now);
+    applyGridStatusFilter();
     renderDetailTable();
 }
 
@@ -984,53 +922,33 @@ function toggleDetailPanel() {
     var panel = document.getElementById('detailPanel');
     var btn = panel.querySelector('.detail-panel-toggle');
     panel.classList.toggle('collapsed');
-    btn.textContent = panel.classList.contains('collapsed') ? '▶' : '◀';
+    var c = panel.classList.contains('collapsed');
+    btn.textContent = c ? '▶' : '◀';
+    try { localStorage.setItem('hkht_mold_list_collapsed', c ? '1' : '0'); } catch(e) {}   // 기기별 기억
 }
+(function () {   // 처음 상태: 기억값, 없으면 1024px 미만은 접힘
+    var c = null; try { c = localStorage.getItem('hkht_mold_list_collapsed'); } catch(e) {}
+    if (c === '1' || (c === null && window.innerWidth < 1024)) { var p = document.getElementById('detailPanel'); p.classList.add('collapsed'); p.querySelector('.detail-panel-toggle').textContent = '▶'; }
+})();
 
-// 상세 테이블에서 금형코드 클릭 → 적치대 격자에서 해당 위치 찾기
+// 목록 행 클릭 → 격자에서 그 칸 강조 (동이 다르면 구역·동 전환). 2026-12-16 2차 재작성
 function scrollToMoldInGrid(address) {
     if (!address || address === '-') return;
-    // 해당 동/구역으로 이동
-    var parts = address.match(/(\d+)동(\d+)호/);
-    if (!parts) return;
-    var building = parseInt(parts[1]);
-    var ho = parseInt(parts[2]);
-
-    // 현재 구역 확인하고 해당 동으로 전환
-    var currentZone = null;
-    for (var z = 0; z < zones.length; z++) {
-        var zBuildings = zones[z].buildings || [];
-        for (var b = 0; b < zBuildings.length; b++) {
-            if (zBuildings[b].number === building) {
-                currentZone = z;
-                break;
-            }
-        }
-        if (currentZone !== null) break;
+    var target = null;
+    for (var i = 0; i < buildings.length; i++) { if (address.indexOf(buildings[i].building_name) === 0) { target = buildings[i]; break; } }
+    selectedAddress = address;
+    if (target && target.id !== currentBuildingId) {
+        if (currentZone !== target.zone) { currentZone = target.zone; renderZoneTabs(); }
+        selectBuilding(target.id);
+    } else {
+        var rows = document.querySelectorAll('#detailTableBody tr.row');
+        for (var r = 0; r < rows.length; r++) rows[r].classList.toggle('sel', rows[r].getAttribute('data-address') === address);
     }
-
-    if (currentZone !== null && currentZone !== currentZoneIdx) {
-        selectZone(currentZone);
-    }
-
-    if (currentBuilding !== building) {
-        selectBuilding(building);
-    }
-
-    // 잠시 후 해당 셀 하이라이트
     setTimeout(function() {
-        var cells = document.querySelectorAll('.slot-cell');
-        for (var c = 0; c < cells.length; c++) {
-            var cellAddr = cells[c].getAttribute('data-address');
-            if (cellAddr && cellAddr.indexOf(building + '동' + ho + '호') !== -1) {
-                cells[c].style.outline = '3px solid #243bb2';
-                cells[c].style.outlineOffset = '2px';
-                cells[c].scrollIntoView({ behavior: 'smooth', block: 'center' });
-                setTimeout(function(el) { el.style.outline = ''; el.style.outlineOffset = ''; }, 3000, cells[c]);
-                break;
-            }
-        }
-    }, 300);
+        var old = document.querySelectorAll('.slot-highlight'); for (var o = 0; o < old.length; o++) old[o].classList.remove('slot-highlight');
+        var cell = document.querySelector('#gridContainer .slot-cell[data-address="' + address + '"]');
+        if (cell) { cell.classList.add('slot-highlight'); cell.scrollIntoView({ behavior:'smooth', block:'center', inline:'center' }); setTimeout(function() { cell.classList.remove('slot-highlight'); }, 3200); }
+    }, 150);
 }
 
 // 모달 바깥 클릭 시 닫기
@@ -1042,25 +960,15 @@ document.getElementById('moldModal').addEventListener('click', function(e) {
 // 검색 기능
 // =============================================
 document.getElementById('searchInput').addEventListener('keyup', function(e) {
-    if (e.key === 'Enter') {
-        doSearch(this.value.trim());
-        // 우측 패널 연동
-        document.getElementById('detailSearch').value = this.value.trim();
-        document.getElementById('detailStatusFilter').value = '';
-        document.getElementById('detailPanelTitle').textContent = this.value.trim() ? '📋 검색: ' + this.value.trim() : '📋 금형 List';
-        // 요약 카드 활성화 해제
-        var cards = document.querySelectorAll('.summary-card');
-        for (var ci = 0; ci < cards.length; ci++) { cards[ci].style.outline = 'none'; }
-        renderDetailTable();
-    }
+    if (e.key === 'Enter') doSearch(this.value.trim());   // Enter: 격자에서 찾아가기
 });
-
+var _searchTimer = null;
 document.getElementById('searchInput').addEventListener('input', function() {
-    // 입력 중 하이라이트 제거
     var highlighted = document.querySelectorAll('.slot-highlight');
-    for (var i = 0; i < highlighted.length; i++) {
-        highlighted[i].classList.remove('slot-highlight');
-    }
+    for (var i = 0; i < highlighted.length; i++) highlighted[i].classList.remove('slot-highlight');
+    var v = this.value.trim();
+    clearTimeout(_searchTimer);
+    _searchTimer = setTimeout(function() { document.getElementById('detailSearch').value = v; renderDetailTable(); }, 150);   // 입력: 목록 즉시 거르기(전체 범위)
 });
 
 function doSearch(keyword) {
