@@ -6,10 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>권한 관리 - HKHT</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="topnav.css?v=20261216"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
 <link rel="stylesheet" href="common.css">
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="auth_guard.js"></script>
+<script src="menu.js?v=20261216"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
 <style>
 .container { max-width:none; }
 .perm-layout { display:grid; grid-template-columns:340px 1fr; gap:16px; }
@@ -71,8 +72,7 @@
 </head>
 <body>
 
-<div id="top-header" class="top-header"></div>
-<nav id="sidebar-nav" class="sidebar"></nav>
+<header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
 <div class="main">
 <div class="page-header">
@@ -324,6 +324,6 @@ function showToast(msg, type) {
 
 init();
 </script>
-<script src="sidebar.js"></script>
+<script src="topnav.js?v=20261216"></script>
 </body>
 </html>

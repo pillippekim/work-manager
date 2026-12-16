@@ -40,25 +40,9 @@ window.agHeaders = function (extra) {
 };
 
 // =============================================
-// 메뉴 구조 정의 (대분류 → 페이지 매핑)
+// 메뉴 구조 정의 (권한 분류 → 페이지 매핑) — 2026-12-16 리디자인 1차: menu.js 로 이전 (window.MENU_STRUCTURE · window.getPageCategory)
+//  · menu.js 는 모든 페이지에서 auth_guard.js 바로 다음에 로드된다 (permissions.html 도 menu.js 의 값을 읽음)
 // =============================================
-window.MENU_STRUCTURE = {
-    production: { name: '생산관리', pages: ['mold_dashboard.html', 'mold_layout.html', 'mold_detail.html'] }, // 2026-10-26 mold_admin.html(구) 삭제
-    quality:    { name: '품질관리', pages: ['inspection_round_viewer.html', 'inspection_report.html', 'lot_trace.html', 'lot_upload.html'] },   // 2026-11-16 LOT 관리
-    logistics:  { name: '물류관리', pages: ['inventory_layout.html', 'inventory_rack.html', 'inventory_zone.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_special.html'] },
-    management: { name: '경영지원', pages: ['asset_manage.html'], sensitive: true },
-    data:       { name: '데이터 관리', pages: ['data_viewer.html', 'safety_viewer.html', 'docs_manager.html', 'process_report.html', 'molding_condition.html'] },
-    system:     { name: '시스템 관리', pages: ['master_data.html', 'users.html', 'permissions.html', 'change_master.html'] } // 2026-12-15 수정 관리 (개선 요청 feedback_admin.html 은 모두 접근 → 분류 외)
-};
-
-// 페이지가 속한 대분류 코드 반환
-window.getPageCategory = function(page) {
-    var ms = window.MENU_STRUCTURE;
-    for (var key in ms) {
-        if (ms[key].pages.indexOf(page) !== -1) return key;
-    }
-    return null;
-};
 
 // 기본 접근 권한 (명시적 권한 레코드가 없을 때 — 기존 동작 유지 + 민감 페이지 보호)
 window.getDefaultAccess = function(userInfo, category) {
