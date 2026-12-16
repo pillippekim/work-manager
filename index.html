@@ -8,202 +8,108 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
 <style>
-@font-face{font-family:'ONE Mobile Title';src:url('ONE_MOBILE_TITLE.TTF') format('truetype');font-weight:normal;font-style:normal;}
+/* 2026-12-16 리디자인 2차: 홈 = 업무관리 (REDESIGN.md 9절 확정 구성 ①공지 ②일정 ③처리할 것 ④정기 업무 ⑤결재·보고 ⑥개별 위젯) */
 *{margin:0;padding:0;box-sizing:border-box;}
-body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
-
-/* ═══ 상단 헤더 바 (전체 가로) ═══ */
-.top-header{
-    position:fixed;top:0;left:0;right:0;
-    height:56px;background:#fff;
-    border-bottom:3px solid transparent;
-    border-image:linear-gradient(90deg,#1e2a4a 0%,#243bb2 40%,#3b82f6 100%) 1;
-    display:flex;align-items:center;justify-content:space-between;
-    padding:0 24px;z-index:300;
-}
-.top-header-left{display:flex;align-items:center;gap:14px;}
-.top-header-logo{height:30px;width:auto;object-fit:contain;cursor:pointer;transition:opacity 0.15s;}
-.top-header-logo:hover{opacity:0.8;}
-.top-header-divider{width:1px;height:24px;background:#d1d5db;}
-.top-header-title{font-family:'ONE Mobile Title','Noto Sans KR',sans-serif;font-size:15px;color:#1e293b;letter-spacing:0.5px;}
-.top-header-right{display:flex;align-items:center;gap:16px;}
-.top-header-date{font-size:12px;color:#94a3b8;font-weight:500;}
-/* 향후 로그인 영역 */
-.top-header-portal-btn{
-    display:inline-flex;align-items:center;gap:6px;
-    padding:6px 14px;border-radius:8px;
-    border:1px solid #c7ceff;background:#f0f4ff;
-    color:#243bb2;font-size:12px;font-weight:600;
-    text-decoration:none;transition:all 0.15s;cursor:pointer;font-family:inherit;
-}
-.top-header-portal-btn:hover{background:#e0e7ff;border-color:#a5b4fc;}
-.top-header-user{display:flex;align-items:center;gap:10px;display:none;/* 향후 로그인 시 표시 */}
-.top-header-avatar{width:32px;height:32px;border-radius:50%;background:#e8ecff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#243bb2;}
-.top-header-uname{font-size:13px;font-weight:600;color:#334155;}
-.top-header-urole{font-size:10px;color:#94a3b8;}
-.top-header-logout{font-size:12px;color:#94a3b8;cursor:pointer;padding:6px 12px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;font-family:inherit;transition:all 0.12s;display:none;/* 향후 로그인 시 표시 */}
-.top-header-logout:hover{background:#fef2f2;color:#ef4444;border-color:#fca5a5;}
-
-/* ═══ 좌측 메뉴 (헤더 아래) ═══ */
-.left-menu{
-    position:fixed;top:56px;left:0;
-    width:260px;height:calc(100vh - 56px);
-    background:#fff;border-right:1px solid #e2e8f0;
-    z-index:200;display:flex;flex-direction:column;
-    overflow-y:auto;
-}
-.menu-scroll{flex:1;overflow-y:auto;padding:12px 0 4px;}
-.menu-group{padding:0 12px;margin-bottom:6px;}
-.menu-group-title{font-size:10px;font-weight:700;color:#94a3b8;padding:10px 8px 6px;letter-spacing:0.5px;text-transform:uppercase;}
-
-/* 대분류 */
-.cat-item{margin-bottom:2px;}
-.cat-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-radius:10px;transition:background 0.12s;width:100%;border:none;background:none;font-family:inherit;text-align:left;}
-.cat-btn:hover{background:#f1f5f9;}
-.cat-btn .c-icon{font-size:17px;width:24px;text-align:center;flex-shrink:0;}
-.cat-btn .c-label{font-size:13.5px;font-weight:600;color:#1e293b;flex:1;}
-.cat-btn .c-badge{font-size:9px;font-weight:600;padding:2px 7px;border-radius:5px;}
-.c-badge.on{background:#dbeafe;color:#2563eb;}
-.c-badge.off{background:#f1f5f9;color:#b0b8c9;}
-.cat-btn .c-arrow{font-size:11px;color:#94a3b8;transition:transform 0.25s;margin-left:4px;}
-.cat-item.open>.cat-btn .c-arrow{transform:rotate(180deg);}
-.cat-body{display:none;padding:2px 0 6px;}
-.cat-item.open>.cat-body{display:block;}
-
-/* 중분류 */
-.sub-item{margin:0 6px 2px;}
-.sub-btn{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;border-radius:8px;transition:background 0.12s;width:100%;border:none;background:none;font-family:inherit;text-align:left;}
-.sub-btn:hover{background:#eef0f5;}
-.sub-btn .s-icon{font-size:14px;width:20px;text-align:center;}
-.sub-btn .s-label{font-size:12.5px;font-weight:600;color:#334155;flex:1;}
-.sub-btn .s-badge{font-size:8px;font-weight:600;padding:1px 6px;border-radius:4px;}
-.sub-btn .s-arrow{font-size:10px;color:#94a3b8;transition:transform 0.25s;}
-.sub-item.open>.sub-btn .s-arrow{transform:rotate(180deg);}
-.sub-body{display:none;padding:2px 0 4px;}
-.sub-item.open>.sub-body{display:block;}
-
-/* 소분류 */
-.nav-link{display:flex;align-items:center;gap:9px;padding:7px 12px 7px 40px;font-size:12.5px;color:#64748b;text-decoration:none;border-radius:7px;margin:1px 6px;transition:all 0.12s;}
-.nav-link:hover{background:#e8ecff;color:#243bb2;}
-.nav-link .n-icon{font-size:14px;width:18px;text-align:center;}
-.disabled{opacity:0.4;pointer-events:none;}
-.menu-divider{height:1px;background:#e8ecf3;margin:8px 12px;}
-.menu-bottom{padding:10px 16px;border-top:1px solid #e8ecf3;flex-shrink:0;}
-.menu-bottom a{color:#94a3b8;font-size:11px;text-decoration:none;}
-.menu-bottom a:hover{color:#243bb2;}
-
-/* ═══ 메인 영역 ═══ */
-.main{margin:0;min-height:calc(100vh - 56px);} /* 2026-12-16 리디자인 1차: 상단 메뉴(topnav) — 왼쪽 여백 없음 */
-.right-content{padding:24px 28px;}
-
-/* 즐겨찾기 */
-.fav-section,.notice-section{margin-bottom:22px;}
-.sec-label{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
-.fav-edit-btn{margin-left:auto;font-size:11px;color:#94a3b8;cursor:pointer;padding:4px 10px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;font-family:inherit;font-weight:500;transition:all 0.15s;}
-.fav-edit-btn:hover{background:#f1f5f9;color:#243bb2;border-color:#c7ceff;}
-.fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;}
-.fav-card{background:#fff;border-radius:12px;padding:12px 8px;text-align:center;text-decoration:none;color:#334155;border:1px solid #e8ecf3;transition:all 0.18s;cursor:pointer;position:relative;}
-.fav-card:hover{transform:translateY(-4px);box-shadow:0 10px 28px rgba(0,0,0,0.08);border-color:#c7ceff;color:#243bb2;}
-.fav-card .fi{font-size:22px;margin-bottom:5px;}
-.fav-card .fn{font-size:12px;font-weight:600;}
-.fav-card .fav-del{display:none;position:absolute;top:6px;right:8px;width:22px;height:22px;border-radius:50%;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:13px;line-height:22px;text-align:center;font-weight:700;}
-.fav-card .fav-del:hover{background:#dc2626;}
-.fav-grid.editing .fav-card{animation:shake 0.3s ease-in-out infinite alternate;}
-.fav-grid.editing .fav-card .fav-del{display:block;}
-.fav-grid.editing .fav-card:hover{transform:none;box-shadow:none;}
-@keyframes shake{0%{transform:rotate(-0.5deg);}100%{transform:rotate(0.5deg);}}
-.fav-add-card{background:#f8fafc;border:2px dashed #cbd5e1;border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer;transition:all 0.15s;display:none;color:#94a3b8;}
-.fav-add-card:hover{border-color:#243bb2;color:#243bb2;background:#f0f4ff;}
-.fav-add-card .fi{font-size:20px;margin-bottom:4px;}
-.fav-add-card .fn{font-size:11px;font-weight:600;}
-.fav-grid.editing .fav-add-card{display:block;}
-
+body{font-family:'Noto Sans KR',sans-serif;background:#f4f6fb;color:#1e293b;min-height:100vh;-webkit-font-smoothing:antialiased;}
+a{color:#243bb2;text-decoration:none;}
+button{font-family:inherit;cursor:pointer;}
+.main{margin:0;}
+.hm{max-width:1400px;margin:0 auto;padding:20px 24px 40px;display:flex;flex-direction:column;gap:16px;}
+.hm-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;}
+.hm-head .sub{font-size:12px;color:#64748b;font-weight:600;}
+.hm-head h1{margin:4px 0 0;font-size:24px;font-weight:800;color:#0f172a;}
+.hm-favs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid #e2e8f0;font-size:13px;font-weight:600;color:#334155;}
+.chip:hover{border-color:#c7d2fe;color:#243bb2;}
+.chip.edit{border-style:dashed;color:#64748b;background:transparent;}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;}
+.card h2{margin:0;font-size:15px;font-weight:700;}
+.card .h2row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.card .h2row .more{margin-left:auto;font-size:12px;font-weight:600;}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px;}
+.row:last-child{border-bottom:0;}
+.row .go{font-weight:600;white-space:nowrap;}
+.pill{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
+.pill.y{background:#fef3c7;color:#b45309;}.pill.r{background:#fee2e2;color:#b91c1c;}.pill.p{background:#f3e8ff;color:#7c3aed;}.pill.b{background:#dbeafe;color:#1d4ed8;}.pill.g{background:#dcfce7;color:#15803d;}.pill.n{background:#f1f5f9;color:#475569;}
+.empty{font-size:13px;color:#94a3b8;padding:10px 0;}
+.muted{font-size:12px;color:#64748b;}
+/* ① 공지 띠 */
+.notice-band{flex-direction:row;align-items:center;gap:14px;padding:12px 18px;}
+.notice-band .items{display:flex;gap:18px;flex:1;min-width:0;font-size:13px;flex-wrap:wrap;}
+.notice-band .items a{color:#1e293b;}
+.notice-band .items a:hover{color:#243bb2;}
+.notice-band .d{color:#94a3b8;margin:0 6px 0 4px;}
+/* ② 일정 */
+.st{display:flex;gap:4px;}
+.st button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;color:#475569;background:#f1f5f9;border:0;}
+.st button.on{background:#243bb2;color:#fff;}
+.legend{display:flex;gap:10px;margin-left:auto;font-size:11px;color:#475569;align-items:center;flex-wrap:wrap;}
+.legend a,.legend button{font-weight:700;color:#243bb2;background:none;border:0;font-size:12px;}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;}
+.day{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;min-height:118px;}
+.day .d{font-size:12px;font-weight:700;color:#475569;display:flex;justify-content:space-between;}
+.day.today{border-color:#243bb2;box-shadow:0 0 0 2px #e0e7ff;}
+.day.today .d{color:#243bb2;}
+.day.off{background:#f8fafc;}
+.day.off .d{color:#94a3b8;}
+.day.sun .d,.day.hol .d{color:#b91c1c;}
+.ev{font-size:11px;font-weight:600;padding:3px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;text-align:left;width:100%;font-family:inherit;}
+.ev.co{background:#243bb2;color:#fff;}.ev.dp{background:#ccfbf1;color:#0f766e;}.ev.me{background:#ffedd5;color:#9a3412;}.ev.ho{background:#fee2e2;color:#b91c1c;cursor:default;}.ev.au{background:#fff;color:#64748b;border:1px dashed #cbd5e1;}
+.ev.lg{padding:1px 6px;width:auto;}
+/* ③~⑥ 격자 */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.ck{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;border:1px solid #eef2f7;background:#fff;font-size:13px;}
+.ck .box{width:20px;height:20px;border-radius:6px;border:2px solid #cbd5e1;flex:0 0 auto;}
+.ck .t{flex:1;color:#94a3b8;}
+.soon{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:12px 14px;font-size:12px;color:#64748b;line-height:1.6;}
+.soon b{color:#475569;}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.wg{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-height:92px;color:inherit;}
+.wg:hover{border-color:#c7d2fe;}
+.wg .l{font-size:12px;color:#64748b;font-weight:600;}
+.wg .v{font-size:24px;font-weight:800;line-height:1.1;}
+.wg .v .u{font-size:12px;font-weight:600;color:#94a3b8;}
+.wg .s{font-size:11px;color:#64748b;}
+.wg.loading .v{color:#cbd5e1;}
 /* 모달 */
-.fav-modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);z-index:500;align-items:center;justify-content:center;}
-.fav-modal-overlay.show{display:flex;}
-.fav-modal{background:#fff;border-radius:16px;padding:24px;width:90%;max-width:480px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.2);}
-.fav-modal h3{font-size:16px;font-weight:700;color:#1e293b;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
-.fav-modal-close{margin-left:auto;background:none;border:none;font-size:20px;cursor:pointer;color:#94a3b8;padding:4px;}
-.fav-modal-close:hover{color:#ef4444;}
-.fav-modal-list{display:flex;flex-direction:column;gap:6px;}
-.fav-modal-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;transition:background 0.12s;border:1px solid #e8ecf3;}
-.fav-modal-item:hover{background:#f0f4ff;border-color:#c7ceff;}
-.fav-modal-item.already{opacity:0.4;pointer-events:none;}
-.fav-modal-item .fmi-icon{font-size:20px;width:28px;text-align:center;}
-.fav-modal-item .fmi-name{font-size:13px;font-weight:600;color:#334155;flex:1;}
-.fav-modal-item .fmi-added{font-size:10px;color:#94a3b8;}
-
-/* 주요 현황 */
-.alarm-section{margin-bottom:22px;}
-.alarm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
-.alarm-widget{background:#fff;border-radius:14px;border:1px solid #e8ecf3;overflow:hidden;}
-.alarm-wh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #f1f5f9;}
-.alarm-wt{font-size:14px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:7px;}
-.alarm-wmore{font-size:11px;color:#94a3b8;text-decoration:none;}
-.alarm-wmore:hover{color:#243bb2;}
-.alarm-wb{padding:14px 18px;}
-.a-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f8f9fc;}
-.a-row:last-child{border-bottom:none;}
-.a-label{font-size:13px;color:#64748b;display:flex;align-items:center;gap:8px;}
-.a-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
-.a-val{font-size:18px;font-weight:700;}
-.a-unit{font-size:10px;font-weight:400;color:#94a3b8;margin-left:2px;}
-
-/* 공지사항 */
-.notice-w{background:#fff;border-radius:14px;border:1px solid #e8ecf3;overflow:hidden;}
-.notice-wh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #f1f5f9;}
-.notice-wt{font-size:14px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:7px;}
-.notice-wb{padding:8px 18px;}
-.n-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f8f9fc;}
-.n-item:last-child{border-bottom:none;}
-.nd{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
-.nd.red{background:#ef4444;}.nd.blue{background:#3b82f6;}.nd.gray{background:#cbd5e1;}
-.nt{font-size:13px;color:#334155;flex:1;line-height:1.4;}
-.nb{font-size:9px;font-weight:600;padding:2px 6px;border-radius:4px;background:#fef2f2;color:#dc2626;flex-shrink:0;}
-.ndate{font-size:11px;color:#94a3b8;flex-shrink:0;}
-.notice-add-btn{background:#243bb2;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}
-.notice-add-btn:hover{background:#1e32a0;}
-.n-actions{display:flex;gap:4px;flex-shrink:0;margin-left:8px;}
-.n-actions button{border:none;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer;font-weight:500;}
-.n-btn-edit{background:#fef3c7;color:#92400e;}.n-btn-edit:hover{background:#fde68a;}
-.n-btn-del{background:#fee2e2;color:#991b1b;}.n-btn-del:hover{background:#fecaca;}
-.n-btn-detail{background:#e0e7ff;color:#3730a3;}.n-btn-detail:hover{background:#c7d2fe;}
-.n-target{font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:6px;flex-shrink:0;}
-.n-target-office{background:#dbeafe;color:#1e40af;}
-.n-target-field{background:#dcfce7;color:#166534;}
-.n-pinned{color:#f59e0b;font-size:10px;flex-shrink:0;}
-
-/* 공지 모달 */
-.notice-modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:200;align-items:center;justify-content:center;}
-.notice-modal-overlay.show{display:flex;}
-.notice-modal{background:#fff;border-radius:14px;padding:24px;max-width:520px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,0.3);}
-.notice-modal h3{font-size:17px;color:#243bb2;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
-.notice-modal .fm-group{margin-bottom:12px;}
-.notice-modal .fm-group label{display:block;font-size:13px;font-weight:600;color:#475569;margin-bottom:4px;}
-.notice-modal .fm-group input,.notice-modal .fm-group select,.notice-modal .fm-group textarea{width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;outline:none;font-family:inherit;}
-.notice-modal .fm-group input:focus,.notice-modal .fm-group select:focus,.notice-modal .fm-group textarea:focus{border-color:#243bb2;box-shadow:0 0 0 3px rgba(36,59,178,0.15);}
-.notice-modal .fm-row{display:flex;gap:12px;}
-.notice-modal .fm-row .fm-group{flex:1;}
-.notice-modal .fm-submit{width:100%;padding:12px;background:#243bb2;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;}
-.notice-modal .fm-submit:hover{background:#1e32a0;}
-.notice-modal .fm-close{background:none;border:none;font-size:22px;cursor:pointer;color:#94a3b8;}
-.notice-modal .fm-close:hover{color:#1e293b;}
-
-/* 모바일 */
-@media(max-width:768px){
-    .top-header{padding:0 12px;height:50px;}
-    .top-header-title{font-size:13px;}
-    .left-menu{width:100%;height:auto;position:relative;top:0;border-right:none;border-bottom:1px solid #e8ecf3;max-height:45vh;}
-    .main{margin:0;}
-    .right-content{padding:16px;}
-    .fav-grid{grid-template-columns:repeat(3,1fr);}
-    .alarm-grid{grid-template-columns:1fr;}
-}
-@media(max-width:480px){
-    .fav-grid{grid-template-columns:repeat(2,1fr);}
-    .top-header-logo{height:22px;}
-    .top-header-divider{display:none;}
-    .top-header-title{font-size:11px;}
+.ov{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:500;align-items:center;justify-content:center;padding:16px;}
+.ov.show{display:flex;}
+.md{background:#fff;border-radius:16px;padding:22px 24px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.md h3{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.md h3 .x{margin-left:auto;background:none;border:0;font-size:20px;color:#94a3b8;}
+.fg{margin-bottom:10px;}
+.fg label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px;}
+.fg input,.fg select,.fg textarea{width:100%;height:40px;padding:0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-family:inherit;outline:none;background:#fff;}
+.fg textarea{height:72px;padding:8px 10px;resize:vertical;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:#243bb2;box-shadow:0 0 0 3px rgba(36,59,178,.15);}
+.fr{display:flex;gap:10px;}
+.fr .fg{flex:1;}
+.cbx{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;height:40px;}
+.cbx input{width:18px;height:18px;}
+.md .acts{display:flex;gap:8px;margin-top:14px;}
+.btn{height:40px;padding:0 16px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;font-size:13px;font-weight:600;color:#334155;}
+.btn.pri{background:#243bb2;color:#fff;border-color:#243bb2;}
+.btn.danger{color:#dc2626;}
+.btn.right{margin-left:auto;}
+.detail dl{display:grid;grid-template-columns:72px 1fr;gap:6px 10px;font-size:13px;}
+.detail dt{color:#64748b;font-weight:600;}
+.wpick{display:flex;flex-direction:column;gap:6px;}
+.wpick label{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e8ecf3;border-radius:10px;cursor:pointer;font-size:13px;}
+.wpick label.on{border-color:#243bb2;background:#eef2ff;}
+.wpick .ws{font-size:11px;color:#94a3b8;margin-left:auto;}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:999;display:none;}
+/* 반응형: 태블릿(1300 미만) ③~⑥ 한 열 · 모바일 전부 한 열 */
+@media(max-width:1299px){ .grid2{grid-template-columns:1fr;} }
+@media(max-width:767px){
+  .hm{padding:14px 14px 32px;}
+  .hm-head h1{font-size:20px;}
+  .hm-favs{margin-left:0;}
+  .notice-band{flex-direction:column;align-items:flex-start;gap:6px;}
+  .week{grid-template-columns:1fr;}
+  .day{min-height:0;}
+  .day.hide{display:none;}
+  .wgrid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .legend{margin-left:0;}
 }
 </style>
 <script src="vendor/supabase-2.119.0.js"></script>
@@ -212,305 +118,377 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
 <script src="topnav.js?v=20261216b"></script><!-- 상단 메뉴 (되돌리기: localStorage.hkht_menu_legacy=1 → 예전 사이드바) -->
 </head>
 <body>
-
-<!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js + topnav.js 가 그림). 본문은 그대로 -->
 <header id="topnav"></header>
 
-<!-- ═══ 메인 영역 ═══ -->
 <div class="main">
-    <div class="right-content">
-        <div class="fav-section">
-            <div class="sec-label">⭐ 즐겨찾기 <button class="fav-edit-btn" id="favEditBtn" onclick="toggleFavEdit()">편집</button></div>
-            <div class="fav-grid" id="favGrid"></div>
-        </div>
-        <div class="notice-section" id="noticeSection">
-            <div class="notice-w">
-                <div class="notice-wh">
-                    <div class="notice-wt">📢 공지사항</div>
-                    <div style="display:flex;gap:8px;align-items:center;">
-                        <button class="notice-add-btn" id="noticeAddBtn" style="display:none;" onclick="openNoticeModal()">+ 공지 작성</button>
-                        <a href="notices.html" id="noticeMoreBtn" style="display:none;font-size:12px;color:#243bb2;font-weight:600;text-decoration:none;">전체 보기 →</a>
-                    </div>
-                </div>
-                <div class="notice-wb" id="noticeList"><div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">불러오는 중...</div></div>
-            </div>
-        </div>
-        <div class="alarm-section">
-            <div class="sec-label">🔔 주요 현황</div>
-            <div class="alarm-grid">
-                <div class="alarm-widget">
-                    <div class="alarm-wh"><div class="alarm-wt">🔧 금형 현황</div><a class="alarm-wmore" href="mold_dashboard.html">자세히 →</a></div>
-                    <div class="alarm-wb" id="moldAlarm"><div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">불러오는 중...</div></div>
-                </div>
-                <div class="alarm-widget">
-                    <div class="alarm-wh"><div class="alarm-wt">📝 오늘 작업일지</div><a class="alarm-wmore" href="https://pillippekim.github.io/project-moon/index.html">자세히 →</a></div>
-                    <div class="alarm-wb" id="reportAlarm"><div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">불러오는 중...</div></div>
-                </div>
-            </div>
-        </div>
+<div class="hm">
+
+  <div class="hm-head">
+    <div><div class="sub" id="hdSub">업무관리</div><h1 id="hdTitle">안녕하세요</h1></div>
+    <div class="hm-favs" id="favChips"></div>
+  </div>
+
+  <!-- ① 공지사항 -->
+  <section class="card notice-band" id="secNotice">
+    <h2 style="flex:0 0 auto">공지사항</h2>
+    <div class="items" id="noticeItems"><span class="muted">불러오는 중…</span></div>
+    <a href="notices.html" class="more" id="noticeMore" style="font-size:12px;font-weight:600;flex:0 0 auto">전체 →</a>
+  </section>
+
+  <!-- ② 일정관리 -->
+  <section class="card" id="secCal">
+    <div class="h2row">
+      <h2>일정관리</h2>
+      <div class="st"><button type="button" class="on" id="wkThis" onclick="setWeek(0)">이번 주</button><button type="button" id="wkNext" onclick="setWeek(1)">다음 주</button></div>
+      <span class="muted" id="wkRange"></span>
+      <div class="legend">
+        <span class="ev co lg">회사</span><span class="ev dp lg" id="lgDept">부서</span><span class="ev me lg">내 일정</span><span class="ev ho lg">공휴일</span>
+        <button type="button" onclick="openEvModal()">+ 일정 추가</button>
+        <span class="muted" title="전체 화면 달력은 다음 단계">달력 전체 화면 (준비 중)</span>
+      </div>
     </div>
+    <div class="week" id="week"><div class="empty">불러오는 중…</div></div>
+  </section>
+
+  <div class="grid2">
+    <!-- ③ 지금 처리할 것 -->
+    <section class="card" style="gap:4px" id="secTodo">
+      <div class="h2row" style="margin-bottom:4px"><h2>지금 처리할 것 <span id="todoCnt" style="color:#ea580c"></span></h2><span class="muted" style="margin-left:auto">시스템이 찾은 예외</span></div>
+      <div id="todoList"><div class="empty">확인하는 중…</div></div>
+    </section>
+
+    <!-- ④ 정기 업무 체크리스트 (준비 중) -->
+    <section class="card" style="gap:6px">
+      <div class="h2row"><h2>정기 업무 체크리스트</h2><div class="st"><button type="button" class="on">오늘</button><button type="button">이번 주</button><button type="button">이번 달</button></div></div>
+      <div class="ck"><span class="box"></span><span class="t">(예시) 설비 일상점검 확인 — 점검표 제출로 자동 완료</span></div>
+      <div class="ck"><span class="box"></span><span class="t">(예시) 일일 생산 보고 올리기 — 17:30 · 결재 공장장</span></div>
+      <div class="soon"><b>준비 중</b> — 부서장(생산·품질·물류)에게 정기 업무 목록(업무명·주기·마감·확인자)을 받은 뒤 열립니다. 매일 09:10 예약 세션이 그날·그 주·그 달 항목을 만들고, 시스템이 아는 것(점검표 제출 등)은 자동 완료됩니다.</div>
+    </section>
+
+    <!-- ⑤ 결재 및 보고 (준비 중) -->
+    <section class="card" style="gap:6px">
+      <div class="h2row"><h2>결재 및 보고</h2><span class="muted" style="margin-left:auto">결재·보고함 (준비 중)</span></div>
+      <div class="muted" style="font-weight:600">내가 올릴 것</div>
+      <div class="row"><span class="pill n">예시</span><span style="flex:1;color:#94a3b8">일일 생산 보고 (오늘)</span></div>
+      <div class="muted" style="font-weight:600;margin-top:4px">내가 확인·결재할 것</div>
+      <div class="row"><span class="pill n">예시</span><span style="flex:1;color:#94a3b8">설비점검표 — 담당자</span></div>
+      <div class="soon"><b>준비 중</b> — "확인했습니다" 1~2단계의 가벼운 결재로 시작합니다. 회계·구매·인사 결재는 이카운트, 업무 결재는 여기(한 양식은 한 곳). 이카운트 결재 양식 목록을 받으면 배치표를 만든 뒤 엽니다.</div>
+    </section>
+
+    <!-- ⑥ 개별 위젯 칸 -->
+    <section class="card" style="gap:8px" id="secWidgets">
+      <div class="h2row"><h2>개별 위젯 칸</h2><button type="button" class="more" onclick="openWidgetPicker()" style="background:none;border:0;color:#243bb2">+ 위젯 추가 · 편집</button></div>
+      <div class="wgrid" id="wgrid"></div>
+      <div class="muted" style="font-size:11px;color:#94a3b8">부서 기본 3개로 시작 · 각자 고른 칸은 기기 공통 저장</div>
+    </section>
+  </div>
+</div>
 </div>
 
-<!-- 즐겨찾기 모달 -->
-<div class="fav-modal-overlay" id="favModal">
-    <div class="fav-modal">
-        <h3>⭐ 즐겨찾기 추가 <button class="fav-modal-close" onclick="closeFavModal()">&times;</button></h3>
-        <div class="fav-modal-list" id="favModalList"></div>
+<!-- 일정 추가/수정 모달 -->
+<div class="ov" id="evModal">
+  <div class="md">
+    <h3><span id="evTitle">일정 추가</span><button type="button" class="x" onclick="closeEv()">&times;</button></h3>
+    <div class="fg"><label>제목 *</label><input type="text" id="evName" maxlength="80" placeholder="예: 현대모비스 품질 감사"></div>
+    <div class="fr">
+      <div class="fg"><label>종류</label><select id="evKind"></select></div>
+      <div class="fg" style="display:flex;align-items:flex-end"><label class="cbx"><input type="checkbox" id="evAllDay" checked onchange="toggleAllDay()"> 종일</label></div>
     </div>
+    <div class="fr">
+      <div class="fg"><label>시작</label><input type="date" id="evS"></div>
+      <div class="fg" id="evSTwrap"><label>시각</label><input type="time" id="evST" value="09:00"></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><label>끝</label><input type="date" id="evE"></div>
+      <div class="fg" id="evETwrap"><label>시각</label><input type="time" id="evET" value="10:00"></div>
+    </div>
+    <div class="fg"><label>장소</label><input type="text" id="evLoc" maxlength="80"></div>
+    <div class="fg"><label>메모</label><textarea id="evMemo" maxlength="500"></textarea></div>
+    <input type="hidden" id="evId" value="">
+    <div class="acts"><button type="button" class="btn danger" id="evDel" style="display:none" onclick="deleteEv()">삭제</button><button type="button" class="btn right" onclick="closeEv()">취소</button><button type="button" class="btn pri" onclick="saveEv()">저장</button></div>
+  </div>
 </div>
 
-<!-- 공지사항 작성/수정 모달 -->
-<div class="notice-modal-overlay" id="noticeModal">
-    <div class="notice-modal">
-        <h3><span id="noticeModalTitle">공지 작성</span><button class="fm-close" onclick="closeNoticeModal()">&#10005;</button></h3>
-        <div class="fm-group"><label>제목 *</label><input type="text" id="nTitle" placeholder="공지사항 제목"></div>
-        <div class="fm-group"><label>내용</label><textarea id="nContent" rows="3" placeholder="상세 내용 (선택)"></textarea></div>
-        <div class="fm-row">
-            <div class="fm-group"><label>분류</label>
-                <select id="nCategory"><option value="general">일반</option><option value="system">시스템</option><option value="update">업데이트</option><option value="important">중요</option></select>
-            </div>
-            <div class="fm-group"><label>중요도</label>
-                <select id="nPriority"><option value="normal">보통</option><option value="high">높음</option></select>
-            </div>
-        </div>
-        <div class="fm-group"><label>전파 대상</label>
-            <select id="nTarget"><option value="all">전체 (관리직+현장직)</option><option value="office">관리직만</option><option value="field">현장직만</option></select>
-        </div>
-        <div class="fm-group" style="display:flex;align-items:center;gap:8px;">
-            <input type="checkbox" id="nPinned" style="width:auto;"><label for="nPinned" style="margin:0;cursor:pointer;">상단 고정 (📌)</label>
-        </div>
-        <input type="hidden" id="nEditId" value="">
-        <button class="fm-submit" onclick="submitNotice()">저장</button>
-    </div>
+<!-- 일정 보기 모달 -->
+<div class="ov" id="evView">
+  <div class="md detail">
+    <h3><span id="vTitle"></span><button type="button" class="x" onclick="closeView()">&times;</button></h3>
+    <dl id="vBody"></dl>
+    <div class="acts"><button type="button" class="btn right" onclick="closeView()">닫기</button><button type="button" class="btn pri" id="vEdit" style="display:none" onclick="editFromView()">수정</button></div>
+  </div>
 </div>
 
-<!-- 공지 상세 보기 모달 -->
-<div class="notice-modal-overlay" id="noticeDetailModal">
-    <div class="notice-modal">
-        <h3><span id="ndTitle">공지 제목</span><button class="fm-close" onclick="closeNoticeDetail()">&#10005;</button></h3>
-        <div id="ndDate" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">-</div>
-        <div id="ndContent" style="font-size:14px;color:#334155;line-height:1.7;white-space:pre-wrap;min-height:60px;">-</div>
-    </div>
+<!-- 위젯 고르기 모달 -->
+<div class="ov" id="wModal">
+  <div class="md">
+    <h3>개별 위젯 칸 고르기 <span class="muted" style="font-weight:400">(최대 6개)</span><button type="button" class="x" onclick="closeWidgetPicker()">&times;</button></h3>
+    <div class="wpick" id="wpick"></div>
+    <div class="acts"><button type="button" class="btn right" onclick="closeWidgetPicker()">취소</button><button type="button" class="btn pri" onclick="saveWidgets()">저장</button></div>
+  </div>
 </div>
-
-<!-- 전체 공지 보기 모달 -->
-<div class="notice-modal-overlay" id="allNoticeModal">
-    <div class="notice-modal" style="max-width:620px;">
-        <h3><span>📢 전체 공지사항</span><button class="fm-close" onclick="closeAllNotices()">&#10005;</button></h3>
-        <div class="notice-wb" id="allNoticeList" style="max-height:60vh;overflow-y:auto;"></div>
-    </div>
-</div>
+<div id="toast"></div>
 
 <script>
-// 2026-12-16 리디자인 1차: 메뉴·사용자 칩·권한 표시는 topnav.js(menu.js) 한 벌. 홈 전용 권한 처리(최신 page_permissions 재조회)도 topnav 가 홈에서 한 번 한다.
+/* ===== 홈 = 업무관리 (리디자인 2차, 2026-12-16) =====
+ * 데이터: notices · calendar_events · holidays · 작업일지 8표 · molds · feedback · inventory_lots · users.home_widgets
+ * 권한: 메뉴 링크 판정(canShowMenuLink)으로 보이는 칸만, 일정 쓰기는 DB RLS(회사=관리자/경영지원, 부서=같은 부서, 개인=본인)
+ */
+var ME = null, SB = null, UID = null, PERMS = null;
+var PM = 'https://pillippekim.github.io/project-moon/';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function pad(n){return String(n).padStart(2,'0');}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function hm(d){return pad(d.getHours())+':'+pad(d.getMinutes());}
+function parseYmd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+var DAYS=['일','월','화','수','목','금','토'];
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},3500);}
+function can(page){ try{ return (typeof canShowMenuLink==='function') ? canShowMenuLink(ME, PERMS, page) : true; }catch(e){return true;} }
+function isAdmin(){ return ME && (ME.user_type==='super'||ME.user_type==='admin'); }
+function roleLabel(){ if(!ME)return ''; return ME.user_type==='super'?'슈퍼관리자':(ME.department||ME.process||(ME.user_type==='admin'?'관리자':'작업자')); }
+
 (async function(){
-    var user = await checkAuth();
-    if(!user) return;
+  var user = await checkAuth();
+  if(!user) return;
+  ME = user; SB = agClient();
+  try { var s = await SB.auth.getSession(); UID = s.data && s.data.session && s.data.session.user ? s.data.session.user.id : null; } catch(e){}
+  try { PERMS = JSON.parse(sessionStorage.getItem('userPerms')||'null'); } catch(e){}
+  var now=new Date();
+  document.getElementById('hdSub').textContent='업무관리 · '+(now.getMonth()+1)+'월 '+now.getDate()+'일 ('+DAYS[now.getDay()]+') · '+roleLabel();
+  document.getElementById('hdTitle').textContent='안녕하세요, '+(ME.name||'-')+' 님';
+  var lg=document.getElementById('lgDept'); if(lg) lg.textContent='부서'+(ME.department?'('+ME.department.replace(/팀$/,'')+')':'');
+  if(window.hkhtFavs) window.hkhtFavs.onChange(renderFavChips);
+  loadNotices(); loadCalendar(); loadTodo(); initWidgets();
 })();
 
-var _tdEl=document.getElementById('todayDate'); if(_tdEl){var now=new Date(),days=['일','월','화','수','목','금','토'];_tdEl.textContent=now.getFullYear()+'년 '+(now.getMonth()+1)+'월 '+now.getDate()+'일 ('+days[now.getDay()]+')';}
-
-/* 즐겨찾기 — 2026-12-16 리디자인 1차: 상단바 ★ 즐겨찾기와 같은 목록(users.favorites, 기기 공통). 목록·저장은 topnav.js 의 window.hkhtFavs */
-var favEditing=false;
-function favIcon(f){var it=(typeof hkhtFindItem==='function')?hkhtFindItem(f.id):null;return (it&&it.icon)||'⭐';}
-function renderFavs(){
-    var grid=document.getElementById('favGrid'),h='';
-    if(!window.hkhtFavs){grid.innerHTML='';return;}
-    var favs=window.hkhtFavs.list();
-    for(var i=0;i<favs.length;i++){h+='<a class="fav-card" href="'+favs[i].href+'"><button class="fav-del" onclick="removeFav(event,\''+favs[i].id+'\')">&times;</button><div class="fi">'+favIcon(favs[i])+'</div><div class="fn">'+favs[i].label+'</div></a>';}
-    if(!favs.length&&!favEditing)h+='<div style="grid-column:1/-1;font-size:12px;color:#94a3b8;padding:8px 0;">즐겨찾기가 없어요 — 편집 → 추가하기, 또는 각 페이지 제목 옆 ★</div>';
-    h+='<div class="fav-add-card" onclick="openFavModal()"><div class="fi">➕</div><div class="fn">추가하기</div></div>';
-    grid.innerHTML=h;if(favEditing)grid.classList.add('editing');else grid.classList.remove('editing');
+/* ── 즐겨찾기 칩 (상단바 ★ 즐겨찾기와 같은 목록) ── */
+function renderFavChips(list){
+  var el=document.getElementById('favChips'), h='';
+  (list||[]).slice(0,8).forEach(function(f){ h+='<a class="chip" href="'+esc(f.href)+'"'+(/project-moon/.test(f.href)?' target="_blank" rel="noopener"':'')+'>'+esc(f.label)+'</a>'; });
+  h+='<button type="button" class="chip edit" onclick="openFavEdit()">'+(list&&list.length?'편집':'즐겨찾기 추가')+'</button>';
+  el.innerHTML=h;
 }
-function toggleFavEdit(){
-    favEditing=!favEditing;var btn=document.getElementById('favEditBtn'),grid=document.getElementById('favGrid');
-    if(favEditing){btn.textContent='완료';btn.style.background='#243bb2';btn.style.color='#fff';btn.style.borderColor='#243bb2';grid.classList.add('editing');}
-    else{btn.textContent='편집';btn.style.background='';btn.style.color='';btn.style.borderColor='';grid.classList.remove('editing');}
-    renderFavs();
-}
-function removeFav(e,id){e.preventDefault();e.stopPropagation();if(!window.hkhtFavs)return;window.hkhtFavs.set(window.hkhtFavs.list().filter(function(f){return f.id!==id;}));}
-function openFavModal(){
-    if(!window.hkhtFavs)return;
-    var items=window.hkhtFavs.items(),list=document.getElementById('favModalList'),h='';
-    for(var i=0;i<items.length;i++){var al=window.hkhtFavs.has(items[i].id);h+='<div class="fav-modal-item'+(al?' already':'')+'" onclick="addFav(\''+items[i].id+'\')"><span class="fmi-icon">'+(items[i].icon||'⭐')+'</span><span class="fmi-name">'+items[i].label+'<span style="font-size:11px;color:#94a3b8;margin-left:6px;">'+(items[i].groupLabel||'')+'</span></span>'+(al?'<span class="fmi-added">추가됨</span>':'')+'</div>';}
-    list.innerHTML=h;document.getElementById('favModal').classList.add('show');
-}
-function closeFavModal(){document.getElementById('favModal').classList.remove('show');}
-function addFav(id){if(!window.hkhtFavs||window.hkhtFavs.has(id))return;window.hkhtFavs.toggle(id);closeFavModal();}
-if(window.hkhtFavs)window.hkhtFavs.onChange(renderFavs);
-renderFavs();
-document.getElementById('favModal').addEventListener('click',function(e){if(e.target===this)closeFavModal();});
+function openFavEdit(){ var b=document.querySelector('#tn-favitem .tn-top'); if(b){ b.click(); var add=document.querySelector('#tn-favdd [data-act="favaddtoggle"]'); if(add && !document.querySelector('#tn-favdd .tn-favadd')) add.click(); } else { var bg=document.querySelector('.tn-burger'); if(bg) bg.click(); } }
 
-/* Supabase */
-var SB='https://vpaixxlhzkwtgcllimvn.supabase.co',SK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwYWl4eGxoemt3dGdjbGxpbXZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzNzk4NjMsImV4cCI6MjA5MTk1NTg2M30.V8Bj0cMbM0E2TFhklYYa7TM-vO6Fi70ctACA7uUf4Ig';
-function H(){ return window.agHeaders ? window.agHeaders() : {'apikey':SK,'Authorization':'Bearer '+SK}; } // 2026-10-26 세션 토큰 (금형 알람은 anon 조회 불가)
-async function loadMoldAlarm(){await (window.agReady||Promise.resolve());try{var r=await fetch(SB+'/rest/v1/molds?select=status,is_active,total_shots,maintenance_threshold&is_active=eq.true',{headers: H()});var m=await r.json();var st=0,iu=0,rp=0,al=0;for(var i=0;i<m.length;i++){if(m[i].status==='stored')st++;else if(m[i].status==='in_use')iu++;else if(m[i].status==='repairing')rp++;if(m[i].maintenance_threshold&&m[i].total_shots>=m[i].maintenance_threshold)al++;}var h='';h+='<div class="a-row"><span class="a-label"><span class="a-dot" style="background:#22c55e"></span>보관중</span><span class="a-val" style="color:#22c55e">'+st+'</span></div>';h+='<div class="a-row"><span class="a-label"><span class="a-dot" style="background:#ef4444"></span>사용중</span><span class="a-val" style="color:#ef4444">'+iu+'</span></div>';h+='<div class="a-row"><span class="a-label"><span class="a-dot" style="background:#f59e0b"></span>수리중</span><span class="a-val" style="color:#f59e0b">'+rp+'</span></div>';if(al>0)h+='<div class="a-row"><span class="a-label"><span class="a-dot" style="background:#dc2626"></span>⚠️ 유지보수</span><span class="a-val" style="color:#dc2626">'+al+'</span></div>';document.getElementById('moldAlarm').innerHTML=h;}catch(e){document.getElementById('moldAlarm').innerHTML='<div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">데이터를 불러올 수 없습니다</div>';}}
-async function loadReportAlarm(){await (window.agReady||Promise.resolve());var today=(function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();var tables=[{n:'성형',t:'molding_reports'},{n:'검사',t:'inspection_reports'},{n:'조립',t:'assembly_reports'},{n:'절단',t:'cutting_reports'},{n:'CMB',t:'cmb_reports'},{n:'코팅',t:'coating_reports'},{n:'후경화',t:'postcure_reports'},{n:'사출',t:'shot_reports'},{n:'포장',t:'packaging_reports'}];var h='',tot=0;try{for(var i=0;i<tables.length;i++){try{var r=await fetch(SB+'/rest/v1/'+tables[i].t+'?select=id&work_date=eq.'+today+'&deleted_at=is.null',{headers: H()});var d=await r.json();var c=Array.isArray(d)?d.length:0;tot+=c;if(c>0)h+='<div class="a-row"><span class="a-label"><span class="a-dot" style="background:#3b82f6"></span>'+tables[i].n+'</span><span class="a-val" style="color:#243bb2">'+c+'<span class="a-unit">건</span></span></div>';}catch(e2){}}if(!h)h='<div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">오늘 제출된 작업일지가 없습니다</div>';else h='<div class="a-row" style="border-bottom:2px solid #e8ecf3;padding-bottom:8px;margin-bottom:4px;"><span class="a-label" style="font-weight:700;color:#1e293b;">오늘 총 제출</span><span class="a-val" style="color:#243bb2">'+tot+'<span class="a-unit">건</span></span></div>'+h;document.getElementById('reportAlarm').innerHTML=h;}catch(e){document.getElementById('reportAlarm').innerHTML='<div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">데이터를 불러올 수 없습니다</div>';}}
-loadMoldAlarm();loadReportAlarm();loadNotices();
-
-/* ===== 공지사항 DB 연동 ===== */
-var _currentUser = null;
-var _allNotices = [];
-// 로그인 사용자 정보 가져오기 (캐시)
-try { _currentUser = JSON.parse(sessionStorage.getItem('userInfo')); } catch(e) {}
-
-// super/admin이면 공지 작성 버튼 표시
-if (_currentUser && (_currentUser.user_type === 'super' || _currentUser.user_type === 'admin')) {
-    var addBtn = document.getElementById('noticeAddBtn');
-    if (addBtn) addBtn.style.display = '';
+/* ── ① 공지사항 ── */
+async function loadNotices(){
+  var el=document.getElementById('noticeItems');
+  try{
+    var r=await SB.from('notices').select('id,title,created_at,priority,is_pinned').in('target',['all','office']).order('is_pinned',{ascending:false}).order('created_at',{ascending:false}).limit(2);
+    if(r.error) throw r.error;
+    var c=await SB.from('notices').select('id',{count:'exact',head:true}).in('target',['all','office']);
+    var total=(c&&typeof c.count==='number')?c.count:null;
+    var list=r.data||[]; if(!list.length){ el.innerHTML='<span class="muted">등록된 공지사항이 없습니다</span>'; return; }
+    var h=''; var now=new Date();
+    list.forEach(function(n){
+      var d=new Date(n.created_at), fresh=(now-d)/864e5<=3;
+      h+='<a href="notices.html">'+(n.is_pinned?'📌 ':'')+(fresh?'<span class="pill r">NEW</span>':'')+'<span class="d">'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'</span>'+esc(n.title)+'</a>';
+    });
+    el.innerHTML=h;
+    if(total!=null) document.getElementById('noticeMore').textContent='전체 '+total+'건 →';
+  }catch(e){ el.innerHTML='<span class="muted">공지사항을 불러올 수 없습니다</span>'; }
 }
 
-function noticeItemHtml(n, isAdmin) {
-    var now = new Date();
-    var dotClass = 'gray';
-    if (n.priority === 'high') dotClass = 'red';
-    else if (n.category === 'update' || n.category === 'system') dotClass = 'blue';
-    var created = new Date(n.created_at);
-    var diffDays = Math.floor((now - created) / (1000 * 60 * 60 * 24));
-    var newBadge = diffDays <= 3 ? '<span class="nb">NEW</span>' : '';
-    var pinBadge = n.is_pinned ? '<span class="n-pinned">📌</span>' : '';
-    var targetBadge = '';
-    if (n.target === 'office') targetBadge = '<span class="n-target n-target-office">관리직</span>';
-    else if (n.target === 'field') targetBadge = '<span class="n-target n-target-field">현장직</span>';
-    var dateStr = String(created.getMonth() + 1).padStart(2, '0') + '.' + String(created.getDate()).padStart(2, '0');
-    var actionsHtml = '<button class="n-btn-detail" onclick="viewNotice(' + n.id + ')">자세히</button>';
-    if (isAdmin) {
-        actionsHtml += '<button class="n-btn-edit" onclick="editNotice(' + n.id + ')">수정</button>'
-            + '<button class="n-btn-del" onclick="deleteNotice(' + n.id + ')">삭제</button>';
-    }
-    return '<div class="n-item">'
-        + '<div class="nd ' + dotClass + '"></div>'
-        + pinBadge
-        + '<div class="nt" onclick="viewNotice(' + n.id + ')" style="cursor:pointer;">' + (n.title || '') + '</div>'
-        + targetBadge
-        + newBadge
-        + '<div class="ndate">' + dateStr + '</div>'
-        + '<div class="n-actions">' + actionsHtml + '</div>'
-        + '</div>';
+/* ── ② 일정관리 (이번 주 7칸) ── */
+var weekOffset=0, EVENTS=[], HOLS={};
+function weekStart(off){ var d=new Date(); d.setHours(0,0,0,0); var dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow+off*7); return d; }
+function setWeek(off){ weekOffset=off; document.getElementById('wkThis').classList.toggle('on',off===0); document.getElementById('wkNext').classList.toggle('on',off===1); loadCalendar(); }
+async function loadCalendar(){
+  var ws=weekStart(weekOffset), we=new Date(ws); we.setDate(we.getDate()+7); var last=new Date(we.getTime()-1);
+  document.getElementById('wkRange').textContent=(ws.getMonth()+1)+'/'+ws.getDate()+' (월) ~ '+(last.getMonth()+1)+'/'+last.getDate()+' (일)';
+  var wk=document.getElementById('week');
+  try{
+    var r=await SB.from('calendar_events').select('*').is('deleted_at',null).lt('starts_at',we.toISOString()).gt('ends_at',ws.toISOString()).order('starts_at');
+    if(r.error) throw r.error;
+    EVENTS=r.data||[];
+    var hr=await SB.from('holidays').select('*').gte('date',ymd(ws)).lt('date',ymd(we));
+    HOLS={}; if(!hr.error&&hr.data) hr.data.forEach(function(x){HOLS[x.date]=x.name;});
+  }catch(e){ wk.innerHTML='<div class="empty">일정을 불러올 수 없습니다 ('+esc(e.message||'')+')</div>'; return; }
+  renderWeek(ws);
+}
+function renderWeek(ws){
+  var today=ymd(new Date()), h='';
+  for(var i=0;i<7;i++){
+    var d=new Date(ws); d.setDate(ws.getDate()+i); var key=ymd(d);
+    var dayStart=new Date(d), dayEnd=new Date(d); dayEnd.setDate(dayEnd.getDate()+1);
+    var evs=EVENTS.filter(function(e){ return new Date(e.starts_at)<dayEnd && new Date(e.ends_at)>dayStart; });
+    var isT=key===today, hol=HOLS[key], isSun=d.getDay()===0, isSat=d.getDay()===6;
+    var cls='day'+(isT?' today':'')+((isSun||isSat||hol)?' off':'')+(isSun?' sun':'')+(hol?' hol':'')+((!isT&&!evs.length&&!hol)?' hide':'');
+    h+='<div class="'+cls+'"><div class="d"><span>'+DAYS[d.getDay()]+' '+d.getDate()+(isT?' · 오늘':'')+'</span>'+(evs.length?'<span>'+evs.length+'</span>':'')+'</div>';
+    if(hol) h+='<span class="ev ho">'+esc(hol)+'</span>';
+    evs.forEach(function(e){
+      var s=new Date(e.starts_at), t=(!e.all_day && ymd(s)===key)?hm(s)+' ':'';
+      var k=e.kind==='company'?'co':(e.kind==='dept'?'dp':'me');
+      h+='<button type="button" class="ev '+k+'" onclick="viewEv('+e.id+')" title="'+esc(e.title)+'">'+esc(t+e.title)+'</button>';
+    });
+    h+='</div>';
+  }
+  document.getElementById('week').innerHTML=h;
+}
+function kindLabel(k){ return k==='company'?'회사':(k==='dept'?'부서':'내 일정'); }
+function canWriteKind(k){ if(k==='personal') return true; if(k==='dept') return !!ME.department||isAdmin(); if(k==='company') return isAdmin()||/^경영/.test(ME.department||''); return false; }
+function canEdit(e){ return (UID&&e.created_by===UID) || isAdmin() || (e.kind==='dept'&&e.dept&&e.dept===ME.department); }
+function fillKinds(){ var h=''; [['personal','내 일정'],['dept','부서 일정'+(ME.department?' ('+ME.department+')':'')],['company','회사 일정 (전 직원)']].forEach(function(k){ if(canWriteKind(k[0])) h+='<option value="'+k[0]+'">'+esc(k[1])+'</option>'; }); document.getElementById('evKind').innerHTML=h; }
+function toggleAllDay(){ var all=document.getElementById('evAllDay').checked; document.getElementById('evSTwrap').style.visibility=all?'hidden':'visible'; document.getElementById('evETwrap').style.visibility=all?'hidden':'visible'; }
+function openEvModal(ev){
+  fillKinds();
+  document.getElementById('evTitle').textContent=ev?'일정 수정':'일정 추가';
+  document.getElementById('evId').value=ev?ev.id:'';
+  document.getElementById('evName').value=ev?ev.title:'';
+  document.getElementById('evKind').value=ev?ev.kind:'personal';
+  var s=ev?new Date(ev.starts_at):new Date(), e=ev?new Date(ev.ends_at):new Date();
+  if(ev&&ev.all_day){ e=new Date(e.getTime()-1000); }
+  document.getElementById('evAllDay').checked=ev?!!ev.all_day:true;
+  document.getElementById('evS').value=ymd(s); document.getElementById('evE').value=ymd(e);
+  document.getElementById('evST').value=ev&&!ev.all_day?hm(s):'09:00'; document.getElementById('evET').value=ev&&!ev.all_day?hm(e):'10:00';
+  document.getElementById('evLoc').value=ev?(ev.location||''):''; document.getElementById('evMemo').value=ev?(ev.memo||''):'';
+  document.getElementById('evDel').style.display=ev?'':'none';
+  toggleAllDay();
+  document.getElementById('evModal').classList.add('show');
+  setTimeout(function(){document.getElementById('evName').focus();},50);
+}
+function closeEv(){ document.getElementById('evModal').classList.remove('show'); }
+async function saveEv(){
+  var title=document.getElementById('evName').value.trim(); if(!title){ alert('제목을 입력해 주세요.'); return; }
+  var kind=document.getElementById('evKind').value, all=document.getElementById('evAllDay').checked;
+  var sd=document.getElementById('evS').value, ed=document.getElementById('evE').value||sd;
+  if(!sd){ alert('시작 날짜를 골라 주세요.'); return; }
+  var s,e;
+  if(all){ s=parseYmd(sd); e=parseYmd(ed); e.setDate(e.getDate()+1); }
+  else { s=new Date(sd+'T'+(document.getElementById('evST').value||'09:00')); e=new Date(ed+'T'+(document.getElementById('evET').value||'10:00')); }
+  if(!(e>s)){ alert('끝이 시작보다 빨라요.'); return; }
+  var rec={ title:title, starts_at:s.toISOString(), ends_at:e.toISOString(), all_day:all, kind:kind,
+    dept: kind==='dept'?(ME.department||null):null, owner_uid: kind==='personal'?UID:null,
+    location:document.getElementById('evLoc').value.trim()||null, memo:document.getElementById('evMemo').value.trim()||null, updated_at:new Date().toISOString() };
+  var id=document.getElementById('evId').value, r;
+  try{
+    if(id){ r=await SB.from('calendar_events').update(rec).eq('id',id).select('id'); }
+    else { rec.created_by=UID; rec.created_name=ME.name||null; r=await SB.from('calendar_events').insert(rec).select('id'); }
+    if(r.error) throw r.error;
+    if(!r.data||!r.data.length) throw new Error('저장 권한이 없어요 (0건 반영)');
+    closeEv(); toast(id?'일정을 수정했어요':'일정을 추가했어요'); loadCalendar();
+  }catch(ex){ alert('저장 실패: '+(ex.message||ex)); }
+}
+async function deleteEv(){
+  var id=document.getElementById('evId').value; if(!id||!confirm('이 일정을 삭제할까요?')) return;
+  try{
+    var r=await SB.from('calendar_events').update({deleted_at:new Date().toISOString()}).eq('id',id).select('id');
+    if(r.error) throw r.error; if(!r.data||!r.data.length) throw new Error('삭제 권한이 없어요');
+    closeEv(); toast('일정을 삭제했어요'); loadCalendar();
+  }catch(ex){ alert('삭제 실패: '+(ex.message||ex)); }
+}
+var VIEWING=null;
+function viewEv(id){
+  var e=EVENTS.filter(function(x){return x.id===id;})[0]; if(!e) return; VIEWING=e;
+  var s=new Date(e.starts_at), t=new Date(e.ends_at), when;
+  if(e.all_day){ var t2=new Date(t.getTime()-1000); when=ymd(s)+(ymd(t2)!==ymd(s)?' ~ '+ymd(t2):'')+' (종일)'; }
+  else when=ymd(s)+' '+hm(s)+' ~ '+(ymd(t)!==ymd(s)?ymd(t)+' ':'')+hm(t);
+  document.getElementById('vTitle').textContent=e.title;
+  document.getElementById('vBody').innerHTML='<dt>언제</dt><dd>'+esc(when)+'</dd><dt>종류</dt><dd>'+esc(kindLabel(e.kind))+(e.dept?' · '+esc(e.dept):'')+'</dd>'+(e.location?'<dt>장소</dt><dd>'+esc(e.location)+'</dd>':'')+(e.memo?'<dt>메모</dt><dd style="white-space:pre-wrap">'+esc(e.memo)+'</dd>':'')+'<dt>등록</dt><dd>'+esc(e.created_name||'-')+'</dd>';
+  document.getElementById('vEdit').style.display=canEdit(e)?'':'none';
+  document.getElementById('evView').classList.add('show');
+}
+function closeView(){ document.getElementById('evView').classList.remove('show'); }
+function editFromView(){ closeView(); openEvModal(VIEWING); }
+
+/* ── ③ 지금 처리할 것 ── */
+var REPORT_TABLES=[{n:'성형',t:'molding_reports'},{n:'검사',t:'inspection_reports'},{n:'포장',t:'packaging_reports'},{n:'쇼트',t:'shot_reports'},{n:'사상',t:'sasang_reports'},{n:'조립',t:'assembly_reports'},{n:'2차가류',t:'postcure_reports'},{n:'도포',t:'coating_reports'}];
+var TODAY_COUNTS=null;
+async function countToday(){
+  if(TODAY_COUNTS) return TODAY_COUNTS;
+  var today=ymd(new Date()), out={};
+  await Promise.all(REPORT_TABLES.map(async function(x){
+    try{ var r=await SB.from(x.t).select('id').eq('work_date',today).is('deleted_at',null).limit(1000); out[x.t]=r.error?null:(r.data||[]).length; }catch(e){ out[x.t]=null; }
+  }));
+  TODAY_COUNTS=out; return out;
+}
+async function loadTodo(){
+  var items=[];
+  try{
+    var c=await countToday();
+    var missing=REPORT_TABLES.filter(function(x){return c[x.t]===0;}).map(function(x){return x.n;});
+    if(missing.length && new Date().getHours()>=10) items.push({cls:'y',tag:'일지',text:'<b>오늘 미제출 작업일지 '+missing.length+'건</b> — '+esc(missing.join(' · ')),href:PM+'index.html',go:'현장 →',ext:true});
+  }catch(e){}
+  if(can('mold_dashboard.html')){ try{
+    var m=await SB.from('molds').select('status,total_shots,maintenance_threshold').eq('is_active',true).limit(1000);
+    if(!m.error&&m.data){ var al=m.data.filter(function(x){return x.maintenance_threshold&&x.total_shots>=x.maintenance_threshold;}).length, rp=m.data.filter(function(x){return x.status==='repairing';}).length;
+      if(al) items.push({cls:'r',tag:'금형',text:'<b>유지보수 시점 지난 금형 '+al+'개</b>'+(rp?' · 수리중 '+rp:''),href:'mold_dashboard.html',go:'대시보드 →'}); }
+  }catch(e){} }
+  try{
+    var f=await SB.from('feedback').select('id,status,replied_at,status_changed_at,reply_seen_at').eq('reporter_uid',UID).or('replied_at.not.is.null,status_changed_at.not.is.null').limit(100);
+    if(!f.error&&f.data){ var un=f.data.filter(function(x){return !x.reply_seen_at;}).length; if(un) items.push({cls:'p',tag:'요청',text:'<b>내 개선 요청 답변 도착 '+un+'건</b> — 확인 부탁',href:'feedback_admin.html',go:'스레드 →'}); }
+  }catch(e){}
+  if(isAdmin()){ try{
+    var o=await SB.from('feedback').select('id').eq('status','접수').limit(500);
+    if(!o.error&&o.data&&o.data.length) items.push({cls:'b',tag:'문의',text:'<b>미처리 개선 요청 '+o.data.length+'건</b>',href:'feedback_admin.html',go:'관리 →'});
+  }catch(e){} }
+  if(can('inventory_io.html')){ try{
+    var w=await SB.from('inventory_lots').select('id,source_type').eq('status','waiting').limit(1000);
+    if(!w.error&&w.data&&w.data.length){ var ret=w.data.filter(function(x){return x.source_type==='return';}).length;
+      items.push({cls:'y',tag:'입고',text:'<b>입고대기 '+w.data.length+'건</b>'+(ret?' — 반품-검사대기 '+ret:''),href:'inventory_io.html',go:'입출고 →'}); }
+  }catch(e){} }
+  var el=document.getElementById('todoList'), h='';
+  items.forEach(function(it){ h+='<div class="row"><span class="pill '+it.cls+'">'+it.tag+'</span><span style="flex:1">'+it.text+'</span><a class="go" href="'+esc(it.href)+'"'+(it.ext?' target="_blank" rel="noopener"':'')+'>'+it.go+'</a></div>'; });
+  el.innerHTML=h||'<div class="empty">지금 처리할 것이 없어요 👍</div>';
+  document.getElementById('todoCnt').textContent=items.length?String(items.length):'';
 }
 
-async function loadNotices() {
-    try {
-        var r = await fetch(SB + '/rest/v1/notices?target=in.(all,office)&order=is_pinned.desc,created_at.desc&limit=50', { headers: H() });
-        var notices = await r.json();
-        if (!Array.isArray(notices) || notices.length === 0) {
-            document.getElementById('noticeList').innerHTML = '<div style="text-align:center;padding:20px;color:#94a3b8;font-size:13px;">등록된 공지사항이 없습니다</div>';
-            return;
-        }
-        _allNotices = notices;
-        var isAdmin = _currentUser && (_currentUser.user_type === 'super' || _currentUser.user_type === 'admin');
-
-        // 대시보드에는 최대 5개만 표시
-        var shown = notices.slice(0, 5);
-        var html = '';
-        for (var i = 0; i < shown.length; i++) { html += noticeItemHtml(shown[i], isAdmin); }
-        document.getElementById('noticeList').innerHTML = html;
-
-        // 5개 초과 시 "전체 보기" 버튼 표시
-        var moreBtn = document.getElementById('noticeMoreBtn');
-        if (moreBtn) moreBtn.style.display = notices.length > 5 ? '' : 'none';
-    } catch(e) {
-        document.getElementById('noticeList').innerHTML = '<div style="text-align:center;padding:14px;color:#94a3b8;font-size:12px;">공지사항을 불러올 수 없습니다</div>';
-    }
+/* ── ⑥ 개별 위젯 칸 ── */
+var WIDGETS={
+  reports_today:{ label:'오늘 작업일지 제출', page:'', href:PM+'index.html', ext:true, load:async function(){ var c=await countToday(); var tot=0,parts=[]; REPORT_TABLES.forEach(function(x){ if(c[x.t]){tot+=c[x.t];parts.push(x.n+' '+c[x.t]);} }); return {v:tot+'<span class="u"> 건</span>',s:parts.slice(0,4).join(' · ')||'아직 제출 없음',color:'#243bb2'}; } },
+  molding_today:{ label:'오늘 성형 생산', page:'data_viewer.html', href:'data_viewer.html', load:async function(){ var r=await SB.from('molding_reports').select('production_qty,defect_qty').eq('work_date',ymd(new Date())).is('deleted_at',null).limit(1000); if(r.error) throw r.error; var p=0,d=0; (r.data||[]).forEach(function(x){p+=(+x.production_qty||0);d+=(+x.defect_qty||0);}); return {v:p.toLocaleString()+'<span class="u"> EA</span>',s:'불량 '+d.toLocaleString()+' · 일지 '+(r.data||[]).length+'건',color:'#243bb2'}; } },
+  inspection_today:{ label:'오늘 검사 합격률', page:'data_viewer.html', href:'data_viewer.html', load:async function(){ var r=await SB.from('inspection_reports').select('inspect_qty,pass_qty').eq('work_date',ymd(new Date())).is('deleted_at',null).limit(1000); if(r.error) throw r.error; var i=0,p=0; (r.data||[]).forEach(function(x){i+=(+x.inspect_qty||0);p+=(+x.pass_qty||0);}); return {v:(i?(p/i*100).toFixed(1):'-')+'<span class="u"> %</span>',s:'검사 '+i.toLocaleString()+' · 합격 '+p.toLocaleString(),color:'#15803d'}; } },
+  packaging_today:{ label:'오늘 포장 수량', page:'data_viewer.html', href:'data_viewer.html', load:async function(){ var r=await SB.from('packaging_reports').select('quantity').eq('work_date',ymd(new Date())).is('deleted_at',null).limit(1000); if(r.error) throw r.error; var q=0; (r.data||[]).forEach(function(x){q+=(+x.quantity||0);}); return {v:q.toLocaleString()+'<span class="u"> EA</span>',s:'일지 '+(r.data||[]).length+'건',color:'#0f172a'}; } },
+  molds:{ label:'금형 현황', page:'mold_dashboard.html', href:'mold_dashboard.html', load:async function(){ var r=await SB.from('molds').select('status,total_shots,maintenance_threshold').eq('is_active',true).limit(1000); if(r.error) throw r.error; var st=0,iu=0,rp=0,al=0; (r.data||[]).forEach(function(m){ if(m.status==='stored')st++; else if(m.status==='in_use')iu++; else if(m.status==='repairing')rp++; if(m.maintenance_threshold&&m.total_shots>=m.maintenance_threshold)al++; }); return {v:iu+'<span class="u"> 사용중</span>',s:'보관 '+st+' · 수리 '+rp+(al?' · ⚠ 유지보수 '+al:''),color:al?'#b45309':'#0f172a'}; } },
+  inbound_waiting:{ label:'입고대기', page:'inventory_io.html', href:'inventory_io.html', load:async function(){ var r=await SB.from('inventory_lots').select('id,source_type').eq('status','waiting').limit(1000); if(r.error) throw r.error; var ret=(r.data||[]).filter(function(x){return x.source_type==='return';}).length; return {v:(r.data||[]).length+'<span class="u"> 건</span>',s:ret?'반품-검사대기 '+ret:'반품 없음',color:(r.data||[]).length?'#b45309':'#0f172a'}; } },
+  feedback_open:{ label:'미처리 개선 요청', page:'feedback_admin.html', href:'feedback_admin.html', admin:true, load:async function(){ var r=await SB.from('feedback').select('id').eq('status','접수').limit(500); if(r.error) throw r.error; return {v:(r.data||[]).length+'<span class="u"> 건</span>',s:'접수 상태',color:(r.data||[]).length?'#ea580c':'#0f172a'}; } },
+  notices_recent:{ label:'최근 공지', page:'notices.html', href:'notices.html', load:async function(){ var r=await SB.from('notices').select('id,created_at').in('target',['all','office']).gte('created_at',new Date(Date.now()-30*864e5).toISOString()).limit(100); if(r.error) throw r.error; return {v:(r.data||[]).length+'<span class="u"> 건</span>',s:'최근 30일',color:'#0f172a'}; } }
+};
+function deptDefaults(){
+  if(!ME) return ['reports_today','molds','notices_recent'];
+  if(ME.user_type==='super') return ['reports_today','inbound_waiting','feedback_open'];
+  var d=ME.department||'';
+  if(ME.user_type==='worker') return ['reports_today','molding_today','molds'];
+  if(d.indexOf('생산')!==-1) return ['molding_today','molds','reports_today'];
+  if(d.indexOf('품질')!==-1) return ['inspection_today','reports_today','molding_today'];
+  if(d.indexOf('물류')!==-1) return ['inbound_waiting','packaging_today','reports_today'];
+  if(d.indexOf('경영')!==-1) return ['reports_today','inbound_waiting','notices_recent'];
+  return ['reports_today','molds','notices_recent'];
 }
-
-// 사이드바 공지사항 클릭 → 공지 영역으로 스크롤
-function scrollToNotice(e) {
-    e.preventDefault();
-    var el = document.getElementById('noticeSection');
-    if (el) el.scrollIntoView({ behavior:'smooth', block:'start' });
+function widgetAllowed(id){ var w=WIDGETS[id]; if(!w) return false; if(w.admin&&!isAdmin()) return false; return !w.page || can(w.page); }
+var MY_WIDGETS=[];
+async function initWidgets(){
+  var sel=null;
+  try{ var r=await SB.from('users').select('home_widgets').eq('auth_user_id',ME.auth_user_id).maybeSingle(); if(!r.error&&r.data&&Array.isArray(r.data.home_widgets)&&r.data.home_widgets.length) sel=r.data.home_widgets; }catch(e){}
+  MY_WIDGETS=(sel||deptDefaults()).filter(widgetAllowed).slice(0,6);
+  renderWidgets();
 }
-
-// 공지 상세 보기
-function viewNotice(id) {
-    var n = _allNotices.find(function(x){ return x.id === id; });
-    if (!n) return;
-    var created = new Date(n.created_at);
-    var dateStr = created.getFullYear() + '.' + String(created.getMonth()+1).padStart(2,'0') + '.' + String(created.getDate()).padStart(2,'0');
-    document.getElementById('ndTitle').textContent = n.title || '';
-    document.getElementById('ndDate').textContent = dateStr;
-    document.getElementById('ndContent').textContent = n.content || '(내용 없음)';
-    document.getElementById('noticeDetailModal').classList.add('show');
+function renderWidgets(){
+  var g=document.getElementById('wgrid'), h='';
+  if(!MY_WIDGETS.length){ g.innerHTML='<div class="empty" style="grid-column:1/-1">위젯을 골라 주세요 (+ 위젯 추가 · 편집)</div>'; return; }
+  MY_WIDGETS.forEach(function(id){ var w=WIDGETS[id]; h+='<a class="wg loading" id="wg_'+id+'" href="'+esc(w.href)+'"'+(w.ext?' target="_blank" rel="noopener"':'')+'><div class="l">'+esc(w.label)+'</div><div class="v">…</div><div class="s">불러오는 중</div></a>'; });
+  g.innerHTML=h;
+  MY_WIDGETS.forEach(async function(id){
+    var el=document.getElementById('wg_'+id); if(!el) return;
+    try{ var d=await WIDGETS[id].load(); el.classList.remove('loading'); el.querySelector('.v').innerHTML=d.v; el.querySelector('.v').style.color=d.color||''; el.querySelector('.s').textContent=d.s||''; }
+    catch(e){ el.classList.remove('loading'); el.querySelector('.v').textContent='-'; el.querySelector('.s').textContent='불러올 수 없음'; }
+  });
 }
-function closeNoticeDetail() { document.getElementById('noticeDetailModal').classList.remove('show'); }
-
-// 전체 공지 보기
-function openAllNotices(e) {
-    if (e) e.preventDefault();
-    var isAdmin = _currentUser && (_currentUser.user_type === 'super' || _currentUser.user_type === 'admin');
-    var html = '';
-    for (var i = 0; i < _allNotices.length; i++) { html += noticeItemHtml(_allNotices[i], isAdmin); }
-    document.getElementById('allNoticeList').innerHTML = html || '<div style="text-align:center;padding:20px;color:#94a3b8;">공지사항이 없습니다</div>';
-    document.getElementById('allNoticeModal').classList.add('show');
+function openWidgetPicker(){
+  var h=''; Object.keys(WIDGETS).forEach(function(id){ if(!widgetAllowed(id)) return; var on=MY_WIDGETS.indexOf(id)!==-1; h+='<label class="'+(on?'on':'')+'"><input type="checkbox" value="'+id+'"'+(on?' checked':'')+' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"> '+esc(WIDGETS[id].label)+'<span class="ws">'+esc((WIDGETS[id].page||'현장').replace('.html',''))+'</span></label>'; });
+  document.getElementById('wpick').innerHTML=h; document.getElementById('wModal').classList.add('show');
 }
-function closeAllNotices() { document.getElementById('allNoticeModal').classList.remove('show'); }
-
-function openNoticeModal() {
-    document.getElementById('noticeModalTitle').textContent = '공지 작성';
-    document.getElementById('nEditId').value = '';
-    document.getElementById('nTitle').value = '';
-    document.getElementById('nContent').value = '';
-    document.getElementById('nCategory').value = 'general';
-    document.getElementById('nPriority').value = 'normal';
-    document.getElementById('nTarget').value = 'all';
-    document.getElementById('nPinned').checked = false;
-    document.getElementById('noticeModal').classList.add('show');
+function closeWidgetPicker(){ document.getElementById('wModal').classList.remove('show'); }
+async function saveWidgets(){
+  var sel=Array.prototype.slice.call(document.querySelectorAll('#wpick input:checked')).map(function(x){return x.value;});
+  if(sel.length>6){ alert('최대 6개까지 고를 수 있어요.'); return; }
+  // 기존 순서 유지 + 새로 고른 것은 뒤에
+  var ordered=MY_WIDGETS.filter(function(id){return sel.indexOf(id)!==-1;}); sel.forEach(function(id){ if(ordered.indexOf(id)===-1) ordered.push(id); });
+  try{ var r=await SB.rpc('set_my_home_widgets',{p_widgets:ordered}); if(r.error) throw r.error; if(r.data===0) throw new Error('0건 반영'); }
+  catch(e){ alert('저장 실패: '+(e.message||e)); return; }
+  MY_WIDGETS=ordered; closeWidgetPicker(); renderWidgets(); toast('위젯 칸을 저장했어요');
 }
-function closeNoticeModal() { document.getElementById('noticeModal').classList.remove('show'); }
-
-async function editNotice(id) {
-    try {
-        var r = await fetch(SB + '/rest/v1/notices?id=eq.' + id, { headers: H() });
-        var arr = await r.json();
-        if (!arr || arr.length === 0) return;
-        var n = arr[0];
-        document.getElementById('noticeModalTitle').textContent = '공지 수정';
-        document.getElementById('nEditId').value = n.id;
-        document.getElementById('nTitle').value = n.title || '';
-        document.getElementById('nContent').value = n.content || '';
-        document.getElementById('nCategory').value = n.category || 'general';
-        document.getElementById('nPriority').value = n.priority || 'normal';
-        document.getElementById('nTarget').value = n.target || 'all';
-        document.getElementById('nPinned').checked = !!n.is_pinned;
-        document.getElementById('noticeModal').classList.add('show');
-    } catch(e) { alert('공지 정보를 불러올 수 없습니다.'); }
-}
-
-async function submitNotice() {
-    var title = document.getElementById('nTitle').value.trim();
-    if (!title) { alert('제목을 입력해주세요.'); return; }
-    var data = {
-        title: title,
-        content: document.getElementById('nContent').value.trim() || null,
-        category: document.getElementById('nCategory').value,
-        priority: document.getElementById('nPriority').value,
-        target: document.getElementById('nTarget').value,
-        is_pinned: document.getElementById('nPinned').checked,
-        created_by: _currentUser ? _currentUser.name : null,
-        updated_at: new Date().toISOString()
-    };
-    var editId = document.getElementById('nEditId').value;
-    var headers = window.agHeaders ? window.agHeaders({ 'Content-Type': 'application/json', 'Prefer': 'return=representation' }) : { 'apikey': SK, 'Authorization': 'Bearer ' + SK, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
-    try {
-        if (editId) {
-            await fetch(SB + '/rest/v1/notices?id=eq.' + editId, { method: 'PATCH', headers: headers, body: JSON.stringify(data) });
-        } else {
-            await fetch(SB + '/rest/v1/notices', { method: 'POST', headers: headers, body: JSON.stringify(data) });
-        }
-        closeNoticeModal();
-        loadNotices();
-    } catch(e) { alert('저장 실패: ' + e.message); }
-}
-
-async function deleteNotice(id) {
-    if (!confirm('이 공지사항을 삭제하시겠습니까?')) return;
-    try {
-        await fetch(SB + '/rest/v1/notices?id=eq.' + id, { method: 'DELETE', headers: H() });
-        loadNotices();
-    } catch(e) { alert('삭제 실패'); }
-}
-
-document.getElementById('noticeModal').addEventListener('click', function(e) { if (e.target === this) closeNoticeModal(); });
+['evModal','evView','wModal'].forEach(function(id){ document.getElementById(id).addEventListener('click',function(e){ if(e.target===this) this.classList.remove('show'); }); });
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ closeEv(); closeView(); closeWidgetPicker(); } });
 </script>
 </body>
 </html>
