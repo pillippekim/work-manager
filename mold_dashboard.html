@@ -11,7 +11,7 @@
 <script src="vendor/xlsx-0.18.5.full.min.js"></script>
 <style>
 /* ── mold_dashboard 고유 스타일 ── */
-.container { max-width:none; }
+.container { max-width:1400px; }   /* 2026-12-16 2차: 다른 페이지와 같은 폭 */
 .section-title { font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
 
 /* 상단 3칸 */
@@ -25,6 +25,10 @@
 .alert-item-icon { font-size:16px; margin-right:10px; }
 .alert-item-info { flex:1; }
 .alert-item-title { font-size:13px; font-weight:600; }
+.alert-item-title a, .repair-item a { color:#1e293b; text-decoration:none; }
+.alert-item-title a:hover, .repair-item a:hover { color:#243bb2; text-decoration:underline; }
+.alert-item-sub a { color:#64748b; text-decoration:none; }
+.alert-item-sub a:hover { color:#243bb2; }
 .alert-item-sub { font-size:11px; color:#64748b; margin-top:1px; }
 .alert-item-pct { font-size:13px; font-weight:700; min-width:40px; text-align:right; }
 .history-item { display:flex; align-items:center; padding:7px 0; border-bottom:1px solid #f1f5f9; gap:8px; }
@@ -36,7 +40,7 @@
 .repair-item:last-child { border-bottom:none; }
 
 /* 기간 필터 */
-.period-filter { display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; background:#fff; padding:12px 16px; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+.period-filter { display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; background:#fff; padding:12px 16px; border-radius:14px; border:1px solid #e2e8f0; }
 .period-filter label { font-size:13px; font-weight:700; color:#475569; white-space:nowrap; }
 .period-filter input[type="date"] { padding:7px 10px; border:1px solid #d1d5db; border-radius:6px; font-size:13px; outline:none; font-family:inherit; }
 .period-filter input[type="date"]:focus { border-color:#243bb2; box-shadow:0 0 0 3px rgba(36,59,178,0.15); }
@@ -49,8 +53,8 @@
 .btn-period-search:hover { background:#1e32a0; }
 
 /* 이력 탭 */
-.tabs { display:flex; gap:0; border-bottom:2px solid #e2e8f0; background:#fff; border-radius:10px 10px 0 0; margin-bottom:0; }
-.tab { padding:12px 24px; font-size:14px; font-weight:600; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; white-space:nowrap; transition:all 0.2s; }
+.tabs { display:flex; gap:0; border-bottom:1px solid #e2e8f0; background:#fff; border:1px solid #e2e8f0; border-radius:14px 14px 0 0; margin-bottom:0; padding:0 8px; }
+.tab { padding:12px 18px; font-size:13px; font-weight:600; color:#475569; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; transition:all 0.2s; }
 .tab.active { color:#243bb2; border-bottom-color:#243bb2; }
 .tab:hover { color:#243bb2; }
 .tab .badge-count { display:inline-block; background:#ef4444; color:#fff; font-size:10px; padding:1px 6px; border-radius:10px; margin-left:4px; vertical-align:top; }
@@ -59,15 +63,15 @@
 
 /* 이력 통계 */
 .hist-stat-row { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
-.hist-stat-card { background:#fff; border-radius:10px; padding:12px 16px; min-width:100px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
-.hist-stat-card .num { font-size:22px; font-weight:700; }
-.hist-stat-card .label { font-size:11px; color:#64748b; margin-top:2px; }
-.hist-stat-card.clickable { cursor:pointer; transition:all 0.2s; border:2px solid transparent; }
-.hist-stat-card.clickable:hover { border-color:#243bb2; transform:translateY(-2px); box-shadow:0 4px 12px rgba(36,59,178,0.15); }
+.hist-stat-card { background:#fff; border-radius:12px; padding:12px 16px; min-width:120px; text-align:left; border:1px solid #e2e8f0; }
+.hist-stat-card .num { font-size:24px; font-weight:800; line-height:1.1; }
+.hist-stat-card .label { font-size:12px; color:#64748b; font-weight:600; margin-top:4px; }
+.hist-stat-card.clickable { cursor:pointer; transition:all 0.15s; }
+.hist-stat-card.clickable:hover { border-color:#c7d2fe; }
 .hist-stat-card.clickable.selected { border-color:#243bb2; background:#f0f3ff; }
 
 /* 이력 테이블 */
-table.dt { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.08); font-size:13px; }
+table.dt { width:100%; border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; border:1px solid #e2e8f0; font-size:13px; }
 table.dt thead { background:#f8fafc; }
 table.dt th { padding:10px 8px; text-align:left; font-weight:600; color:#475569; font-size:12px; border-bottom:2px solid #e2e8f0; white-space:nowrap; }
 table.dt td { padding:9px 8px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
@@ -131,8 +135,8 @@ table.dt tr:hover { background:#f8fafc; }
 <div class="page-header">
     <div class="header-row">
         <div>
-            <h1>📊 대시보드 / 이력</h1>
-            <div class="sub">금형 유지보수 알람, 상태 변경 이력, 손상·세척·수리 관리</div>
+            <h1>금형 대시보드 / 이력</h1>
+            <div class="sub">유지보수 알람 · 수리중 금형 · 상태 변경 이력 · 수리/세척 이력 관리</div>
         </div>
     </div>
 </div>
@@ -537,7 +541,7 @@ function renderAlerts() {
     if(al.length>0){bd.textContent=al.length;bd.style.display='inline-block';}else bd.style.display='none';
     var h='';
     if(al.length===0) h='<div class="alert-empty">✅ 유지보수가 필요한 금형이 없습니다</div>';
-    else { for(var i=0;i<Math.min(al.length,8);i++){var a=al[i],m=a.m,ad=m.mold_slots?m.mold_slots.address:'',ic=a.l==='danger'?'🔴':'🟡',co=a.l==='danger'?'#dc2626':'#f59e0b';h+='<div class="alert-item"><div class="alert-item-icon">'+ic+'</div><div class="alert-item-info"><div class="alert-item-title">'+m.mold_code+' ('+m.product_code+')</div><div class="alert-item-sub">'+ad+' · '+(m.total_shots||0).toLocaleString()+' / '+m.maintenance_threshold.toLocaleString()+'타</div></div><div class="alert-item-pct" style="color:'+co+';">'+a.p+'%</div></div>';} }
+    else { for(var i=0;i<Math.min(al.length,8);i++){var a=al[i],m=a.m,ad=m.mold_slots?m.mold_slots.address:'',ic=a.l==='danger'?'🔴':'🟡',co=a.l==='danger'?'#dc2626':'#f59e0b';h+='<div class="alert-item"><div class="alert-item-icon">'+ic+'</div><div class="alert-item-info"><div class="alert-item-title"><a href="mold_detail.html?q='+encodeURIComponent(m.mold_code)+'" title="금형 상세관리에서 보기">'+m.mold_code+' ('+m.product_code+')</a></div><div class="alert-item-sub">'+(ad?'<a href="mold_layout.html?q='+encodeURIComponent(m.mold_code)+'" title="적치대에서 위치 보기">'+ad+'</a>':'')+' · '+(m.total_shots||0).toLocaleString()+' / '+m.maintenance_threshold.toLocaleString()+'타</div></div><div class="alert-item-pct" style="color:'+co+';">'+a.p+'%</div></div>';} }
     document.getElementById('alertCard').innerHTML=h;
 }
 
@@ -548,7 +552,7 @@ function renderRepairList() {
     var rp=allMolds.filter(function(m){return m.is_active&&m.status==='repairing';});
     if(rp.length===0){document.getElementById('repairCard').innerHTML='<div class="alert-empty">✅ 수리중인 금형이 없습니다</div>';return;}
     var h='';
-    for(var i=0;i<rp.length;i++){var m=rp[i],ad=m.mold_slots?m.mold_slots.address:'-';h+='<div class="repair-item"><span style="margin-right:8px;">🔧</span><strong>'+m.mold_code+'</strong><span style="margin:0 8px;color:#64748b;">('+m.product_code+')</span><span style="color:#94a3b8;">'+ad+'</span></div>';}
+    for(var i=0;i<rp.length;i++){var m=rp[i],ad=m.mold_slots?m.mold_slots.address:'-';h+='<div class="repair-item"><span style="margin-right:8px;">🔧</span><strong><a href="mold_detail.html?q='+encodeURIComponent(m.mold_code)+'" title="금형 상세관리에서 보기">'+m.mold_code+'</a></strong><span style="margin:0 8px;color:#64748b;">('+m.product_code+')</span><span style="color:#94a3b8;">'+ad+'</span></div>';}
     document.getElementById('repairCard').innerHTML=h;
 }
 

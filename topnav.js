@@ -304,6 +304,36 @@
     h1.appendChild(b);
   }
 
+  // ── 페이지 머리: 경로(묶음 › 하위) + 형제 탭 (2026-12-16 2차, 포털 .page-header 에 자동 삽입) ──
+  function renderPageHead() {
+    if (REPO !== 'wm' || legacyOn()) return;
+    var ph = qs('.page-header'); if (!ph || ph.getAttribute('data-ph')) return;
+    var cur = window.hkhtCurrent(); if (!cur.id || cur.id === 'home') return;
+    var grp = null, parent = null;
+    window.HKHT_MENU.groups.forEach(function (g) { g.items.forEach(function (it) {
+      if (it.children) { it.children.forEach(function (c) { if (c.id === cur.id) { grp = g; parent = it; } }); }
+      else if (it.id === cur.id) { grp = g; }
+    }); });
+    if (!grp) return;
+    var h1 = qs('h1', ph);
+    if (h1 && !qs('.ph-crumb', ph)) {
+      var crumb = document.createElement('div'); crumb.className = 'ph-crumb';
+      crumb.textContent = grp.label + (parent ? ' › ' + parent.label : '');
+      h1.parentNode.insertBefore(crumb, h1);
+    }
+    if (parent && parent.children.length > 1) {
+      var tree = window.hkhtBuildMenu(state.user, state.perms), kids = [];
+      tree.forEach(function (g) { g.items.forEach(function (it) { if (it.id === parent.id && it.children) kids = it.children; }); });
+      var tabs = kids.filter(function (k) { return !k.hidden && k.allowed; });
+      if (tabs.length > 1) {
+        var row = document.createElement('div'); row.className = 'ph-tabs';
+        row.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label) + '</a>'; }).join('');
+        ph.appendChild(row); ph.classList.add('has-tabs');
+      }
+    }
+    ph.setAttribute('data-ph', '1');
+  }
+
   // ── 그리기: 현장 공정 탭 줄 ──
   function fieldAllowed(it) {
     var u = state.user; if (!u) return true;
@@ -522,7 +552,7 @@
     state.user = readCachedUser();
     state.perms = readPerms();
     renderShell(); bind();
-    if (isField) renderFieldTabs(); else renderMenu();
+    if (isField) renderFieldTabs(); else { renderMenu(); if (state.user) renderPageHead(); }
     state.ready = true;
 
     // 첫 로그인 직후: 페이지의 checkAuth 가 캐시를 채울 때까지 잠시 기다렸다가 다시 그린다
@@ -533,7 +563,7 @@
       }
       if (!state.user && REPO === 'pm') state.user = await fetchUserFromDb();
       if (!state.user) return;
-      renderUser(); if (isField) renderFieldTabs(); else renderMenu();
+      renderUser(); if (isField) renderFieldTabs(); else { renderMenu(); renderPageHead(); }
     } else if (REPO === 'pm' && !sessionStorage.getItem('userInfo')) {
       // 현장: 캐시가 오래됐을 수 있어 조용히 갱신
       fetchUserFromDb().then(function (u) { if (u) { state.user = u; renderUser(); renderFieldTabs(); } });

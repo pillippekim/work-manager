@@ -3,35 +3,54 @@
 /* sidebar.css = 레이아웃(헤더+사이드바+main) */
 /* common.css = 콘텐츠 영역 공통 디자인 */
 
+/* ═══ 0. 디자인 토큰 (2026-12-16 리디자인 2차 — 상단 메뉴·홈과 같은 체계) ═══ */
+:root {
+    --c-navy:#243bb2; --c-navy-dk:#1e32a0; --c-navy-bg:#eef2ff;
+    --c-ink:#0f172a; --c-text:#1e293b; --c-muted:#64748b; --c-faint:#94a3b8;
+    --c-line:#e2e8f0; --c-line-soft:#f1f5f9; --c-bg:#f4f6fb; --c-card:#ffffff;
+    --c-green:#15803d; --c-orange:#b45309; --c-red:#b91c1c; --c-blue:#1d4ed8;
+    --r-card:14px; --r-ctl:8px; --sp:16px;
+}
+
 /* ═══ 1. 기본 리셋 + 폰트 ═══ */
 * { margin:0; padding:0; box-sizing:border-box; }
-body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:#f1f3f9; color:#1e293b; }
+body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:var(--c-bg); color:var(--c-text); -webkit-font-smoothing:antialiased; }
 
-/* ═══ 2. 페이지 헤더 (각 페이지 최상단 타이틀바) ═══ */
-/* 다크 그라데이션 스타일 */
+/* ═══ 2. 페이지 머리 (각 페이지 최상단) — 2026-12-16 2차: 어두운 띠 → 흰 바탕, 남색 제목 ═══ */
+/* topnav.js 가 메뉴 정의로 경로(생산관리 › 금형)와 형제 탭(금형 3페이지)을 자동으로 넣는다 */
 .page-header {
-    background:linear-gradient(135deg,#1e293b 0%,#334155 100%);
-    color:#fff; padding:16px 20px;
+    background:#fff; color:var(--c-text); padding:14px 24px 14px;
+    border-bottom:1px solid var(--c-line);
 }
-.page-header h1 { font-size:16px; font-weight:700; }
-.page-header .sub { font-size:11px; color:#94a3b8; margin-top:2px; }
-.header-row { display:flex; justify-content:space-between; align-items:center; }
-.header-actions { display:flex; gap:8px; }
+.page-header.has-tabs { padding-bottom:0; }
+.page-header h1 { font-size:20px; font-weight:800; color:var(--c-ink); display:flex; align-items:center; gap:6px; }
+.page-header .sub { font-size:12px; color:var(--c-muted); margin-top:3px; }
+.page-header .ph-crumb { font-size:12px; color:var(--c-muted); font-weight:600; margin-bottom:2px; }
+.page-header .ph-crumb a { color:var(--c-muted); text-decoration:none; }
+.page-header .ph-crumb a:hover { color:var(--c-navy); }
+.ph-tabs { display:flex; gap:2px; margin-top:10px; flex-wrap:wrap; }
+.ph-tab { display:inline-flex; align-items:center; height:38px; padding:0 14px; font-size:13px; font-weight:600; color:#475569; border-bottom:3px solid transparent; text-decoration:none; white-space:nowrap; }
+.ph-tab:hover { color:var(--c-navy); }
+.ph-tab.on { color:var(--c-navy); border-bottom-color:var(--c-navy); }
+.header-row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.header-actions { display:flex; gap:8px; flex-wrap:wrap; }
 .header-actions a, .header-actions button {
-    padding:8px 16px; border-radius:8px; font-size:13px;
-    font-weight:600; cursor:pointer; border:none;
+    height:38px; padding:0 14px; border-radius:var(--r-ctl); font-size:13px;
+    font-weight:600; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155;
     text-decoration:none; display:inline-flex; align-items:center; gap:4px;
     font-family:inherit; transition:all 0.15s;
 }
+.header-actions a:hover, .header-actions button:hover { border-color:#c7d2fe; color:var(--c-navy); }
+.header-actions .btn-primary, .header-actions .btn-add { background:var(--c-navy); color:#fff; border-color:var(--c-navy); }
+.header-actions .btn-primary:hover, .header-actions .btn-add:hover { background:var(--c-navy-dk); color:#fff; }
 
 /* ═══ 3. 컨테이너 ═══ */
-.container { max-width:1200px; margin:0 auto; padding:16px 20px; }
+.container { max-width:1400px; margin:0 auto; padding:16px 24px 32px; }
 
-/* ═══ 4. 필터 카드 (조회 조건) ═══ */
+/* ═══ 4. 필터 카드 (조회 조건) — 2차: 테두리형 ═══ */
 .filter-card {
-    background:#fff; border-radius:14px;
-    padding:16px 18px; margin-bottom:14px;
-    box-shadow:0 1px 4px rgba(0,0,0,0.06);
+    background:#fff; border-radius:var(--r-card); border:1px solid var(--c-line);
+    padding:14px 18px; margin-bottom:14px;
     display:flex; gap:10px; align-items:center; flex-wrap:wrap;
 }
 .filter-card label {
@@ -70,7 +89,7 @@ body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:#f1f3f9; c
 /* 보조 (테두리) */
 .btn-secondary {
     font-size:13px; padding:8px 16px; border-radius:7px;
-    background:transparent; color:#555; border:1px solid #ddd;
+    background:#fff; color:#334155; border:1px solid var(--c-line);
     cursor:pointer; font-family:inherit; transition:all 0.15s;
 }
 .btn-secondary:hover { border-color:#243bb2; color:#243bb2; }
@@ -80,8 +99,9 @@ body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:#f1f3f9; c
 .btn-new:hover { background:#16a34a; }
 
 /* 엑셀 (보라색) */
-.btn-excel { background:#7c3aed; color:#fff; }
-.btn-excel:hover { background:#6d28d9; }
+/* 엑셀: 2026-12-16 2차 — 보라/초록 채움 대신 흰 바탕 + 초록 글자 (내려받기 = 보조 동작) */
+.btn-excel { background:#fff; color:var(--c-green); border:1px solid #bbf7d0; padding:8px 16px; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; white-space:nowrap; }
+.btn-excel:hover { background:#f0fdf4; border-color:#86efac; color:var(--c-green); }
 
 /* 추가 (파란색) */
 .btn-add {
@@ -128,18 +148,17 @@ body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:#f1f3f9; c
 .btn-del { background:transparent; color:#e53e3e; border:1px solid #fca5a5; }
 .btn-del:hover { background:#fff0f0; }
 
-/* ═══ 7. 통계 카드 행 ═══ */
+/* ═══ 7. 통계 카드 행 — 2026-12-16 2차: 홈 위젯 칸과 같은 모양 (왼쪽 정렬, 테두리, 그림자 없음) ═══ */
 .stat-row {
     display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;
 }
 .stat-card {
-    background:#fff; border-radius:10px;
-    padding:12px 18px; min-width:100px;
-    text-align:center; box-shadow:0 1px 3px rgba(0,0,0,0.06);
-    flex:1;
+    background:#fff; border-radius:12px; border:1px solid var(--c-line);
+    padding:12px 16px; min-width:110px;
+    text-align:left; flex:1;
 }
-.stat-card .num { font-size:24px; font-weight:700; }
-.stat-card .label { font-size:11px; color:#64748b; margin-top:2px; }
+.stat-card .num { font-size:24px; font-weight:800; line-height:1.1; }
+.stat-card .label { font-size:12px; color:var(--c-muted); font-weight:600; margin-top:4px; }
 
 /* 4칸 그리드 통계 (사용자관리 등) */
 .stats-row {
@@ -147,25 +166,25 @@ body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:#f1f3f9; c
     gap:12px; margin-bottom:1rem;
 }
 .stats-row .stat-card {
-    background:white; border-radius:10px; border:1px solid #e5e5e5;
-    padding:0.85rem 1rem; text-align:left;
+    background:white; border-radius:12px; border:1px solid var(--c-line);
+    padding:12px 16px; text-align:left;
 }
 .stat-icon { font-size:20px; margin-bottom:6px; }
-.stat-label { font-size:11px; color:#888; margin-bottom:4px; }
-.stat-num { font-size:22px; font-weight:600; color:#111; }
+.stat-label { font-size:12px; color:var(--c-muted); font-weight:600; margin-bottom:4px; }
+.stat-num { font-size:24px; font-weight:800; color:var(--c-ink); line-height:1.1; }
 .stat-num.blue { color:#243bb2; }
 .stat-num.green { color:#16a34a; }
 .stat-num.orange { color:#ea580c; }
 
-/* ═══ 8. 데이터 카드 (테이블 래퍼) ═══ */
+/* ═══ 8. 데이터 카드 (테이블 래퍼) — 2차: 테두리 1px, 그림자 없음 ═══ */
 .data-card {
-    background:#fff; border-radius:14px;
-    overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.06);
+    background:#fff; border-radius:var(--r-card); border:1px solid var(--c-line);
+    overflow:hidden;
 }
 .card {
-    background:white; border-radius:12px;
-    border:1px solid #e5e5e5; padding:1rem 1.25rem;
-    margin-bottom:1rem;
+    background:white; border-radius:var(--r-card);
+    border:1px solid var(--c-line); padding:16px 18px;
+    margin-bottom:14px;
 }
 .card-header {
     display:flex; justify-content:space-between;
@@ -446,7 +465,10 @@ tr:hover td { background:#f8fafc; }
 
 /* ═══ 20. 반응형 ═══ */
 @media(max-width:768px) {
-    .container { padding:12px; }
+    .container { padding:12px 14px 24px; }
+    .page-header { padding:12px 14px; }
+    .page-header h1 { font-size:17px; }
+    .header-actions a, .header-actions button { height:36px; padding:0 10px; font-size:12px; }
     .filter-card { flex-direction:column; }
     .stats-row { grid-template-columns:repeat(2,1fr); }
     .main-tabs { flex-direction:column; }
