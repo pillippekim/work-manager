@@ -102,6 +102,51 @@ window.canAccessCategory = function(userInfo, perms, category) {
     return window.getDefaultAccess(userInfo, category);
 };
 
+// =============================================
+// 2026-12-16 리디자인 1차: 메뉴 링크 허용 판정 — 한 벌
+//  · 예전 sidebar.js applyAccessRestrictions 가 링크마다 내리던 판정을 그대로 옮긴 것 (결과 동일, 4역할 시뮬로 확인)
+//  · menu.js(topnav) 가 2단 항목마다 이 함수를 부른다. href 는 상대·절대 모두 가능.
+//  · 반환 true = 활성 링크, false = 비활성(흐림·클릭 불가)
+// =============================================
+window.canShowMenuLink = function (u, perms, href) {
+    try {
+        if (!u) return true;                       // 사용자 정보가 없으면 제한 없음(예전과 동일)
+        if (u.user_type === 'super') return true;  // 슈퍼관리자: 제한 없음
+        href = String(href || '');
+        var pageName = href.split('/').pop().split('?')[0].split('#')[0];
+
+        // ── 권한 레코드가 있으면: page_permissions 기반 ──
+        if (perms && (perms.categories || perms.pages)) {
+            if (href.indexOf('project-moon') !== -1 || href === '#' || href.indexOf('index.html') !== -1) return true;
+            if (!pageName) return true;
+            return !!window.canAccessPage(u, perms, pageName);
+        }
+
+        // ── 권한 레코드가 없으면: 기존 하드코딩 동작 ──
+        var isMonitor = (u.process === '모니터');
+        var isWorker = (u.user_type === 'worker');
+        var logisticsIds = ['25120901', '24010201'];
+        var empId = String(u.emp_code || u.employee_id || u.id || '');
+        var isLogistics = logisticsIds.indexOf(empId) !== -1;
+        var mgmtAllowed = (u.user_type === 'admin' && u.department === '경영지원팀');
+
+        if (!isMonitor && !isWorker && !isLogistics) {
+            // 일반 사용자: 경영지원(자산 관리)만 기본 보호
+            if (!mgmtAllowed && pageName === 'asset_manage.html') return false;
+            return true;
+        }
+        var allowedPages;
+        if (isLogistics) {
+            allowedPages = ['inventory_layout.html', 'inventory_rack.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_zone.html'];
+        } else {
+            allowedPages = ['mold_layout.html', 'mold_dashboard.html', 'mes_data.html'];
+            if (isWorker) { allowedPages.push('inspection_round.html'); allowedPages.push('inspection_round_viewer.html'); }
+        }
+        if (isWorker && href.indexOf('project-moon/index.html') !== -1) return true;
+        return allowedPages.indexOf(pageName) !== -1;
+    } catch (e) { return true; }
+};
+
 // 로그인 확인 함수 — 미로그인 시 login.html로 이동, 로그인 시 사용자 정보 반환
 async function checkAuth() {
     var dbAuth = agClient();

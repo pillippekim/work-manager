@@ -1,0 +1,510 @@
+/* ===== HKHT 상단 메뉴 — topnav.js (work-manager · project-moon 두 저장소 동일 파일) =====
+ * 리디자인 1차 (2026-12-16, REDESIGN_PHASE1.md 2·3·6절)
+ *  · <header id="topnav"></header> 에 상단바를 그린다. 현장 프로그램은 <header id="topnav" data-field> → 공정 탭 줄.
+ *  · 메뉴 정의는 menu.js(HKHT_MENU), 권한 판정은 auth_guard.js(canShowMenuLink) — 이 파일은 그리기·즐겨찾기·서랍만.
+ *  · ★ 즐겨찾기 / ★ 나의 공정: users.favorites · users.my_processes (DB, 기기 공통). 저장은 rpc set_my_prefs (본인 행 두 열만).
+ *  · 되돌리기: localStorage.hkht_menu_legacy = '1' 이면 예전 사이드바(sidebar.css/js)를 그린다 (2주 뒤 삭제 예정).
+ *  · 의존: window.supabase(vendor), agClient()(auth_guard), menu.js. 없으면 그릴 수 있는 만큼만 그린다.
+ */
+(function () {
+  var LEGACY_KEY = 'hkht_menu_legacy';
+  var OLD_FAV_KEY = 'hkht_portal_favs';
+  var CACHE_KEY = 'hkht_tn_user';          // 현장 프로그램용 사용자 캐시 (포털은 sessionStorage.userInfo)
+  var FIELD_PROCS = ['도포', '성형', '2차가류', '쇼트', '사상', '조립', '검사', '포장'];
+  var STAR_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>';
+  var BURGER_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+
+  var state = { user: null, perms: null, favs: null, myProcs: null, workerProcs: null, favEditing: false, ready: false };
+  var header = null, isField = false, REPO = 'wm';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function qs(sel, root) { return (root || document).querySelector(sel); }
+  function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function pageName() { return (location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0] || 'index.html'; }
+  function isCoarse() { try { return window.matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
+  function client() { try { return (typeof window.agClient === 'function') ? window.agClient() : null; } catch (e) { return null; } }
+  function legacyOn() { try { return localStorage.getItem(LEGACY_KEY) === '1'; } catch (e) { return false; } }
+
+  // ── 사용자 ──
+  function readCachedUser() {
+    try { var s = sessionStorage.getItem('userInfo'); if (s) return JSON.parse(s); } catch (e) {}
+    try { var t = sessionStorage.getItem(CACHE_KEY); if (t) return JSON.parse(t); } catch (e) {}
+    return null;
+  }
+  function readPerms() { try { return JSON.parse(sessionStorage.getItem('userPerms') || 'null'); } catch (e) { return null; } }
+  function cacheUserPatch(patch) {
+    try {
+      var k = sessionStorage.getItem('userInfo') ? 'userInfo' : CACHE_KEY;
+      var u = JSON.parse(sessionStorage.getItem(k) || 'null') || state.user || {};
+      for (var p in patch) u[p] = patch[p];
+      sessionStorage.setItem(k, JSON.stringify(u));
+    } catch (e) {}
+  }
+  async function fetchUserFromDb() {
+    var c = client(); if (!c) return null;
+    try {
+      var s = await c.auth.getSession();
+      var uid = s && s.data && s.data.session && s.data.session.user && s.data.session.user.id;
+      if (!uid) return null;
+      var r = await c.from('users').select('*').eq('auth_user_id', uid).single();
+      if (r.error || !r.data) return null;
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(r.data)); } catch (e) {}
+      return r.data;
+    } catch (e) { return null; }
+  }
+  // 즐겨찾기·나의 공정은 DB 값이 기준(기기 공통) — 캐시가 오래됐을 수 있어 매 페이지 한 번 가볍게 다시 읽는다
+  async function fetchPrefs() {
+    var c = client(); if (!c || !state.user) return null;
+    try {
+      var r = await c.from('users').select('favorites,my_processes').eq('auth_user_id', state.user.auth_user_id).maybeSingle();
+      if (r.error || !r.data) return null;
+      return r.data;
+    } catch (e) { return null; }
+  }
+  async function savePrefs(patch) {
+    var c = client(); if (!c) return false;
+    try {
+      var args = { p_favorites: patch.favorites === undefined ? null : patch.favorites, p_my_processes: patch.my_processes === undefined ? null : patch.my_processes };
+      var r = await c.rpc('set_my_prefs', args);
+      if (r.error) { console.warn('set_my_prefs 실패', r.error); return false; }
+      if (r.data === 0) { console.warn('set_my_prefs: 반영 0건'); return false; }
+      cacheUserPatch(patch);
+      return true;
+    } catch (e) { console.warn('set_my_prefs 예외', e); return false; }
+  }
+  // 포털 홈: 로그인 직후 한 번 page_permissions 를 최신으로 (예전 index.html 자체 처리 → menu.js/topnav 로 이전)
+  async function refreshPermsOnHome() {
+    if (REPO !== 'wm' || pageName() !== 'index.html') return;
+    if (!state.user || state.user.user_type === 'super' || state.user.process === '모니터') return;
+    var c = client(); if (!c) return;
+    try {
+      var pr = await c.from('page_permissions').select('perms').eq('emp_code', state.user.emp_code).maybeSingle();
+      if (pr.error) return;
+      var perms = (pr.data && pr.data.perms) ? pr.data.perms : null;
+      sessionStorage.setItem('userPerms', JSON.stringify(perms));
+      if (JSON.stringify(perms) !== JSON.stringify(state.perms)) { state.perms = perms; renderMenu(); }
+    } catch (e) {}
+  }
+
+  // ── 즐겨찾기 ──
+  function favList() { return Array.isArray(state.favs) ? state.favs : []; }
+  function favHas(id) { return favList().some(function (f) { return f.id === id; }); }
+  function allowedItemMap() {
+    var map = {};
+    var tree = window.hkhtBuildMenu(state.user, state.perms);
+    tree.forEach(function (g) { g.items.forEach(function (it) { if (it.children) it.children.forEach(function (c) { map[c.id] = c.allowed; }); else map[it.id] = it.allowed; }); });
+    return map;
+  }
+  function normalizeFavs(arr) {
+    // id 기준으로 현재 메뉴의 최신 문구·주소로 교정, 메뉴에 없는 항목 제거
+    var out = [], seen = {};
+    (arr || []).forEach(function (f) {
+      var id = f && f.id; if (!id || seen[id]) return;
+      var it = window.hkhtFindItem(id); if (!it) return;
+      seen[id] = true; out.push({ id: it.id, label: it.label, href: it.href });
+    });
+    return out;
+  }
+  function migrateOldFavs() {
+    // 예전 홈 즐겨찾기(localStorage.hkht_portal_favs: {icon,name,url}) → 메뉴 항목 id 로 (주소 기준)
+    var old = null; try { old = JSON.parse(localStorage.getItem(OLD_FAV_KEY) || 'null'); } catch (e) {}
+    if (!Array.isArray(old) || !old.length) return [];
+    var all = window.hkhtAllItems(), out = [];
+    old.forEach(function (o) {
+      var url = window.hkhtPageName(o && o.url);
+      var isPm = /project-moon/.test(String(o && o.url));
+      for (var i = 0; i < all.length; i++) {
+        var it = all[i];
+        if (window.hkhtPageName(it.href) === url && (/project-moon/.test(it.href) === isPm)) { out.push({ id: it.id }); break; }
+      }
+    });
+    return normalizeFavs(out);
+  }
+  async function initFavs() {
+    if (!state.user) return;
+    var fresh = await fetchPrefs();
+    var dbFavs = fresh ? fresh.favorites : state.user.favorites;
+    var dbProcs = fresh ? fresh.my_processes : state.user.my_processes;
+    if (fresh) cacheUserPatch({ favorites: fresh.favorites, my_processes: fresh.my_processes });
+    state.myProcs = Array.isArray(dbProcs) ? dbProcs : [];
+    if (Array.isArray(dbFavs) && dbFavs.length) {
+      state.favs = normalizeFavs(dbFavs);
+    } else if (fresh && !sessionStorage.getItem('hkht_fav_seeded')) {
+      // 비어 있을 때만 한 번: 예전 홈 즐겨찾기 → 없으면 부서별 기본값 (허용된 것만)
+      var allow = allowedItemMap();
+      var seed = migrateOldFavs();
+      if (!seed.length) seed = normalizeFavs(window.hkhtDefaultFavIds(state.user).map(function (id) { return { id: id }; }));
+      seed = seed.filter(function (f) { return allow[f.id] !== false; });
+      state.favs = seed;
+      try { sessionStorage.setItem('hkht_fav_seeded', '1'); } catch (e) {}
+      if (seed.length) await savePrefs({ favorites: seed });
+    } else {
+      state.favs = normalizeFavs(dbFavs || []);
+    }
+    renderFavs(); renderPageStar(); renderFieldTabs(); emitFavChange();
+  }
+  async function setFavs(list) {
+    state.favs = normalizeFavs(list);
+    renderFavs(); renderPageStar(); emitFavChange();
+    var ok = await savePrefs({ favorites: state.favs });
+    if (!ok) toast('즐겨찾기를 저장하지 못했어요 (새로고침 후 다시 시도)');
+    return ok;
+  }
+  function toggleFav(id) {
+    var it = window.hkhtFindItem(id); if (!it) return;
+    var list = favList().slice();
+    if (favHas(id)) list = list.filter(function (f) { return f.id !== id; });
+    else list.push({ id: it.id, label: it.label, href: it.href });
+    setFavs(list);
+  }
+  var favListeners = [];
+  function emitFavChange() { favListeners.forEach(function (fn) { try { fn(favList()); } catch (e) {} }); }
+  window.hkhtFavs = {
+    list: favList, has: favHas, toggle: toggleFav, set: setFavs,
+    onChange: function (fn) { favListeners.push(fn); if (state.favs) { try { fn(favList()); } catch (e) {} } },
+    items: function () { var allow = allowedItemMap(); return window.hkhtAllItems().filter(function (it) { return allow[it.id] !== false; }); }
+  };
+
+  function toast(msg) {
+    var t = document.getElementById('tn-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'tn-toast'; t.setAttribute('style', 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.2);font-family:inherit'); document.body.appendChild(t); }
+    t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 4000);
+  }
+
+  // ── 그리기: 상단바 뼈대 ──
+  function roleLabel(u) { if (!u) return ''; return u.user_type === 'super' ? '슈퍼관리자' : (u.department || u.process || (u.user_type === 'admin' ? '관리자' : '작업자')); }
+  function dateStr() { var n = new Date(), d = ['일', '월', '화', '수', '목', '금', '토']; return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0') + ' (' + d[n.getDay()] + ')'; }
+  function homeHref() { return REPO === 'wm' ? 'index.html' : 'index.html'; }
+
+  function renderShell() {
+    var M = window.HKHT_MENU;
+    var fbHref = REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback;
+    var h = '<div class="tn-bar">';
+    if (!isField) h += '<button type="button" class="tn-burger" aria-label="메뉴 열기" data-act="drawer">' + BURGER_SVG + '</button>';
+    h += '<a class="tn-logo" href="' + homeHref() + '"><img src="hkht_logo.png" alt="HKHT">' + (isField ? '<span class="tn-field-tag">현장</span>' : '<span class="tn-brand">㈜한국하이테크</span>') + '</a>';
+    if (isField) {
+      h += '<nav class="tn-tabs" id="tn-tabs" aria-label="공정"></nav>';
+    } else {
+      h += '<nav class="tn-nav" id="tn-nav" aria-label="주 메뉴"></nav>';
+    }
+    h += '<div class="tn-right">';
+    h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
+    if (!isField) h += '<span class="tn-date">' + dateStr() + '</span>';
+    h += '<div class="tn-user" id="tn-user"></div>';
+    h += '</div></div>';
+    header.innerHTML = h;
+    header.setAttribute('data-tn', '1');
+    renderUser();
+  }
+
+  function renderUser() {
+    var box = qs('#tn-user', header); if (!box) return;
+    var u = state.user;
+    if (!u) { box.innerHTML = ''; return; }
+    var name = u.name || '-';
+    var h = '<button type="button" class="tn-chip" data-act="user" aria-haspopup="true"><span class="tn-avatar">' + esc(name.charAt(0)) + '</span><span><span class="tn-uname">' + esc(name) + '</span> <span class="tn-urole">' + esc(roleLabel(u)) + '</span></span><span class="tn-caret">▾</span></button>';
+    h += '<div class="tn-dd"><div class="tn-uhead">' + esc(name) + ' · ' + esc(roleLabel(u)) + '</div>';
+    if (isField) h += '<button type="button" data-act="procs">★ 나의 공정 설정</button>';
+    if (REPO === 'pm') h += '<button type="button" data-act="go" data-href="' + esc(window.HKHT_MENU.WM + 'index.html') + '">업무관리 포털 ↗</button>';
+    h += '<button type="button" data-act="go" data-href="' + esc(REPO === 'pm' ? 'change_password.html' : window.HKHT_MENU.PM + 'change_password.html') + '">비밀번호 변경</button>';
+    h += '<button type="button" data-act="legacy">' + (legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기') + '</button>';
+    h += '<div class="tn-hr"></div><button type="button" class="tn-logout" data-act="logout">로그아웃</button></div>';
+    box.innerHTML = h;
+  }
+
+  // ── 그리기: 1단·펼침 (포털) ──
+  function renderMenu() {
+    var nav = qs('#tn-nav', header); if (!nav) return;
+    var tree = window.hkhtBuildMenu(state.user, state.perms);
+    var cur = window.hkhtCurrent();
+    var h = '';
+    // ★ 즐겨찾기
+    h += '<div class="tn-item tn-favitem" id="tn-favitem"><button type="button" class="tn-top tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + '즐겨찾기 <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
+    tree.forEach(function (g) {
+      if (!g.visible) return;
+      var isOn = cur.group === g.id;
+      var single = (g.items.length === 1 && !g.items[0].children && !g.items[0].hidden);
+      if (single) {
+        var it0 = g.items[0];
+        h += '<div class="tn-item' + (isOn ? ' on' : '') + '"><a class="tn-top' + (it0.allowed ? '' : ' off') + '" href="' + esc(it0.href) + '">' + esc(g.label) + '</a></div>';
+        return;
+      }
+      h += '<div class="tn-item' + (isOn ? ' on' : '') + '" data-group="' + g.id + '"><button type="button" class="tn-top" data-act="toggle" aria-haspopup="true">' + esc(g.label) + ' <span class="tn-caret">▾</span></button><div class="tn-dd">';
+      g.items.forEach(function (it) {
+        if (it.hidden) return;
+        if (it.children) {
+          h += '<div class="tn-subwrap"><div class="tn-sub' + (it.allowed ? '' : ' off') + '"><span class="tn-ico">' + esc(it.icon) + '</span>' + esc(it.label) + '<span class="tn-ar">▸</span></div><div class="tn-dd2">';
+          it.children.forEach(function (c) { if (c.hidden) return; h += itemHtml(c, cur); });
+          h += '</div></div>';
+        } else {
+          if (it.external) h += '<div class="tn-hr"></div>';
+          h += itemHtml(it, cur);
+        }
+      });
+      h += '</div></div>';
+    });
+    nav.innerHTML = h;
+    renderFavs();
+  }
+  function itemHtml(it, cur) {
+    var cls = (cur.id === it.id ? ' on' : '') + (it.allowed ? '' : ' off') + (it.external ? ' tn-ext' : '');
+    return '<a class="' + cls.trim() + '" href="' + esc(it.href) + '"' + (it.external ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-ico">' + esc(it.icon) + '</span>' + esc(it.label) + (favHas(it.id) ? '<span class="tn-ar" style="color:#b45309">★</span>' : '') + '</a>';
+  }
+  function renderFavs() {
+    var dd = qs('#tn-favdd', header); if (!dd) return;
+    var list = favList();
+    var allow = state.user ? allowedItemMap() : {};
+    var h = '';
+    if (!state.favs) h += '<div class="tn-favempty">불러오는 중…</div>';
+    else if (!list.length) h += '<div class="tn-favempty">아직 즐겨찾기가 없어요.<br>페이지 제목 옆 ★ 을 누르면 여기에 담겨요.</div>';
+    list.forEach(function (f, i) {
+      var off = allow[f.id] === false;
+      h += '<div class="tn-favrow"><button type="button" class="tn-favmv" data-act="favup" data-i="' + i + '" title="위로">▲</button><button type="button" class="tn-favmv" data-act="favdn" data-i="' + i + '" title="아래로">▼</button>'
+        + '<a class="' + (off ? 'off' : '') + '" href="' + esc(f.href) + '"' + (/^https?:/.test(f.href) && REPO === 'wm' && /project-moon/.test(f.href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(f.label) + '</a>'
+        + '<button type="button" class="tn-favx" data-act="favdel" data-id="' + esc(f.id) + '" title="빼기">✕</button></div>';
+    });
+    h += '<div class="tn-favfoot"><span class="tn-favhint">' + (state.favEditing ? '▲▼ 순서 · ✕ 빼기' : '제목 옆 ★ 로 추가 · 기기 공통 저장') + '</span><button type="button" data-act="favedit">' + (state.favEditing ? '완료' : '편집') + '</button></div>';
+    dd.innerHTML = h;
+    dd.classList.toggle('editing', state.favEditing);
+  }
+  // 페이지 제목(<h1>) 옆 ★ 토글
+  function renderPageStar() {
+    if (legacyOn()) return;
+    var cur = window.hkhtCurrent();
+    var old = qs('.tn-pagestar'); if (old) old.remove();
+    if (!cur.id || cur.id === 'home' || !state.user) return;
+    var h1 = qsa('h1').filter(function (el) { return !header.contains(el); })[0];
+    if (!h1) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'tn-pagestar' + (favHas(cur.id) ? ' on' : ''); b.innerHTML = '★';
+    b.title = favHas(cur.id) ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기';
+    b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleFav(cur.id); });
+    h1.appendChild(b);
+  }
+
+  // ── 그리기: 현장 공정 탭 줄 ──
+  function fieldAllowed(it) {
+    var u = state.user; if (!u) return true;
+    if (u.user_type === 'super' || u.user_type === 'admin') {
+      if (it.href === 'unified.html') return true;
+      var pa = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[it.href] : null;
+      if (pa && u.user_type === 'admin' && !(pa.admin.indexOf('all') !== -1 || pa.admin.indexOf(u.department) !== -1)) return false;
+      return true;
+    }
+    if (it.href === 'unified.html') return !!u.use_unified;
+    var perm = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[it.href] : null;
+    if (!perm) return true;
+    if (perm.worker.indexOf('all') !== -1) return true;
+    var mine = effectiveProcs(true);
+    return perm.worker.some(function (p) { return mine.indexOf(p) !== -1; });
+  }
+  // 나의 공정: DB my_processes 가 비어 있으면 users.process + workers 공정 (기본값)
+  function effectiveProcs(forPerm) {
+    var u = state.user; if (!u) return [];
+    if (!forPerm && Array.isArray(state.myProcs) && state.myProcs.length) return state.myProcs;
+    var set = [];
+    if (u.process && set.indexOf(u.process) === -1) set.push(u.process);
+    (state.workerProcs || []).forEach(function (p) { if (set.indexOf(p) === -1) set.push(p); });
+    if (forPerm) { (state.myProcs || []).forEach(function (p) { if (set.indexOf(p) === -1) set.push(p); }); }
+    return set;
+  }
+  async function loadWorkerProcs() {
+    var u = state.user, c = client(); if (!u || !c || !u.name) return;
+    try {
+      var r = await c.from('workers').select('process').eq('name', u.name).eq('active', true);
+      if (!r.error && Array.isArray(r.data)) { state.workerProcs = r.data.map(function (w) { return w.process; }); renderFieldTabs(); }
+    } catch (e) {}
+  }
+  function renderFieldTabs() {
+    var nav = qs('#tn-tabs', header); if (!nav) return;
+    var F = window.HKHT_MENU.field, page = pageName();
+    var mine = effectiveProcs(false).filter(function (p) { return FIELD_PROCS.indexOf(p) !== -1; });
+    var h = '';
+    mine.forEach(function (p) {
+      var it = F.filter(function (x) { return x.process === p; })[0]; if (!it) return;
+      h += '<a class="tn-tab mine' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '">' + STAR_SVG + esc(it.label) + '</a>';
+    });
+    if (mine.length) h += '<span class="tn-tabsep" aria-hidden="true"></span>';
+    F.forEach(function (it) {
+      if (it.more || !it.process) return;
+      h += '<a class="tn-tab' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '">' + esc(it.label) + '</a>';
+    });
+    // 더보기 ▾
+    h += '<div class="tn-more" id="tn-more"><button type="button" class="tn-tab" data-act="toggle">더보기 <span class="tn-caret">▾</span></button><div class="tn-dd">';
+    F.forEach(function (it) {
+      if (!it.more) return;
+      if (it.children) {
+        h += '<div class="tn-sub">' + esc(it.label) + '</div>';
+        it.children.forEach(function (c) { h += '<a class="' + (page === c.href ? 'on' : '') + (fieldAllowed(c) ? '' : ' off') + '" href="' + esc(c.href) + '">' + esc(c.label) + '</a>'; });
+      } else {
+        h += '<a class="' + (page === it.href ? 'on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '"><span class="tn-ico">' + esc(it.icon || '') + '</span>' + esc(it.label) + '</a>';
+      }
+    });
+    h += '</div></div>';
+    nav.innerHTML = h;
+  }
+  function openProcPicker() {
+    var box = qs('#tn-user .tn-dd', header); if (!box) return;
+    var cur = effectiveProcs(false);
+    var h = '<div class="tn-uhead">★ 나의 공정 — 탭 줄 맨 앞에 고정</div><div class="tn-procpick">';
+    FIELD_PROCS.forEach(function (p) { var on = cur.indexOf(p) !== -1; h += '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (on ? ' checked' : '') + '>' + esc(p) + '</label>'; });
+    h += '</div><div class="tn-hr"></div><button type="button" data-act="procsave">저장</button><button type="button" data-act="procback">← 돌아가기</button>';
+    box.innerHTML = h;
+    qsa('.tn-procpick input', box).forEach(function (inp) { inp.addEventListener('change', function () { inp.parentNode.classList.toggle('on', inp.checked); }); });
+  }
+
+  // ── 그리기: ☰ 서랍 (모바일) ──
+  function renderDrawer() {
+    var bg = qs('.tn-drawer-bg'), dr = qs('.tn-drawer');
+    if (!bg) { bg = document.createElement('div'); bg.className = 'tn-drawer-bg'; bg.addEventListener('click', closeDrawer); document.body.appendChild(bg); }
+    if (!dr) { dr = document.createElement('nav'); dr.className = 'tn-drawer'; dr.setAttribute('aria-label', '전체 메뉴'); document.body.appendChild(dr); dr.addEventListener('click', onDrawerClick); }
+    var M = window.HKHT_MENU, u = state.user, cur = window.hkhtCurrent();
+    var tree = window.hkhtBuildMenu(u, state.perms);
+    var h = '<div class="tn-dhead"><img src="hkht_logo.png" alt="HKHT"><span class="tn-brand">㈜한국하이테크</span><button type="button" class="tn-dclose" data-act="close" aria-label="닫기">✕</button></div>';
+    if (u) h += '<div class="tn-duser"><span class="tn-avatar">' + esc((u.name || '-').charAt(0)) + '</span><div><div class="tn-dname">' + esc(u.name || '-') + '</div><div class="tn-drole">' + esc(roleLabel(u)) + '</div></div><a class="tn-dpw" href="' + esc(REPO === 'pm' ? 'change_password.html' : M.PM + 'change_password.html') + '">비밀번호</a></div>';
+    h += '<div class="tn-dbody">';
+    if (favList().length) {
+      h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ 즐겨찾기<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(f.label) + '</a>'; });
+      h += '</div></div>';
+    }
+    tree.forEach(function (g) {
+      if (!g.visible) return;
+      var single = (g.items.length === 1 && !g.items[0].children && !g.items[0].hidden);
+      if (single) { h += '<a class="tn-dg' + (cur.group === g.id ? ' on' : '') + '" href="' + esc(g.items[0].href) + '">' + esc(g.label) + '</a>'; return; }
+      h += '<div class="tn-dgroup' + (cur.group === g.id ? ' open' : '') + '"><button type="button" class="tn-dg' + (cur.group === g.id ? ' on' : '') + '" data-act="dg">' + esc(g.label) + '<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      g.items.forEach(function (it) {
+        if (it.hidden) return;
+        if (it.children) { it.children.forEach(function (c) { if (!c.hidden) h += '<a class="tn-di' + (cur.id === c.id ? ' on' : '') + (c.allowed ? '' : ' off') + '" href="' + esc(c.href) + '"><span class="tn-dsub">' + esc(it.label) + ' ›</span>' + esc(c.label) + '</a>'; }); }
+        else h += '<a class="tn-di' + (cur.id === it.id ? ' on' : '') + (it.allowed ? '' : ' off') + '" href="' + esc(it.href) + '"' + (it.external ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.label) + '</a>';
+      });
+      h += '</div></div>';
+    });
+    h += '</div>';
+    h += '<div class="tn-dfoot"><a class="tn-dfb" href="' + esc(REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback) + '">개선 요청</a>';
+    if (u) h += '<button type="button" class="tn-dlogout" data-act="logout">로그아웃</button>';
+    h += '<button type="button" class="tn-dlegacy" data-act="legacy">' + (legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기') + '</button></div>';
+    dr.innerHTML = h;
+  }
+  function openDrawer() { renderDrawer(); document.body.classList.add('tn-drawer-open'); }
+  function closeDrawer() { document.body.classList.remove('tn-drawer-open'); }
+  function onDrawerClick(e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'close') closeDrawer();
+    else if (act === 'dg') b.parentNode.classList.toggle('open');
+    else if (act === 'logout') doLogout();
+    else if (act === 'legacy') toggleLegacy();
+  }
+
+  // ── 동작 ──
+  function closeAll(except) { qsa('.tn-item.open, .tn-user.open, .tn-more.open, .tn-subwrap.open', header).forEach(function (el) { if (el !== except) el.classList.remove('open'); }); }
+  var hoverTimer = null, leaveTimer = null;
+  function bind() {
+    header.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]');
+      if (!b) { return; }
+      var act = b.getAttribute('data-act');
+      e.preventDefault(); e.stopPropagation();
+      if (act === 'toggle') { var it = b.parentNode; var was = it.classList.contains('open'); closeAll(); if (!was) it.classList.add('open'); }
+      else if (act === 'user') { var ub = qs('#tn-user', header); var wasU = ub.classList.contains('open'); closeAll(); if (!wasU) { renderUser(); ub.classList.add('open'); } }
+      else if (act === 'drawer') openDrawer();
+      else if (act === 'go') location.href = b.getAttribute('data-href');
+      else if (act === 'logout') doLogout();
+      else if (act === 'legacy') toggleLegacy();
+      else if (act === 'favedit') { state.favEditing = !state.favEditing; renderFavs(); }
+      else if (act === 'favdel') { var l = favList().filter(function (f) { return f.id !== b.getAttribute('data-id'); }); setFavs(l); }
+      else if (act === 'favup' || act === 'favdn') {
+        var i = parseInt(b.getAttribute('data-i'), 10), l2 = favList().slice(), j = act === 'favup' ? i - 1 : i + 1;
+        if (j < 0 || j >= l2.length) return; var t = l2[i]; l2[i] = l2[j]; l2[j] = t; setFavs(l2);
+      }
+      else if (act === 'procs') openProcPicker();
+      else if (act === 'procback') { renderUser(); qs('#tn-user', header).classList.add('open'); }
+      else if (act === 'procsave') {
+        var sel = qsa('#tn-user .tn-procpick input:checked', header).map(function (x) { return x.value; });
+        savePrefs({ my_processes: sel }).then(function (ok) { if (ok) { state.myProcs = sel; renderFieldTabs(); toast('나의 공정을 저장했어요'); } else toast('저장하지 못했어요'); closeAll(); renderUser(); });
+      }
+    });
+    // PC: 올림(hover) 150ms 뒤 열림 — 펼침 메뉴와 즐겨찾기 (터치 기기는 클릭만)
+    if (!isCoarse()) {
+      header.addEventListener('mouseover', function (e) {
+        var it = e.target.closest('.tn-item'); if (!it || !qs('.tn-dd', it)) return;
+        clearTimeout(leaveTimer); clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(function () { if (!it.classList.contains('open')) { closeAll(it); it.classList.add('open'); } }, 150);
+      });
+      header.addEventListener('mouseout', function (e) {
+        var it = e.target.closest('.tn-item'); if (!it) return;
+        var to = e.relatedTarget; if (to && it.contains(to)) return;
+        clearTimeout(hoverTimer);
+        leaveTimer = setTimeout(function () { it.classList.remove('open'); }, 200);
+      });
+    }
+    document.addEventListener('click', function (e) { if (!header.contains(e.target)) closeAll(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAll(); closeDrawer(); } });
+  }
+  async function doLogout() {
+    if (typeof window.logout === 'function' && REPO === 'wm') { window.logout(); return; }
+    try { var c = client(); if (c) await c.auth.signOut(); } catch (e) {}
+    try { sessionStorage.clear(); } catch (e) {}
+    location.href = 'login.html';
+  }
+  function toggleLegacy() {
+    try { if (legacyOn()) localStorage.removeItem(LEGACY_KEY); else localStorage.setItem(LEGACY_KEY, '1'); } catch (e) {}
+    location.reload();
+  }
+
+  // ── 되돌리기: 예전 사이드바 (포털, 2주) ──
+  function renderLegacy() {
+    document.body.classList.add('hkht-legacy');
+    if (REPO !== 'wm') return;   // 현장은 자체 상단띠가 그대로 있으므로 topnav 만 숨긴다
+    if (!qs('link[href^="sidebar.css"]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'sidebar.css'; document.head.appendChild(l); }
+    var top = document.getElementById('top-header'), nav = document.getElementById('sidebar-nav');
+    if (!top) { top = document.createElement('div'); top.id = 'top-header'; top.className = 'top-header'; header.parentNode.insertBefore(top, header); }
+    if (!nav) { nav = document.createElement('nav'); nav.id = 'sidebar-nav'; nav.className = 'sidebar'; nav.setAttribute('data-init', 'manual'); header.parentNode.insertBefore(nav, header); }
+    function go() {
+      try { if (typeof initSidebar === 'function') initSidebar(); if (typeof applyAccessRestrictions === 'function') applyAccessRestrictions(); } catch (e) {}
+      var right = qs('#top-header .top-header-right');
+      if (right && !qs('#tn-legacy-back')) {
+        var b = document.createElement('button'); b.id = 'tn-legacy-back'; b.className = 'top-header-logout'; b.textContent = '새 메뉴로 돌아가기'; b.style.color = '#243bb2';
+        b.addEventListener('click', toggleLegacy); right.insertBefore(b, right.firstChild);
+      }
+    }
+    if (typeof initSidebar === 'function') go();
+    else { var s = document.createElement('script'); s.src = 'sidebar.js'; s.onload = go; document.head.appendChild(s); }
+  }
+
+  // ── 시작 ──
+  async function start() {
+    header = document.getElementById('topnav');
+    if (!header || !window.HKHT_MENU) return;
+    REPO = window.HKHT_REPO || 'wm';
+    isField = header.hasAttribute('data-field');
+    if (isField) document.body.classList.add('tn-field');
+    if (legacyOn()) { renderLegacy(); return; }
+
+    state.user = readCachedUser();
+    state.perms = readPerms();
+    renderShell(); bind();
+    if (isField) renderFieldTabs(); else renderMenu();
+    state.ready = true;
+
+    // 첫 로그인 직후: 페이지의 checkAuth 가 캐시를 채울 때까지 잠시 기다렸다가 다시 그린다
+    if (!state.user) {
+      for (var i = 0; i < 25 && !state.user; i++) {
+        await new Promise(function (r) { setTimeout(r, 200); });
+        state.user = readCachedUser(); state.perms = readPerms();
+      }
+      if (!state.user && REPO === 'pm') state.user = await fetchUserFromDb();
+      if (!state.user) return;
+      renderUser(); if (isField) renderFieldTabs(); else renderMenu();
+    } else if (REPO === 'pm' && !sessionStorage.getItem('userInfo')) {
+      // 현장: 캐시가 오래됐을 수 있어 조용히 갱신
+      fetchUserFromDb().then(function (u) { if (u) { state.user = u; renderUser(); renderFieldTabs(); } });
+    }
+    await refreshPermsOnHome();
+    if (isField) loadWorkerProcs();
+    await initFavs();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>㈜한국하이테크 업무관리 포탈</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="topnav.css?v=20261216"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
 <style>
 @font-face{font-family:'ONE Mobile Title';src:url('ONE_MOBILE_TITLE.TTF') format('truetype');font-weight:normal;font-style:normal;}
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -92,7 +93,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
 .menu-bottom a:hover{color:#243bb2;}
 
 /* ═══ 메인 영역 ═══ */
-.main{margin-left:260px;margin-top:56px;min-height:calc(100vh - 56px);}
+.main{margin:0;min-height:calc(100vh - 56px);} /* 2026-12-16 리디자인 1차: 상단 메뉴(topnav) — 왼쪽 여백 없음 */
 .right-content{padding:24px 28px;}
 
 /* 즐겨찾기 */
@@ -193,7 +194,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
     .top-header{padding:0 12px;height:50px;}
     .top-header-title{font-size:13px;}
     .left-menu{width:100%;height:auto;position:relative;top:0;border-right:none;border-bottom:1px solid #e8ecf3;max-height:45vh;}
-    .main{margin-left:0;margin-top:50px;}
+    .main{margin:0;}
     .right-content{padding:16px;}
     .fav-grid{grid-template-columns:repeat(3,1fr);}
     .alarm-grid{grid-template-columns:1fr;}
@@ -207,38 +208,13 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
 </style>
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="auth_guard.js"></script>
-<script src="sidebar.js"></script><!-- 2026-12-16 B-4 공통 메뉴 -->
+<script src="menu.js?v=20261216"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
+<script src="topnav.js?v=20261216"></script><!-- 상단 메뉴 (되돌리기: localStorage.hkht_menu_legacy=1 → 예전 사이드바) -->
 </head>
 <body>
 
-<!-- ═══ 상단 헤더 바 (전체 가로) ═══ -->
-<div class="top-header">
-    <div class="top-header-left">
-        <a href="index.html" style="text-decoration:none;"><img class="top-header-logo" src="hkht_logo.png" alt="HKHT"></a>
-        <div class="top-header-divider"></div>
-        <div class="top-header-title">㈜한국하이테크</div>
-    </div>
-    <div class="top-header-right">
-        <div class="top-header-date" id="todayDate"></div>
-        <div id="headerUserArea" style="display:flex;align-items:center;gap:10px;"></div>
-        <!-- 향후 로그인 구현 시 아래 주석 해제 -->
-        <!--
-        <a class="top-header-portal-btn" href="index.html">🏠 업무관리 포탈</a>
-        <div class="top-header-user" style="display:flex;">
-            <div class="top-header-avatar">김</div>
-            <div>
-                <div class="top-header-uname">김정혁</div>
-                <div class="top-header-urole">대표이사</div>
-            </div>
-        </div>
-        <button class="top-header-logout" style="display:block;">로그아웃</button>
-        -->
-    </div>
-</div>
-
-<!-- ═══ 좌측 메뉴 (헤더 아래) ═══ -->
-<!-- 2026-12-16 B-4: 메뉴는 sidebar.js(initSidebar) 한 곳에서만 관리. data-init="manual" → 아래 스크립트가 직접 initSidebar() 호출 후 포털 전용 권한 처리 -->
-<nav id="sidebar-nav" class="left-menu" data-init="manual"></nav>
+<!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js + topnav.js 가 그림). 본문은 그대로 -->
+<header id="topnav"></header>
 
 <!-- ═══ 메인 영역 ═══ -->
 <div class="main">
@@ -326,177 +302,23 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f2f7;min-height:100vh;}
 </div>
 
 <script>
-// 2026-12-16 B-4: 공통 메뉴를 먼저 그린다 (sidebar.js · 권한 처리는 아래에서 포털 전용으로)
-initSidebar();
-
-// 로그인 체크
+// 2026-12-16 리디자인 1차: 메뉴·사용자 칩·권한 표시는 topnav.js(menu.js) 한 벌. 홈 전용 권한 처리(최신 page_permissions 재조회)도 topnav 가 홈에서 한 번 한다.
 (async function(){
     var user = await checkAuth();
     if(!user) return;
-    // 헤더에 사용자 정보 표시
-    var avatar = user.name ? user.name.charAt(0) : '?';
-    var role = user.user_type === 'super' ? '슈퍼관리자' : (user.department || user.process || '');
-    var el = document.getElementById('headerUserArea');
-    if(el) el.innerHTML =
-        '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#243bb2,#1a2a85);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">' + avatar + '</div>' +
-        '<div><div style="font-size:13px;font-weight:600;color:#334155;">' + (user.name||'-') + '</div><div style="font-size:10px;color:#94a3b8;">' + role + '</div></div>' +
-        '<button onclick="logout()" style="font-size:12px;color:#94a3b8;cursor:pointer;padding:6px 12px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;font-family:inherit;transition:all 0.12s;">로그아웃</button>';
-
-    // worker/모니터 계정: 허용 메뉴 외 비활성화
-    if (user.user_type === 'worker' || user.process === '모니터') {
-        // worker: 금형(적치대+대시보드) + 작업일지 + 공정검사(작성/조회) + 문서조회
-        var allowedUrls = [
-            'mold_dashboard.html', 'mold_layout.html',
-            'project-moon/index.html', 'project-moon/cmb.html', 'project-moon/cutting.html',
-            'project-moon/coating.html', 'project-moon/molding.html', 'project-moon/postcure.html',
-            'project-moon/shot.html', 'project-moon/sasang.html', 'project-moon/assembly.html', 'project-moon/inspection.html',
-            'project-moon/packaging.html', 'project-moon/docs_viewer.html',
-            'project-moon/inspection_round.html', 'inspection_round_viewer.html'
-        ];
-        // 모니터 계정은 금형(적치대+대시보드)만
-        if (user.process === '모니터') {
-            allowedUrls = ['mold_dashboard.html', 'mold_layout.html'];
-        }
-
-        // 권한 관리(page_permissions)에서 부여된 개별 권한을 최신으로 다시 읽어 반영
-        // (로그인 이후 부여된 권한도 재로그인 없이 즉시 적용)
-        var perms = null;
-        if (user.process !== '모니터') {
-            try {
-                var sbP = window.supabase.createClient(
-                    'https://vpaixxlhzkwtgcllimvn.supabase.co',
-                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwYWl4eGxoemt3dGdjbGxpbXZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzNzk4NjMsImV4cCI6MjA5MTk1NTg2M30.V8Bj0cMbM0E2TFhklYYa7TM-vO6Fi70ctACA7uUf4Ig'
-                );
-                var pr = await sbP.from('page_permissions').select('perms').eq('emp_code', user.emp_code).maybeSingle();
-                perms = (pr.data && pr.data.perms) ? pr.data.perms : null;
-                sessionStorage.setItem('userPerms', JSON.stringify(perms)); // 페이지 가드도 최신 권한 사용
-            } catch(e) {
-                try { perms = JSON.parse(sessionStorage.getItem('userPerms') || 'null'); } catch(_) {}
-            }
-        }
-
-        // 명시적으로 허용(true)/차단(false)된 설정만 판별 (기본값 폴백 없음)
-        function pgState(page) {
-            if (!perms) return undefined;
-            if (perms.pages && perms.pages[page] !== undefined) return perms.pages[page];
-            var cat = (typeof getPageCategory === 'function') ? getPageCategory(page) : null;
-            if (cat && perms.categories && perms.categories[cat] !== undefined) return perms.categories[cat];
-            return undefined;
-        }
-
-        var links = document.querySelectorAll('.left-menu a.nav-link, .left-menu a.cat-btn');
-        for (var i = 0; i < links.length; i++) {
-            var href = links[i].getAttribute('href') || '';
-            if (!href || href === '#') continue;
-            var pageFile = href.split('/').pop();
-            var st = pgState(pageFile);
-            var isAllowed;
-            if (st === true) isAllowed = true;            // 권한 관리에서 명시 허용
-            else if (st === false) isAllowed = false;     // 권한 관리에서 명시 차단
-            else {                                        // 설정 없으면 기본 허용목록
-                isAllowed = false;
-                for (var j = 0; j < allowedUrls.length; j++) {
-                    if (href.indexOf(allowedUrls[j]) !== -1) { isAllowed = true; break; }
-                }
-            }
-            if (!isAllowed) {
-                links[i].style.opacity = '0.35';
-                links[i].style.pointerEvents = 'none';
-                links[i].style.cursor = 'default';
-            }
-        }
-
-        // 데이터관리/시스템관리: 기본 비활성화. 단, 분류 내 페이지가 '명시 허용'되면 활성 유지
-        var catMap = { 'c-data':'data', 'c-system':'system', 'c-biz':'management' }; // 2026-12-16 sidebar.js id(c-biz)
-        for (var key in catMap) {
-            var catEl = document.getElementById(key);
-            if (!catEl) continue;
-            var pages = (window.MENU_STRUCTURE && window.MENU_STRUCTURE[catMap[key]]) ? window.MENU_STRUCTURE[catMap[key]].pages : [];
-            var anyGranted = false;
-            for (var pi = 0; pi < pages.length; pi++) { if (pgState(pages[pi]) === true) { anyGranted = true; break; } }
-            if (!anyGranted) { catEl.style.opacity = '0.35'; catEl.style.pointerEvents = 'none'; }
-        }
-    }
 })();
 
-var now=new Date(),days=['일','월','화','수','목','금','토'];
-document.getElementById('todayDate').textContent=now.getFullYear()+'년 '+(now.getMonth()+1)+'월 '+now.getDate()+'일 ('+days[now.getDay()]+')';
-// 2026-12-16 B-4: 메뉴 펼침은 sidebar.js toggleCat 사용 (tC/tS 삭제)
+var _tdEl=document.getElementById('todayDate'); if(_tdEl){var now=new Date(),days=['일','월','화','수','목','금','토'];_tdEl.textContent=now.getFullYear()+'년 '+(now.getMonth()+1)+'월 '+now.getDate()+'일 ('+days[now.getDay()]+')';}
 
-/* 즐겨찾기 */
-var ALL_MENU=[
-    {icon:'📊',name:'대시보드 / 이력',url:'mold_dashboard.html'},{icon:'🗄️',name:'적치대 현황',url:'mold_layout.html'},
-    {icon:'📋',name:'금형 상세관리',url:'mold_detail.html'},
-    {icon:'📋',name:'공정검사 작성',url:'https://pillippekim.github.io/project-moon/inspection_round.html'},
-    {icon:'📂',name:'공정검사 조회',url:'inspection_round_viewer.html'},
-    {icon:'📑',name:'공정검사 리포트',url:'inspection_report.html'},
-    {icon:'🔎',name:'LOT 추적',url:'lot_trace.html'},            // 2026-11-16
-    {icon:'📥',name:'MES 자료 업로드',url:'lot_upload.html'},     // 2026-11-16
-    {icon:'🧪',name:'혼련(CMB) 작업일지',url:'https://pillippekim.github.io/project-moon/cmb.html'},
-    {icon:'✂️',name:'재단 작업일지',url:'https://pillippekim.github.io/project-moon/cutting.html'},
-    {icon:'🔫',name:'도포 작업일지',url:'https://pillippekim.github.io/project-moon/coating.html'},
-    {icon:'🏭',name:'성형 작업일지',url:'https://pillippekim.github.io/project-moon/molding.html'},
-    {icon:'🫕',name:'2차가류 작업일지',url:'https://pillippekim.github.io/project-moon/postcure.html'},
-    {icon:'🪨',name:'쇼트 작업일지',url:'https://pillippekim.github.io/project-moon/shot.html'},
-    {icon:'🪚',name:'사상 작업일지',url:'https://pillippekim.github.io/project-moon/sasang.html'},
-    {icon:'🔩',name:'조립 작업일지',url:'https://pillippekim.github.io/project-moon/assembly.html'},
-    {icon:'🔍',name:'검사 작업일지',url:'https://pillippekim.github.io/project-moon/inspection.html'},
-    {icon:'📦',name:'포장 작업일지',url:'https://pillippekim.github.io/project-moon/packaging.html'},
-    {icon:'📈',name:'공정별 생산보고서',url:'process_report.html'},
-    {icon:'📊',name:'데이터 조회 및 추출',url:'data_viewer.html'},
-    {icon:'🔍',name:'설비 점검 조회',url:'safety_viewer.html'},
-    {icon:'🌡️',name:'성형조건 조회',url:'molding_condition.html'},
-    {icon:'📄',name:'문서 관리',url:'docs_manager.html'},
-    {icon:'🔎',name:'문서 조회',url:'https://pillippekim.github.io/project-moon/docs_viewer.html'},
-    {icon:'🗂️',name:'기준정보 관리',url:'master_data.html'},
-    {icon:'👥',name:'사용자 관리',url:'users.html'},
-    {icon:'🔐',name:'권한 관리',url:'permissions.html'},
-    {icon:'📋',name:'변경 이력',url:'audit.html'},
-    {icon:'💬',name:'개선 요청',url:'feedback_admin.html'}, // 2026-11-04 · 2026-12-15 모두 접근
-    {icon:'🛠️',name:'수정 관리',url:'change_master.html'}, // 2026-12-15
-    {icon:'📊',name:'재고 조회',url:'inventory_viewer.html'},
-    {icon:'📤',name:'입출고 관리',url:'inventory_io.html'},
-    {icon:'🗺️',name:'적재대 현황',url:'inventory_layout.html'},
-    {icon:'🗄️',name:'랙 상세 현황',url:'inventory_rack.html'},
-    {icon:'🛒',name:'대차 현황',url:'inventory_zone.html'},
-    {icon:'⭐',name:'특별관리 품목',url:'inventory_special.html'},
-];
-var DEFAULT_FAVS=[
-    {icon:'📊',name:'대시보드 / 이력',url:'mold_dashboard.html'},{icon:'🗄️',name:'적치대 현황',url:'mold_layout.html'},
-    {icon:'📋',name:'금형 상세관리',url:'mold_detail.html'},{icon:'🏭',name:'성형 작업일지',url:'https://pillippekim.github.io/project-moon/molding.html'},
-    {icon:'🔍',name:'검사 작업일지',url:'https://pillippekim.github.io/project-moon/inspection.html'},
-    {icon:'🔩',name:'조립 작업일지',url:'https://pillippekim.github.io/project-moon/assembly.html'},
-];
+/* 즐겨찾기 — 2026-12-16 리디자인 1차: 상단바 ★ 즐겨찾기와 같은 목록(users.favorites, 기기 공통). 목록·저장은 topnav.js 의 window.hkhtFavs */
 var favEditing=false;
-// 구버전 포털에서 저장된 즐겨찾기 명칭 별칭 (이름이 바뀐 메뉴 연결)
-var LEGACY_FAV_NAMES={'데이터 조회':'데이터 조회 및 추출','대시보드':'대시보드 / 이력'};
-function loadFavs(){
-    var favs=null;
-    try{var s=localStorage.getItem('hkht_portal_favs');if(s)favs=JSON.parse(s);}catch(e){}
-    if(!favs||!favs.length)favs=DEFAULT_FAVS.slice();
-    // 저장된 즐겨찾기를 '이름' 기준으로 현재 메뉴의 최신 주소로 자동 교정 (옛 주소 자가 치유)
-    var byName={};
-    for(var i=0;i<ALL_MENU.length;i++){byName[ALL_MENU[i].name]=ALL_MENU[i];}
-    var fixed=[],changed=false;
-    for(var i=0;i<favs.length;i++){
-        var nm=favs[i].name||'';
-        if(LEGACY_FAV_NAMES[nm])nm=LEGACY_FAV_NAMES[nm];
-        var cur=byName[nm];
-        if(cur){
-            if(favs[i].url!==cur.url||favs[i].name!==cur.name)changed=true;
-            fixed.push({icon:cur.icon,name:cur.name,url:cur.url});
-        }else{
-            changed=true;   // 현재 메뉴에 없는 옛 항목은 제거
-        }
-    }
-    if(!fixed.length){fixed=DEFAULT_FAVS.slice();changed=true;}
-    if(changed)saveFavs(fixed);
-    return fixed;
-}
-function saveFavs(f){try{localStorage.setItem('hkht_portal_favs',JSON.stringify(f));}catch(e){}}
+function favIcon(f){var it=(typeof hkhtFindItem==='function')?hkhtFindItem(f.id):null;return (it&&it.icon)||'⭐';}
 function renderFavs(){
-    var favs=loadFavs(),grid=document.getElementById('favGrid'),h='';
-    for(var i=0;i<favs.length;i++){h+='<a class="fav-card" href="'+favs[i].url+'"><button class="fav-del" onclick="removeFav(event,'+i+')">&times;</button><div class="fi">'+favs[i].icon+'</div><div class="fn">'+favs[i].name+'</div></a>';}
+    var grid=document.getElementById('favGrid'),h='';
+    if(!window.hkhtFavs){grid.innerHTML='';return;}
+    var favs=window.hkhtFavs.list();
+    for(var i=0;i<favs.length;i++){h+='<a class="fav-card" href="'+favs[i].href+'"><button class="fav-del" onclick="removeFav(event,\''+favs[i].id+'\')">&times;</button><div class="fi">'+favIcon(favs[i])+'</div><div class="fn">'+favs[i].label+'</div></a>';}
+    if(!favs.length&&!favEditing)h+='<div style="grid-column:1/-1;font-size:12px;color:#94a3b8;padding:8px 0;">즐겨찾기가 없어요 — 편집 → 추가하기, 또는 각 페이지 제목 옆 ★</div>';
     h+='<div class="fav-add-card" onclick="openFavModal()"><div class="fi">➕</div><div class="fn">추가하기</div></div>';
     grid.innerHTML=h;if(favEditing)grid.classList.add('editing');else grid.classList.remove('editing');
 }
@@ -504,15 +326,18 @@ function toggleFavEdit(){
     favEditing=!favEditing;var btn=document.getElementById('favEditBtn'),grid=document.getElementById('favGrid');
     if(favEditing){btn.textContent='완료';btn.style.background='#243bb2';btn.style.color='#fff';btn.style.borderColor='#243bb2';grid.classList.add('editing');}
     else{btn.textContent='편집';btn.style.background='';btn.style.color='';btn.style.borderColor='';grid.classList.remove('editing');}
+    renderFavs();
 }
-function removeFav(e,idx){e.preventDefault();e.stopPropagation();var f=loadFavs();if(f.length<=1){alert('최소 1개의 즐겨찾기가 필요합니다.');return;}f.splice(idx,1);saveFavs(f);renderFavs();}
+function removeFav(e,id){e.preventDefault();e.stopPropagation();if(!window.hkhtFavs)return;window.hkhtFavs.set(window.hkhtFavs.list().filter(function(f){return f.id!==id;}));}
 function openFavModal(){
-    var favs=loadFavs(),urls=favs.map(function(f){return f.url;}),list=document.getElementById('favModalList'),h='';
-    for(var i=0;i<ALL_MENU.length;i++){var al=urls.indexOf(ALL_MENU[i].url)!==-1;h+='<div class="fav-modal-item'+(al?' already':'')+'" onclick="addFav('+i+')"><span class="fmi-icon">'+ALL_MENU[i].icon+'</span><span class="fmi-name">'+ALL_MENU[i].name+'</span>'+(al?'<span class="fmi-added">추가됨</span>':'')+'</div>';}
+    if(!window.hkhtFavs)return;
+    var items=window.hkhtFavs.items(),list=document.getElementById('favModalList'),h='';
+    for(var i=0;i<items.length;i++){var al=window.hkhtFavs.has(items[i].id);h+='<div class="fav-modal-item'+(al?' already':'')+'" onclick="addFav(\''+items[i].id+'\')"><span class="fmi-icon">'+(items[i].icon||'⭐')+'</span><span class="fmi-name">'+items[i].label+'<span style="font-size:11px;color:#94a3b8;margin-left:6px;">'+(items[i].groupLabel||'')+'</span></span>'+(al?'<span class="fmi-added">추가됨</span>':'')+'</div>';}
     list.innerHTML=h;document.getElementById('favModal').classList.add('show');
 }
 function closeFavModal(){document.getElementById('favModal').classList.remove('show');}
-function addFav(idx){var f=loadFavs(),item=ALL_MENU[idx];for(var i=0;i<f.length;i++){if(f[i].url===item.url)return;}f.push({icon:item.icon,name:item.name,url:item.url});saveFavs(f);renderFavs();closeFavModal();}
+function addFav(id){if(!window.hkhtFavs||window.hkhtFavs.has(id))return;window.hkhtFavs.toggle(id);closeFavModal();}
+if(window.hkhtFavs)window.hkhtFavs.onChange(renderFavs);
 renderFavs();
 document.getElementById('favModal').addEventListener('click',function(e){if(e.target===this)closeFavModal();});
 
