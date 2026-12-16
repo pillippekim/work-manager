@@ -388,6 +388,9 @@ function disableLink(el) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    // 2026-12-16 B-4: index.html 은 data-init="manual" — 페이지가 직접 initSidebar() 를 부르고 권한 처리도 자체(최신 page_permissions 재조회)로 한다
+    var nav = document.getElementById('sidebar-nav');
+    if (nav && nav.getAttribute('data-init') === 'manual') return;
     initSidebar();
     applyAccessRestrictions();
 });
