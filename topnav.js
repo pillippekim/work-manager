@@ -22,7 +22,12 @@
   function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function pageName() { return (location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0] || 'index.html'; }
   function isCoarse() { try { return window.matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
-  function client() { try { return (typeof window.agClient === 'function') ? window.agClient() : null; } catch (e) { return null; } }
+  function client() {
+    try { if (typeof window.agClient === 'function') return window.agClient(); } catch (e) {}
+    try { if (typeof db !== 'undefined' && db && typeof db.from === 'function') return db; } catch (e) {}          // 현장 홈(index/pm_index): 페이지의 db 클라이언트
+    try { if (typeof supabase !== 'undefined' && supabase && typeof supabase.from === 'function') return supabase; } catch (e) {}
+    return null;
+  }
   function legacyOn() { try { return localStorage.getItem(LEGACY_KEY) === '1'; } catch (e) { return false; } }
 
   // ── 사용자 ──
@@ -188,7 +193,7 @@
       h += '<nav class="tn-nav" id="tn-nav" aria-label="주 메뉴"></nav>';
     }
     h += '<div class="tn-right">';
-    h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
+    h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-fbico" aria-hidden="true">💬</span><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
     if (!isField) h += '<span class="tn-date">' + dateStr() + '</span>';
     h += '<div class="tn-user" id="tn-user"></div>';
     h += '</div></div>';
@@ -289,15 +294,18 @@
     if (u.user_type === 'super' || u.user_type === 'admin') {
       if (it.href === 'unified.html') return true;
       var pa = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[it.href] : null;
-      if (pa && u.user_type === 'admin' && !(pa.admin.indexOf('all') !== -1 || pa.admin.indexOf(u.department) !== -1)) return false;
+      if (pa && u.user_type === 'admin' && !((pa.admin || []).indexOf('all') !== -1 || (pa.admin || []).indexOf(u.department) !== -1)) return false;
       return true;
     }
     if (it.href === 'unified.html') return !!u.use_unified;
     var perm = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[it.href] : null;
+    // 현장 홈(index/pm_index)은 auth_guard 가 없어 매트릭스가 없다 → 공정 탭은 공정 이름으로 판정(일지 페이지의 worker:[공정] 과 동일)
+    if (!perm && it.process) return effectiveProcs(true).indexOf(it.process) !== -1;
     if (!perm) return true;
-    if (perm.worker.indexOf('all') !== -1) return true;
+    var wk = perm.worker || [];
+    if (wk.indexOf('all') !== -1) return true;
     var mine = effectiveProcs(true);
-    return perm.worker.some(function (p) { return mine.indexOf(p) !== -1; });
+    return wk.some(function (p) { return mine.indexOf(p) !== -1; });
   }
   // 나의 공정: DB my_processes 가 비어 있으면 users.process + workers 공정 (기본값)
   function effectiveProcs(forPerm) {
@@ -306,7 +314,6 @@
     var set = [];
     if (u.process && set.indexOf(u.process) === -1) set.push(u.process);
     (state.workerProcs || []).forEach(function (p) { if (set.indexOf(p) === -1) set.push(p); });
-    if (forPerm) { (state.myProcs || []).forEach(function (p) { if (set.indexOf(p) === -1) set.push(p); }); }
     return set;
   }
   async function loadWorkerProcs() {
@@ -480,7 +487,12 @@
     if (!header || !window.HKHT_MENU) return;
     REPO = window.HKHT_REPO || 'wm';
     isField = header.hasAttribute('data-field');
-    if (isField) document.body.classList.add('tn-field');
+    if (isField) {
+      document.body.classList.add('tn-field');
+      // 페이지 body 여백(예: padding:20px) 안에 들어가므로 상단바를 가장자리까지 당긴다
+      try { var cs = getComputedStyle(document.body), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, pt = parseFloat(cs.paddingTop) || 0;
+        header.style.margin = (-pt) + 'px ' + (-pr) + 'px ' + (pt || 16) + 'px ' + (-pl) + 'px'; } catch (e) {}
+    }
     if (legacyOn()) { renderLegacy(); return; }
 
     state.user = readCachedUser();

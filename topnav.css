@@ -89,6 +89,7 @@
 .tn-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex:0 0 auto;}
 .tn-fb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #c7d2fe;border-radius:10px;background:var(--tn-navy-bg);color:var(--tn-navy);font-size:13px;font-weight:700;position:relative;white-space:nowrap;}
 .tn-fb:hover{background:#e0e7ff;}
+.tn-fb .tn-fbico{display:none;font-size:15px;}
 .tn-fb .tn-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ea580c;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}
 .tn-date{font-size:13px;color:var(--tn-muted);white-space:nowrap;}
 .tn-user{position:relative;}
@@ -142,8 +143,7 @@ body.tn-drawer-open .tn-drawer{display:flex;}
 .tn-dfoot .tn-dlegacy{font-size:12px;color:#94a3b8;text-align:center;}
 
 /* ═══ 현장 프로그램: 공정 탭 줄 ═══ */
-.tn-tabs{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;height:var(--tn-h);overflow-x:auto;scrollbar-width:none;}
-.tn-tabs::-webkit-scrollbar{display:none;}
+.tn-tabs{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;height:var(--tn-h);}   /* overflow 를 숨기면 더보기 패널이 잘림 — 좁은 화면은 아래 줄로 wrap */
 .tn-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;padding:0 12px;font-size:15px;font-weight:600;color:#475569;border-radius:10px;min-width:56px;white-space:nowrap;flex:0 0 auto;}
 .tn-tab:hover{background:#f1f5f9;color:var(--tn-navy);}
 .tn-tab.on{background:var(--tn-navy);color:#fff;}
@@ -160,6 +160,8 @@ body.tn-drawer-open .tn-drawer{display:flex;}
 @media (pointer:coarse){ .tn-more>.tn-dd{min-width:260px;grid-template-columns:1fr;} .tn-more.open>.tn-dd{display:block;} }
 /* 현장 페이지 자체 상단띠(.top-bar)는 상단바 아래에서 흐르게 (sticky 겹침 방지) */
 body.tn-field .container>.top-bar{position:static;}
+/* 현장 홈(index/pm_index)의 자체 상단띠(로고·사용자·로그아웃)는 상단바가 대신한다 */
+body.tn-field #topBar{display:none !important;}
 /* 나의 공정 설정 */
 .tn-procpick{padding:8px 14px 10px;display:flex;flex-wrap:wrap;gap:6px;max-width:320px;}
 .tn-procpick label{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:1px solid var(--tn-line);border-radius:999px;font-size:13px;cursor:pointer;}
@@ -175,10 +177,11 @@ body.tn-field .container>.top-bar{position:static;}
   .tn-chip .tn-uname,.tn-chip .tn-urole,.tn-chip .tn-caret{display:none;}
   .tn-chip{padding:4px;}
   .tn-fb .tn-lbl{display:none;}
+  .tn-fb .tn-fbico{display:inline;}
   .tn-fb{padding:0 10px;}
   .tn-tabs{height:44px;}
 }
-@media (max-width:1023px){ body.tn-field .tn-bar{flex-wrap:wrap;height:auto;} body.tn-field #topnav{height:auto;} body.tn-field .tn-tabs{order:9;flex:1 0 100%;height:48px;} }
+@media (max-width:1100px){ body.tn-field .tn-bar{flex-wrap:wrap;height:auto;} body.tn-field #topnav{height:auto;} body.tn-field .tn-tabs{order:9;flex:1 0 100%;height:auto;min-height:48px;flex-wrap:wrap;padding-bottom:4px;} body.tn-field .tn-more>.tn-dd{left:0;right:auto;} }
 
 /* 인쇄 */
 @media print{ #topnav,.tn-drawer,.tn-drawer-bg,.tn-pagestar{display:none !important;} .main{margin:0 !important;} }
