@@ -55,7 +55,7 @@
           { id: 'audit',         label: '변경 이력',     href: 'audit.html',         icon: '📋' },
           { id: 'change_master', label: '수정 관리',     href: 'change_master.html', icon: '🛠️' } ] }
     ],
-    // 현장 프로그램 공정 탭 (흐름 순). 더보기에 들어가는 것은 more:true
+    // 현장 프로그램 공정 탭 (흐름 순). 더보기에 들어가는 것은 more:true, 공정이 아니지만 탭 줄에 고정하는 것은 pin:true (short = 탭 짧은 이름)
     field: [
       { id: 'coating',    label: '도포',    href: 'coating.html',    process: '도포',    icon: '🔫' },
       { id: 'molding',    label: '성형',    href: 'molding.html',    process: '성형',    icon: '🏭' },
@@ -65,8 +65,8 @@
       { id: 'assembly',   label: '조립',    href: 'assembly.html',   process: '조립',    icon: '🔩' },
       { id: 'inspection', label: '검사',    href: 'inspection.html', process: '검사',    icon: '🔍' },
       { id: 'packaging',  label: '포장',    href: 'packaging.html',  process: '포장',    icon: '📦' },
-      { id: 'inspection_round', label: '공정검사 CHECK SHEET', href: 'inspection_round.html', more: true, icon: '📋' },
-      { id: 'unified',    label: '통합 작업일지', href: 'unified.html', more: true, icon: '🗒️' },
+      { id: 'inspection_round', label: '공정검사 CHECK SHEET', short: '공정검사', href: 'inspection_round.html', pin: true, icon: '📋' },   // 12/16 사장님: 자주 써서 탭 줄 고정
+      { id: 'unified',    label: '통합 작업일지', short: '통합일지', href: 'unified.html', pin: true, icon: '🗒️' },
       { id: 'view', label: '조회', more: true, icon: '🔎', children: [
           { id: 'pm_data_viewer',   label: '데이터 조회',    href: 'data_viewer.html' },
           { id: 'pm_safety_viewer', label: '설비 점검 조회', href: 'safety_viewer.html' },

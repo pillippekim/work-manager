@@ -14,7 +14,7 @@
   var STAR_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>';
   var BURGER_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 
-  var state = { user: null, perms: null, favs: null, myProcs: null, workerProcs: null, favEditing: false, ready: false };
+  var state = { user: null, perms: null, favs: null, myProcs: null, workerProcs: null, favEditing: false, favAdding: false, ready: false };
   var header = null, isField = false, REPO = 'wm';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -193,6 +193,7 @@
       h += '<nav class="tn-nav" id="tn-nav" aria-label="주 메뉴"></nav>';
     }
     h += '<div class="tn-right">';
+    if (REPO === 'pm') h += '<a class="tn-fb tn-portal" href="' + esc(M.WM + 'index.html') + '" title="업무관리 포털로"><span aria-hidden="true">🏠</span><span class="tn-lbl"> 포털</span></a>';   // 12/16 사장님: 현장 → 포털 돌아가는 버튼
     h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-fbico" aria-hidden="true">💬</span><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
     if (!isField) h += '<span class="tn-date">' + dateStr() + '</span>';
     h += '<div class="tn-user" id="tn-user"></div>';
@@ -268,7 +269,22 @@
         + '<a class="' + (off ? 'off' : '') + '" href="' + esc(f.href) + '"' + (/^https?:/.test(f.href) && REPO === 'wm' && /project-moon/.test(f.href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(f.label) + '</a>'
         + '<button type="button" class="tn-favx" data-act="favdel" data-id="' + esc(f.id) + '" title="빼기">✕</button></div>';
     });
-    h += '<div class="tn-favfoot"><span class="tn-favhint">' + (state.favEditing ? '▲▼ 순서 · ✕ 빼기' : '제목 옆 ★ 로 추가 · 기기 공통 저장') + '</span><button type="button" data-act="favedit">' + (state.favEditing ? '완료' : '편집') + '</button></div>';
+    h += '<div class="tn-favfoot"><span class="tn-favhint">' + (state.favEditing ? '▲▼ 순서 · ✕ 빼기' : '기기 공통 저장') + '</span><span><button type="button" data-act="favaddtoggle">' + (state.favAdding ? '추가 닫기' : '＋ 추가') + '</button><button type="button" data-act="favedit">' + (state.favEditing ? '완료' : '편집') + '</button></span></div>';
+    // ＋ 추가: 허용된 메뉴 중 아직 없는 것 (묶음별)
+    if (state.favAdding) {
+      var items = window.hkhtAllItems().filter(function (it) { return it.id !== 'home' && allow[it.id] !== false; });
+      var byGroup = {}, order = [];
+      items.forEach(function (it) { if (!byGroup[it.groupLabel]) { byGroup[it.groupLabel] = []; order.push(it.groupLabel); } byGroup[it.groupLabel].push(it); });
+      h += '<div class="tn-favadd">';
+      order.forEach(function (g) {
+        h += '<div class="tn-sub">' + esc(g) + '</div>';
+        byGroup[g].forEach(function (it) {
+          var has = favHas(it.id);
+          h += '<button type="button" class="tn-favadditem' + (has ? ' has' : '') + '" data-act="favadd" data-id="' + esc(it.id) + '"' + (has ? ' disabled' : '') + '><span class="tn-ico">' + esc(it.icon) + '</span>' + esc(it.label) + (has ? '<span class="tn-ar">추가됨</span>' : '<span class="tn-ar">＋</span>') + '</button>';
+        });
+      });
+      h += '</div>';
+    }
     dd.innerHTML = h;
     dd.classList.toggle('editing', state.favEditing);
   }
@@ -336,6 +352,12 @@
     F.forEach(function (it) {
       if (it.more || !it.process) return;
       h += '<a class="tn-tab' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '">' + esc(it.label) + '</a>';
+    });
+    // 고정 탭 (공정이 아닌 것: 공정검사 CHECK SHEET · 통합 작업일지)
+    var pins = F.filter(function (it) { return it.pin; });
+    if (pins.length) h += '<span class="tn-tabsep" aria-hidden="true"></span>';
+    pins.forEach(function (it) {
+      h += '<a class="tn-tab' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '" title="' + esc(it.label) + '">' + esc(it.short || it.label) + '</a>';
     });
     // 더보기 ▾
     h += '<div class="tn-more" id="tn-more"><button type="button" class="tn-tab" data-act="toggle">더보기 <span class="tn-caret">▾</span></button><div class="tn-dd">';
@@ -421,6 +443,8 @@
       else if (act === 'logout') doLogout();
       else if (act === 'legacy') toggleLegacy();
       else if (act === 'favedit') { state.favEditing = !state.favEditing; renderFavs(); }
+      else if (act === 'favaddtoggle') { state.favAdding = !state.favAdding; renderFavs(); }
+      else if (act === 'favadd') { if (!favHas(b.getAttribute('data-id'))) toggleFav(b.getAttribute('data-id')); }
       else if (act === 'favdel') { var l = favList().filter(function (f) { return f.id !== b.getAttribute('data-id'); }); setFavs(l); }
       else if (act === 'favup' || act === 'favdn') {
         var i = parseInt(b.getAttribute('data-i'), 10), l2 = favList().slice(), j = act === 'favup' ? i - 1 : i + 1;
