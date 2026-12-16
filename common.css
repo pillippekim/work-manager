@@ -16,26 +16,26 @@
 * { margin:0; padding:0; box-sizing:border-box; }
 body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:var(--c-bg); color:var(--c-text); -webkit-font-smoothing:antialiased; }
 
-/* ═══ 2. 페이지 머리 (각 페이지 최상단) — 2026-12-16 2차: 어두운 띠 → 흰 바탕, 남색 제목 ═══ */
-/* topnav.js 가 메뉴 정의로 경로(생산관리 › 금형)와 형제 탭(금형 3페이지)을 자동으로 넣는다 */
+/* ═══ 2. 페이지 머리 (각 페이지 최상단) — 2026-12-16 2차: 흰 바탕 한 줄 (경로 · 제목 · 형제 탭 · 설명 · 버튼) ═══ */
+/* topnav.js 가 메뉴 정의로 경로(생산관리 › 금형)와 형제 탭(금형 3페이지)을 자동으로 넣고, 설명(.sub)은 탭 옆 한 줄(.ph-desc)로 옮긴다 */
 .page-header {
-    background:#fff; color:var(--c-text); padding:14px 24px 14px;
+    background:#fff; color:var(--c-text); padding:9px 24px;
     border-bottom:1px solid var(--c-line);
 }
-.page-header.has-tabs { padding-bottom:0; }
-.page-header h1 { font-size:20px; font-weight:800; color:var(--c-ink); display:flex; align-items:center; gap:6px; }
-.page-header .sub { font-size:12px; color:var(--c-muted); margin-top:3px; }
-.page-header .ph-crumb { font-size:12px; color:var(--c-muted); font-weight:600; margin-bottom:2px; }
-.page-header .ph-crumb a { color:var(--c-muted); text-decoration:none; }
-.page-header .ph-crumb a:hover { color:var(--c-navy); }
-.ph-tabs { display:flex; gap:2px; margin-top:10px; flex-wrap:wrap; }
-.ph-tab { display:inline-flex; align-items:center; height:38px; padding:0 14px; font-size:13px; font-weight:600; color:#475569; border-bottom:3px solid transparent; text-decoration:none; white-space:nowrap; }
-.ph-tab:hover { color:var(--c-navy); }
-.ph-tab.on { color:var(--c-navy); border-bottom-color:var(--c-navy); }
-.header-row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
-.header-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.header-row { display:flex; align-items:center; gap:14px; flex-wrap:wrap; min-height:40px; }
+.header-row > div:first-child, .ph-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.page-header h1 { font-size:18px; font-weight:800; color:var(--c-ink); display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.page-header .ph-crumb { font-size:12px; color:var(--c-faint); font-weight:600; white-space:nowrap; }
+.page-header .ph-crumb a { color:var(--c-faint); text-decoration:none; }
+.page-header .sub, .page-header .ph-desc { font-size:12px; color:var(--c-muted); }
+.page-header .ph-desc { flex:1 1 200px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ph-tabs { display:flex; gap:2px; background:#f1f5f9; border-radius:999px; padding:3px; flex-wrap:wrap; }
+.ph-tab { display:inline-flex; align-items:center; height:30px; padding:0 14px; border-radius:999px; font-size:13px; font-weight:600; color:#475569; text-decoration:none; white-space:nowrap; }
+.ph-tab:hover { color:var(--c-navy); background:#fff; }
+.ph-tab.on { color:#fff; background:var(--c-navy); }
+.header-actions { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
 .header-actions a, .header-actions button {
-    height:38px; padding:0 14px; border-radius:var(--r-ctl); font-size:13px;
+    height:36px; padding:0 14px; border-radius:var(--r-ctl); font-size:13px;
     font-weight:600; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155;
     text-decoration:none; display:inline-flex; align-items:center; gap:4px;
     font-family:inherit; transition:all 0.15s;
@@ -43,6 +43,7 @@ body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:var(--c-bg
 .header-actions a:hover, .header-actions button:hover { border-color:#c7d2fe; color:var(--c-navy); }
 .header-actions .btn-primary, .header-actions .btn-add { background:var(--c-navy); color:#fff; border-color:var(--c-navy); }
 .header-actions .btn-primary:hover, .header-actions .btn-add:hover { background:var(--c-navy-dk); color:#fff; }
+@media(max-width:1279px) { .page-header .ph-desc { display:none; } }
 
 /* ═══ 3. 컨테이너 ═══ */
 .container { max-width:1400px; margin:0 auto; padding:16px 24px 32px; }
@@ -466,8 +467,9 @@ tr:hover td { background:#f8fafc; }
 /* ═══ 20. 반응형 ═══ */
 @media(max-width:768px) {
     .container { padding:12px 14px 24px; }
-    .page-header { padding:12px 14px; }
-    .page-header h1 { font-size:17px; }
+    .page-header { padding:8px 14px; }
+    .page-header h1 { font-size:16px; }
+    .page-header .ph-crumb { display:none; }
     .header-actions a, .header-actions button { height:36px; padding:0 10px; font-size:12px; }
     .filter-card { flex-direction:column; }
     .stats-row { grid-template-columns:repeat(2,1fr); }

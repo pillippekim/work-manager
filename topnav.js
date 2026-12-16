@@ -304,7 +304,7 @@
     h1.appendChild(b);
   }
 
-  // ── 페이지 머리: 경로(묶음 › 하위) + 형제 탭 (2026-12-16 2차, 포털 .page-header 에 자동 삽입) ──
+  // ── 페이지 머리: 경로(묶음 › 하위) + 형제 탭 + 설명을 한 줄로 (2026-12-16 2차, 포털 .page-header 에 자동 삽입) ──
   function renderPageHead() {
     if (REPO !== 'wm' || legacyOn()) return;
     var ph = qs('.page-header'); if (!ph || ph.getAttribute('data-ph')) return;
@@ -315,22 +315,27 @@
       else if (it.id === cur.id) { grp = g; }
     }); });
     if (!grp) return;
-    var h1 = qs('h1', ph);
-    if (h1 && !qs('.ph-crumb', ph)) {
-      var crumb = document.createElement('div'); crumb.className = 'ph-crumb';
-      crumb.textContent = grp.label + (parent ? ' › ' + parent.label : '');
-      h1.parentNode.insertBefore(crumb, h1);
+    var row = qs('.header-row', ph), box = row ? row.firstElementChild : null, h1 = qs('h1', ph);
+    if (!row || !box || !h1) return;
+    box.classList.add('ph-title');
+    if (!qs('.ph-crumb', ph)) {
+      var crumb = document.createElement('span'); crumb.className = 'ph-crumb';
+      crumb.textContent = grp.label + (parent ? ' › ' + parent.label : '') + ' ›';
+      box.insertBefore(crumb, h1);
     }
+    var after = box;   // 탭 → 설명 순으로 제목 상자 뒤에 끼운다
     if (parent && parent.children.length > 1) {
       var tree = window.hkhtBuildMenu(state.user, state.perms), kids = [];
       tree.forEach(function (g) { g.items.forEach(function (it) { if (it.id === parent.id && it.children) kids = it.children; }); });
       var tabs = kids.filter(function (k) { return !k.hidden && k.allowed; });
       if (tabs.length > 1) {
-        var row = document.createElement('div'); row.className = 'ph-tabs';
-        row.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label) + '</a>'; }).join('');
-        ph.appendChild(row); ph.classList.add('has-tabs');
+        var nav = document.createElement('nav'); nav.className = 'ph-tabs'; nav.setAttribute('aria-label', parent.label);
+        nav.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label.replace(/^금형 /, '')) + '</a>'; }).join('');
+        row.insertBefore(nav, after.nextSibling); after = nav;
       }
     }
+    var sub = qs('.sub', box);
+    if (sub) { sub.classList.add('ph-desc'); sub.classList.remove('sub'); row.insertBefore(sub, after.nextSibling); h1.title = sub.textContent.trim(); }
     ph.setAttribute('data-ph', '1');
   }
 
