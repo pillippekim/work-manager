@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><!-- 2026-12-17 CSP -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>인사관리 - 업무포탈</title>
+<link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 상단 메뉴 -->
+<link rel="stylesheet" href="common.css">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261216c"></script><!-- 메뉴 정의 한 벌 -->
+<style>
+/* ── 인사관리 고유 (셀프서비스 1단계 P1-a, 2026-12-17) ── */
+.tabs { display:flex; gap:0; background:#fff; border:1px solid var(--c-line); border-radius:14px 14px 0 0; padding:0 8px; overflow-x:auto; }
+.tab { padding:12px 18px; font-size:13px; font-weight:600; color:#475569; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+.tab.active { color:var(--c-navy); border-bottom-color:var(--c-navy); }
+.tab .soon { margin-left:6px; font-size:10.5px; color:#94a3b8; font-weight:600; }
+.panel { background:#fff; border:1px solid var(--c-line); border-top:none; border-radius:0 0 14px 14px; padding:16px 18px; }
+.soon-box { padding:40px 20px; text-align:center; color:#94a3b8; font-size:13.5px; line-height:1.8; }
+/* 결재선 요약 */
+.flowline { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+.flowline .c { border:1px solid var(--c-line); border-radius:12px; padding:10px 14px; font-size:12.5px; color:#475569; }
+.flowline .c b { display:block; font-size:13px; color:var(--c-ink); margin-bottom:4px; }
+.flowline .c .arr { color:#94a3b8; margin:0 4px; }
+.rolesum { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.rolesum .rc { border:1px solid var(--c-line); border-radius:999px; padding:5px 12px; font-size:12.5px; background:#f8fafc; }
+.rolesum .rc b { color:var(--c-navy); margin-right:4px; }
+.rolesum .rc.miss { border-color:#fecaca; background:#fff5f5; color:#b91c1c; }
+/* 목록 */
+.tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.tools input[type=text] { width:220px; padding:8px 10px; border:1px solid #d1d5db; border-radius:7px; font-size:13px; font-family:inherit; }
+.tools label { font-size:12.5px; color:#475569; display:inline-flex; align-items:center; gap:5px; }
+.rolepill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; }
+.rp-ceo { background:#1e293b; color:#fff; } .rp-div { background:#eef2ff; color:#243bb2; } .rp-team { background:#dcfce7; color:#15803d; } .rp-hr { background:#fef3c7; color:#92400e; } .rp-cc { background:#f1f5f9; color:#475569; }
+.scope { font-size:11.5px; color:#64748b; }
+.absent { font-size:11px; color:#b45309; font-weight:700; }
+/* 모달 */
+.mo { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:500; padding:12px; }
+.mo.show { display:flex; }
+.mo-box { background:#fff; border-radius:16px; width:620px; max-width:100%; max-height:92vh; overflow-y:auto; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+.mo-box h3 { font-size:17px; font-weight:800; color:var(--c-ink); }
+.mo-box .sub { font-size:12px; color:var(--c-muted); margin:4px 0 14px; }
+.fg { margin-bottom:12px; }
+.fg > label { display:block; font-size:12px; color:#64748b; font-weight:600; margin-bottom:5px; }
+.fg select, .fg input[type=date] { height:40px; padding:0 10px; border:1px solid #cbd5e1; border-radius:9px; font-size:14px; font-family:inherit; background:#fff; min-width:200px; }
+.chk { display:flex; flex-wrap:wrap; gap:6px; }
+.chk label { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--c-line); border-radius:999px; padding:5px 11px; font-size:12.5px; cursor:pointer; }
+.chk label:has(input:checked) { background:#eef2ff; border-color:#243bb2; color:#243bb2; font-weight:700; }
+.chk input { margin:0; }
+.row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.hint { font-size:11.5px; color:#94a3b8; margin-top:4px; }
+.mo-act { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px; }
+.mo-act .r { display:flex; gap:8px; }
+.mo-act button { height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155; }
+.mo-act .go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; }
+.preview { background:#f8fafc; border:1px solid var(--c-line); border-radius:10px; padding:10px 12px; font-size:12.5px; color:#334155; margin-top:8px; line-height:1.8; }
+.preview b { color:var(--c-navy); }
+@media(max-width:768px){ .flowline, .row2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="authCheckOverlay" class="auth-overlay"><div class="auth-spinner"></div><div style="font-size:13px;color:#888;">권한 확인 중...</div></div>
+<header id="topnav"></header><!-- 상단 메뉴 (menu.js+topnav.js) -->
+
+<div class="main">
+<div class="page-header">
+  <div class="header-row">
+    <div>
+      <h1>인사관리</h1>
+      <div class="sub">휴가 신청 전체 · 연차 관리(부여·조정·연말 집계) · 증명서 발급 · 조직·결재 역할 — 경영지원·대표</div>
+    </div>
+    <div class="header-actions"><a href="users.html">사용자 관리</a></div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="no-permission hidden" id="noPerm"><div class="no-permission-icon">🔒</div><div class="no-permission-title">경영지원·대표만 볼 수 있는 페이지예요</div><div class="no-permission-msg">결재 역할이 '경영지원팀장' 또는 '대표이사'이거나 경영지원팀 소속이어야 합니다.</div></div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <div class="tab" data-t="leave" onclick="setTab('leave')">휴가 신청 전체<span class="soon">P1-d</span></div>
+      <div class="tab" data-t="balance" onclick="setTab('balance')">연차 관리<span class="soon">P1-d</span></div>
+      <div class="tab" data-t="cert" onclick="setTab('cert')">증명서 발급<span class="soon">P1-d</span></div>
+      <div class="tab active" data-t="roles" onclick="setTab('roles')">조직·결재 역할</div>
+    </div>
+    <div class="panel" id="panelSoon" style="display:none"><div class="soon-box">이 탭은 <b>P1-d 묶음</b>에서 열립니다.<br>지금은 <b>조직·결재 역할</b>부터 지정해 주세요 — 결재선이 이 지정으로 정해집니다.</div></div>
+    <div class="panel" id="panelRoles">
+      <div class="flowline">
+        <div class="c"><b>휴가</b>부서팀장(현장: 현장책임)<span class="arr">›</span>부문장<span class="arr">›</span>대표이사</div>
+        <div class="c"><b>지출결의 · 구매신청</b>부문장<span class="arr">›</span>대표이사 <span style="color:#94a3b8">(금액 무관)</span></div>
+        <div class="c"><b>증명서</b>경영지원팀장<span class="arr">›</span>대표이사</div>
+      </div>
+      <div class="rolesum" id="roleSum"></div>
+      <div class="tools">
+        <input type="text" id="q" placeholder="이름 · 입사코드 · 부서/공정" oninput="render()">
+        <label><input type="checkbox" id="onlyRole" onchange="render()"> 역할 있는 사람만</label>
+        <span style="flex:1"></span>
+        <span style="font-size:12px;color:#64748b">신청자의 부서(사무실) 또는 공정(현장)을 맡은 사람이 결재자가 됩니다 · 본인 단계는 건너뜀 · 맡은 사람이 없으면 그 단계 없이 다음으로</span>
+      </div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th>입사코드</th><th>이름</th><th>구분</th><th>부서 / 공정</th><th>결재 역할</th><th>담당 범위</th><th>대결자 · 부재</th><th>입사일</th><th>작업</th></tr></thead>
+        <tbody id="tb"><tr><td colspan="9" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- 역할 지정 모달 -->
+<div class="mo" id="mo">
+  <div class="mo-box">
+    <h3 id="moTitle">결재 역할 지정</h3>
+    <div class="sub" id="moSub"></div>
+    <div class="row2">
+      <div class="fg"><label>결재 역할</label>
+        <select id="fRole" onchange="onRoleChange()"><option value="">(없음)</option><option value="부서팀장">부서팀장 (현장: 현장책임)</option><option value="부문장">부문장</option><option value="경영지원팀장">경영지원팀장</option><option value="대표이사">대표이사</option></select>
+        <div class="hint">부서팀장·부문장은 아래 담당 범위가 있어야 결재선에 들어갑니다</div></div>
+      <div class="fg"><label>참조 (모든 신청 열람, 결재 버튼 없음)</label><div class="chk"><label><input type="checkbox" id="fCc"> 참조자로 지정</label></div></div>
+    </div>
+    <div class="fg" id="fgScope"><label>담당 부서 (사무실)</label><div class="chk" id="fDepts"></div></div>
+    <div class="fg" id="fgProcs"><label>담당 공정 (현장)</label><div class="chk" id="fProcs"></div><div class="hint">현장 작업자의 1단계(부서팀장 역할)와 2단계(부문장) 모두 '담당 공정'으로 찾습니다</div></div>
+    <div class="row2">
+      <div class="fg"><label>대결자 (부재 중 대신 결재)</label><select id="fDeputy"><option value="">(없음)</option></select></div>
+      <div class="fg"><label>부재 종료일 (이 날까지 대결자에게)</label><input type="date" id="fAbsent"></div>
+    </div>
+    <div class="row2">
+      <div class="fg"><label>입사일 (연차 부여 계산)</label><input type="date" id="fHire"></div>
+      <div class="fg"><label>결재선 미리보기 (이 사람이 신청하면)</label><div class="preview" id="fPreview">저장 뒤 '미리보기'를 누르면 휴가·지출·증명서 결재선을 보여줘요</div></div>
+    </div>
+    <div class="mo-act">
+      <button type="button" onclick="previewLine()">미리보기</button>
+      <div class="r"><button type="button" onclick="closeMo()">취소</button><button type="button" class="go" id="btnSave" onclick="saveRole()">저장</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var DEPTS = ['연구개발팀','품질관리팀','생산관리팀','물류관리팀','경영지원팀'];
+var PROCS = ['도포','성형','2차가류','쇼트','사상','조립','검사','포장'];
+var ROLE_CLS = { '대표이사':'rp-ceo', '부문장':'rp-div', '부서팀장':'rp-team', '경영지원팀장':'rp-hr' };
+var me = null, users = [], editing = null, canEdit = false;
+var db = null;   // auth_guard 의 세션 클라이언트 (agClient) — 로그인 토큰으로 rpc 호출
+
+function showToast(msg, type) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast toast-' + (type || 'success') + ' show'; setTimeout(function () { t.classList.remove('show'); }, 3000); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+
+(async function init() {
+  me = await checkAuth(); if (!me) return;
+  db = agClient();
+  document.getElementById('authCheckOverlay').style.display = 'none';
+  // 화면 가림막(실제 권한은 DB 함수 hkht_is_hr 가 판정)
+  canEdit = me.user_type === 'super' || String(me.department || '').indexOf('경영') === 0 || ['경영지원팀장','대표이사'].indexOf(me.role_title) !== -1;
+  var ok = canEdit || me.cc_all === true;   // 참조자는 보기만
+  if (!ok) { document.getElementById('noPerm').classList.remove('hidden'); return; }
+  document.getElementById('app').classList.remove('hidden');
+  await load();
+})();
+
+async function load() {
+  var r = await db.rpc('hkht_hr_users');
+  if (r.error) { showToast('목록 조회 오류: ' + r.error.message, 'error'); document.getElementById('tb').innerHTML = '<tr><td colspan="9" class="empty-msg">' + esc(r.error.message) + '</td></tr>'; return; }
+  users = Array.isArray(r.data) ? r.data : [];
+  renderSum(); render();
+}
+
+function setTab(t) {
+  document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-t') === t); });
+  document.getElementById('panelRoles').style.display = t === 'roles' ? '' : 'none';
+  document.getElementById('panelSoon').style.display = t === 'roles' ? 'none' : '';
+}
+
+function scopeText(u) {
+  var a = (u.scope_depts || []).concat(u.scope_procs || []);
+  if (!a.length) return '';
+  if ((u.scope_procs || []).length === PROCS.length) a = (u.scope_depts || []).concat(['현장 전 공정']);
+  return a.join(' · ');
+}
+
+function renderSum() {
+  var byRole = { '대표이사': [], '부문장': [], '부서팀장': [], '경영지원팀장': [] }, cc = [];
+  users.forEach(function (u) { if (u.role_title && byRole[u.role_title]) byRole[u.role_title].push(u.name + (scopeText(u) ? '(' + scopeText(u) + ')' : '')); if (u.cc_all) cc.push(u.name); });
+  var h = '';
+  Object.keys(byRole).forEach(function (k) { h += '<span class="rc' + (byRole[k].length ? '' : ' miss') + '"><b>' + k + '</b>' + (byRole[k].length ? esc(byRole[k].join(', ')) : '미지정') + '</span>'; });
+  h += '<span class="rc"><b>참조</b>' + (cc.length ? esc(cc.join(', ')) : '없음') + '</span>';
+  document.getElementById('roleSum').innerHTML = h;
+}
+
+function render() {
+  var q = (document.getElementById('q').value || '').trim().toLowerCase(), only = document.getElementById('onlyRole').checked;
+  var rows = users.filter(function (u) {
+    if (only && !u.role_title && !u.cc_all) return false;
+    if (!q) return true;
+    return [u.name, u.emp_code, u.department, u.process].join(' ').toLowerCase().indexOf(q) !== -1;
+  });
+  if (!rows.length) { document.getElementById('tb').innerHTML = '<tr><td colspan="9" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
+  var today = new Date().toISOString().slice(0, 10);
+  document.getElementById('tb').innerHTML = rows.map(function (u) {
+    var role = u.role_title ? '<span class="rolepill ' + ROLE_CLS[u.role_title] + '">' + esc(u.role_title) + '</span>' : '<span style="color:#cbd5e1">-</span>';
+    if (u.cc_all) role += ' <span class="rolepill rp-cc">참조</span>';
+    var dep = ''; if (u.deputy_emp_code) { var d = users.filter(function (x) { return x.emp_code === u.deputy_emp_code; })[0]; dep = (d ? d.name : u.deputy_emp_code); }
+    var ab = u.absent_until ? ' <span class="absent">' + (u.absent_until >= today ? '부재 ~' + u.absent_until : '(부재 종료 ' + u.absent_until + ')') + '</span>' : '';
+    return '<tr' + (u.active ? '' : ' style="opacity:.5"') + '><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong>' + (u.active ? '' : ' <span class="status-badge status-inactive">비활성</span>') + '</td>'
+      + '<td>' + esc(u.user_type === 'worker' ? '현장' : u.user_type === 'super' ? '슈퍼' : u.user_type === 'admin' ? '관리자' : '사무실') + '</td>'
+      + '<td>' + esc(u.department || u.process || '-') + (u.job_position ? ' <span class="scope">' + esc(u.job_position) + '</span>' : '') + '</td>'
+      + '<td>' + role + '</td><td class="scope">' + esc(scopeText(u)) + '</td><td>' + esc(dep) + ab + '</td><td>' + esc(u.hire_date || '') + '</td>'
+      + '<td>' + (canEdit ? '<button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="openMo(\'' + esc(u.emp_code) + '\')">역할 지정</button>' : '<span style="font-size:11.5px;color:#94a3b8">보기만</span>') + '</td></tr>';
+  }).join('');
+}
+
+function chkHtml(id, list, sel) { return list.map(function (v) { return '<label><input type="checkbox" name="' + id + '" value="' + esc(v) + '"' + ((sel || []).indexOf(v) !== -1 ? ' checked' : '') + '> ' + esc(v) + '</label>'; }).join(''); }
+function chkVals(id) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + id + '"]:checked'), function (i) { return i.value; }); }
+
+function openMo(code) {
+  editing = users.filter(function (u) { return u.emp_code === code; })[0]; if (!editing) return;
+  document.getElementById('moTitle').textContent = editing.name + ' — 결재 역할 지정';
+  document.getElementById('moSub').textContent = editing.emp_code + ' · ' + (editing.department || editing.process || '-') + (editing.job_position ? ' · ' + editing.job_position : '');
+  document.getElementById('fRole').value = editing.role_title || '';
+  document.getElementById('fCc').checked = !!editing.cc_all;
+  document.getElementById('fDepts').innerHTML = chkHtml('dept', DEPTS, editing.scope_depts);
+  document.getElementById('fProcs').innerHTML = chkHtml('proc', PROCS, editing.scope_procs) + '<label><input type="checkbox" onchange="document.querySelectorAll(\'input[name=proc]\').forEach(function(i){i.checked=this.checked}.bind(this))"> 전 공정</label>';
+  var dsel = document.getElementById('fDeputy'); dsel.innerHTML = '<option value="">(없음)</option>' + users.filter(function (u) { return u.active && u.emp_code !== code && u.user_type !== 'worker'; }).map(function (u) { return '<option value="' + esc(u.emp_code) + '"' + (editing.deputy_emp_code === u.emp_code ? ' selected' : '') + '>' + esc(u.name) + ' (' + esc(u.department || u.process || '') + ')</option>'; }).join('');
+  document.getElementById('fAbsent').value = editing.absent_until || '';
+  document.getElementById('fHire').value = editing.hire_date || '';
+  document.getElementById('fPreview').textContent = "저장 뒤 '미리보기'를 누르면 휴가·지출·증명서 결재선을 보여줘요";
+  onRoleChange();
+  document.getElementById('mo').classList.add('show');
+}
+function onRoleChange() {
+  var r = document.getElementById('fRole').value, needScope = (r === '부서팀장' || r === '부문장' || r === '경영지원팀장');
+  document.getElementById('fgScope').style.opacity = needScope ? 1 : .45; document.getElementById('fgProcs').style.opacity = needScope ? 1 : .45;
+}
+function closeMo() { document.getElementById('mo').classList.remove('show'); editing = null; }
+
+async function saveRole() {
+  if (!editing) return;
+  var role = document.getElementById('fRole').value || null, depts = chkVals('dept'), procs = chkVals('proc');
+  if ((role === '부서팀장' || role === '부문장') && !depts.length && !procs.length) { showToast('부서팀장·부문장은 담당 부서나 공정을 하나 이상 골라 주세요', 'error'); return; }
+  var btn = document.getElementById('btnSave'); btn.disabled = true; btn.textContent = '저장 중…';
+  var r = await db.rpc('set_approver_role', {
+    p_emp_code: editing.emp_code, p_role_title: role, p_scope_depts: depts, p_scope_procs: procs,
+    p_cc_all: document.getElementById('fCc').checked, p_deputy: document.getElementById('fDeputy').value || null,
+    p_absent_until: document.getElementById('fAbsent').value || null, p_hire_date: document.getElementById('fHire').value || null
+  });
+  btn.disabled = false; btn.textContent = '저장';
+  if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
+  if (r.data === 0) { showToast('반영된 행이 없어요 (입사코드 확인)', 'error'); return; }
+  showToast(editing.name + ' 역할 저장 ✓');
+  var code = editing.emp_code;
+  await load();
+  editing = users.filter(function (u) { return u.emp_code === code; })[0];
+  previewLine();
+}
+
+async function previewLine() {
+  if (!editing) return;
+  var box = document.getElementById('fPreview'); box.textContent = '계산 중…';
+  var kinds = [['leave', '휴가'], ['expense', '지출·구매'], ['certificate', '증명서']], out = [];
+  for (var i = 0; i < kinds.length; i++) {
+    var r = await db.rpc('hkht_resolve_approvers', { p_emp_code: editing.emp_code, p_kind: kinds[i][0] });
+    if (r.error) { out.push('<b>' + kinds[i][1] + '</b> 오류: ' + esc(r.error.message)); continue; }
+    var line = (r.data || []).map(function (a) { return esc(a.approver_name) + (a.deputy_of ? '(대결)' : '') + ' <span style="color:#94a3b8">' + esc(a.role_title) + '</span>'; }).join(' › ');
+    out.push('<b>' + kinds[i][1] + '</b> ' + (line || '<span style="color:#b45309">결재 없음 → 바로 승인</span>'));
+  }
+  box.innerHTML = out.join('<br>') + '<div class="hint" style="margin-top:4px">※ 저장 전 값이 아니라 DB 에 저장된 현재 역할 기준</div>';
+}
+</script>
+<script src="topnav.js?v=20261216b"></script>
+</body>
+</html>

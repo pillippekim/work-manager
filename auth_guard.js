@@ -118,6 +118,8 @@ window.canShowMenuLink = function (u, perms, href) {
         if (!isMonitor && !isWorker && !isLogistics) {
             // 일반 사용자: 경영지원(자산 관리)만 기본 보호
             if (!mgmtAllowed && pageName === 'asset_manage.html') return false;
+            // 12/17 셀프서비스: 인사관리·회계지원은 경영지원팀(직급 무관)·super 만 (DB 쪽은 hkht_is_hr 가 다시 판정)
+            if ((pageName === 'hr_admin.html' || pageName === 'finance_admin.html') && !(String(u.department || '').indexOf('경영') === 0)) return false;
             return true;
         }
         var allowedPages;

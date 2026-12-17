@@ -43,6 +43,7 @@
           { id: 'inventory_special', label: '특별관리 품목',   href: 'inventory_special.html', icon: '⭐', hide: true } ] },   // 저조: 메뉴 숨김, URL 유지
       { id: 'biz', label: '경영지원', items: [
           { id: 'notices',        label: '공지사항', href: 'notices.html',        icon: '📢' },
+          { id: 'hr_admin',       label: '인사관리', href: 'hr_admin.html',       icon: '🧑‍💼' },   // 12/17 셀프서비스 P1-a: 조직·결재 역할 (휴가·연차·증명서 탭은 P1-d)
           { id: 'asset_manage',   label: '자산 관리', href: 'asset_manage.html',   icon: '📦' } ] },     // 12/16 결정: 경영지원 (문서 관리→품질, 개선 요청→시스템 으로 이동 12/16 15:40)
       { id: 'data', label: '데이터', items: [
           { id: 'data_viewer',    label: '데이터 조회 및 추출',       href: 'data_viewer.html',    icon: '📊' },
@@ -86,7 +87,7 @@
     production: { name: '생산관리', pages: ['mold_dashboard.html', 'mold_layout.html', 'mold_detail.html'] },
     quality:    { name: '품질관리', pages: ['inspection_round_viewer.html', 'inspection_report.html', 'lot_trace.html', 'lot_upload.html'] },
     logistics:  { name: '물류관리', pages: ['inventory_layout.html', 'inventory_rack.html', 'inventory_zone.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_special.html'] },
-    management: { name: '경영지원', pages: ['asset_manage.html'], sensitive: true },
+    management: { name: '경영지원', pages: ['asset_manage.html', 'hr_admin.html', 'finance_admin.html'], sensitive: true },   // 12/17 셀프서비스: 인사관리·회계지원
     data:       { name: '데이터 관리', pages: ['data_viewer.html', 'safety_viewer.html', 'docs_manager.html', 'process_report.html', 'molding_condition.html'] },
     system:     { name: '시스템 관리', pages: ['master_data.html', 'users.html', 'permissions.html', 'change_master.html'] }
   };
