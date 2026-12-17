@@ -17,10 +17,24 @@
 .app { max-width: 1600px; margin: 0 auto; }
 
 /* 공정 탭 (main-tabs와 동일 패턴이지만 클래스명이 다름) */
-.process-tabs { display: flex; gap: 0; margin-bottom: 1rem; background: white; border-radius: 12px; border: 1px solid #e5e5e5; overflow: hidden; }
-.process-tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-size: 14px; font-weight: 500; color: #888; border: none; background: transparent; font-family: inherit; transition: all 0.15s; border-bottom: 2.5px solid transparent; }
+.process-tabs { display: flex; gap: 0; margin-bottom: 1rem; background: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow-x: auto; }   /* 2026-12-17 2차 ⑨: 사용량 순 + 건수 배지, 좁은 화면은 가로 스크롤 */
+.process-tab { flex: 1 1 auto; padding: 12px 10px; text-align: center; cursor: pointer; font-size: 13px; font-weight: 600; color: #64748b; border: none; background: transparent; font-family: inherit; transition: all 0.15s; border-bottom: 2.5px solid transparent; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .process-tab:hover { color: #243bb2; background: #f9f9f9; }
 .process-tab.active { color: #243bb2; border-bottom-color: #243bb2; background: #eff6ff; }
+.process-tab .tab-n { display: none; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; line-height: 1.5; }
+.process-tab .tab-n.has { display: inline-block; }
+.process-tab.active .tab-n { background: #243bb2; color: #fff; }
+.process-tab .tab-n.zero { background: transparent; color: #94a3b8; border: 1px solid #e2e8f0; }
+.period-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.process-section.is-empty .section-card { display: none; }   /* 전체 보기: 0건 공정은 제목 줄만 */
+.process-section.is-empty { margin-bottom: 6px; }
+.process-section.is-empty .section-title { color: #94a3b8; font-weight: 500; }
+.process-section.is-empty .section-count { background: transparent; border: 1px solid #e2e8f0; color: #94a3b8; }
+/* 표 가로 스크롤 때 NO·작업일 열 고정 (머리행 고정과 함께) */
+.table-wrap th:first-child, .table-wrap td:first-child { position: sticky; left: 0; z-index: 6; background: #fff; min-width: 46px; width: 46px; }
+.table-wrap th:nth-child(2), .table-wrap td:nth-child(2) { position: sticky; left: 46px; z-index: 6; background: #fff; box-shadow: 2px 0 0 #f1f5f9; }
+.table-wrap th:first-child, .table-wrap th:nth-child(2) { z-index: 8; background: #f8fafc; }
+.table-wrap tr:hover td:first-child, .table-wrap tr:hover td:nth-child(2) { background: #f8fafc; }
 
 /* 필터 바 */
 .filter-bar { display: flex; gap: 10px; margin-bottom: 1rem; align-items: end; flex-wrap: wrap; }
@@ -135,25 +149,25 @@ th.sortable.desc::after { content:'▼'; color:#243bb2; }
 <div class="app">
 
   <!-- 공정 탭 -->
-  <div class="process-tabs">
-    <button class="process-tab active" data-process="all" onclick="switchProcess('all')">📊 전체</button>
-    <button class="process-tab" data-process="포장" onclick="switchProcess('포장')">📦 포장</button>
-    <button class="process-tab" data-process="검사" onclick="switchProcess('검사')">🔬 검사</button>
-    <button class="process-tab" data-process="혼련(CMB)" onclick="switchProcess('혼련(CMB)')">🧪 혼련(CMB)</button>
-    <button class="process-tab" data-process="재단" onclick="switchProcess('재단')">✂️ 재단</button>
-    <button class="process-tab" data-process="도포" onclick="switchProcess('도포')">🎨 도포</button>
-    <button class="process-tab" data-process="2차가류" onclick="switchProcess('2차가류')">🔥 2차가류</button>
-    <button class="process-tab" data-process="쇼트" onclick="switchProcess('쇼트')">💥 쇼트</button>
-    <button class="process-tab" data-process="성형" onclick="switchProcess('성형')">🏭 성형</button>
-    <button class="process-tab" data-process="조립" onclick="switchProcess('조립')">🔩 조립</button>
-    <button class="process-tab" data-process="사상" onclick="switchProcess('사상')">🪚 사상</button>
+  <div class="process-tabs"><!-- 2026-12-17 2차 ⑨: 순서 = 최근 30일 사용량 순(REDESIGN.md 1-2절) · 조회 뒤 건수 배지 -->
+    <button class="process-tab active" data-process="all" onclick="switchProcess('all')">전체 <span class="tab-n" id="tabn_all"></span></button>
+    <button class="process-tab" data-process="성형" onclick="switchProcess('성형')">성형 <span class="tab-n" id="tabn_성형"></span></button>
+    <button class="process-tab" data-process="검사" onclick="switchProcess('검사')">검사 <span class="tab-n" id="tabn_검사"></span></button>
+    <button class="process-tab" data-process="포장" onclick="switchProcess('포장')">포장 <span class="tab-n" id="tabn_포장"></span></button>
+    <button class="process-tab" data-process="쇼트" onclick="switchProcess('쇼트')">쇼트 <span class="tab-n" id="tabn_쇼트"></span></button>
+    <button class="process-tab" data-process="사상" onclick="switchProcess('사상')">사상 <span class="tab-n" id="tabn_사상"></span></button>
+    <button class="process-tab" data-process="조립" onclick="switchProcess('조립')">조립 <span class="tab-n" id="tabn_조립"></span></button>
+    <button class="process-tab" data-process="2차가류" onclick="switchProcess('2차가류')">2차가류 <span class="tab-n" id="tabn_2차가류"></span></button>
+    <button class="process-tab" data-process="도포" onclick="switchProcess('도포')">도포 <span class="tab-n" id="tabn_도포"></span></button>
+    <button class="process-tab" data-process="혼련(CMB)" onclick="switchProcess('혼련(CMB)')">혼련(CMB) <span class="tab-n" id="tabn_혼련(CMB)"></span></button>
+    <button class="process-tab" data-process="재단" onclick="switchProcess('재단')">재단 <span class="tab-n" id="tabn_재단"></span></button>
   </div>
   <!-- MES 원자료 탭 (mes_data.html 업로드분 — 읽기 전용) -->
   <div class="process-tabs" style="margin-top:-8px;background:#f8f9fc">
-    <span style="flex:0 0 auto;padding:12px 16px;font-size:12px;font-weight:700;color:#64748b;border-right:1px solid #e5e5e5">📥 MES 원자료</span>
-    <button class="process-tab" data-process="MES재단" onclick="switchProcess('MES재단')">✂️ 재단(MES)</button>
-    <button class="process-tab" data-process="MES혼련" onclick="switchProcess('MES혼련')">🧪 혼련(MES)</button>
-    <button class="process-tab" data-process="MES평량" onclick="switchProcess('MES평량')">⚖️ 평량(MES)</button>
+    <span style="flex:0 0 auto;padding:12px 16px;font-size:12px;font-weight:700;color:#64748b;border-right:1px solid #e5e5e5">MES 원자료</span>
+    <button class="process-tab" data-process="MES재단" onclick="switchProcess('MES재단')">재단(MES)</button>
+    <button class="process-tab" data-process="MES혼련" onclick="switchProcess('MES혼련')">혼련(MES)</button>
+    <button class="process-tab" data-process="MES평량" onclick="switchProcess('MES평량')">평량(MES)</button>
     <span style="flex:1 1 auto;padding:12px 16px;font-size:11px;color:#94a3b8;text-align:right">MES 자료 페이지에서 업로드한 재단·혼련·평량 일보 · 수정/삭제는 재업로드로</span>
   </div>
 
@@ -168,11 +182,16 @@ th.sortable.desc::after { content:'▼'; color:#243bb2; }
         <label class="filter-label">종료일</label>
         <input class="filter-input" type="date" id="endDate" />
       </div>
-      <div class="filter-group" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;align-self:end">
-        <button class="btn-period" onclick="setPeriod('today')" style="padding:8px 14px;border:1px solid #243bb2;background:#243bb2;color:white;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">당일</button>
-        <button class="btn-period" onclick="setPeriod('thisMonth')" style="padding:8px 14px;border:1px solid #e0e4ed;background:white;color:#555;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">당월</button>
-        <button class="btn-period" onclick="setPeriod('yesterday')" style="padding:8px 14px;border:1px solid #e0e4ed;background:white;color:#555;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">전일</button>
-        <button class="btn-period" onclick="setPeriod('lastMonth')" style="padding:8px 14px;border:1px solid #e0e4ed;background:white;color:#555;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">전월</button>
+      <div class="filter-group"><!-- 2026-12-17 2차 ⑨: 기간 단축 한 줄(공통 알약) + 최근 7일/30일 -->
+        <label class="filter-label">기간 단축</label>
+        <div class="period-row">
+          <button class="btn-period" onclick="setPeriod('today')">당일</button>
+          <button class="btn-period" onclick="setPeriod('yesterday')">전일</button>
+          <button class="btn-period" onclick="setPeriod('week')">최근 7일</button>
+          <button class="btn-period" onclick="setPeriod('days30')">최근 30일</button>
+          <button class="btn-period" onclick="setPeriod('thisMonth')">당월</button>
+          <button class="btn-period" onclick="setPeriod('lastMonth')">전월</button>
+        </div>
       </div>
       <div class="filter-group">
         <label class="filter-label">사번</label>
@@ -186,7 +205,7 @@ th.sortable.desc::after { content:'▼'; color:#243bb2; }
         <label class="filter-label">설비</label>
         <input class="filter-input" type="text" id="filterEquip" placeholder="설비(호기) 검색" />
       </div>
-      <button class="btn-search" onclick="loadData()">🔍 조회</button>
+      <button class="btn-search" onclick="loadData()">조회</button>
       <button class="btn-excel" onclick="downloadExcel()">📥 엑셀 다운로드</button>
 
       <!-- 전체 탭에서만 보이는 토글 -->
@@ -765,6 +784,20 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove('show'), 2500);
 }
 
+// 2026-12-17 2차 ⑨: PostgREST 는 한 번에 최대 1,000행 → 1,000행씩 이어받아 전부 모음 (긴 기간 조회·엑셀 뒷부분 누락 방지).
+//  · 같은 작업일 행이 페이지 경계에 걸려도 빠지거나 겹치지 않게 호출하는 쪽에서 id 정렬을 덧붙인다.
+async function fetchAllRows(q) {
+  const CH = 1000; let out = [];
+  for (let from = 0; ; from += CH) {
+    const { data, error } = await q.range(from, from + CH - 1);
+    if (error) { console.error('조회 오류', error); showToast('조회 중 오류: ' + (error.message || '')); break; }
+    if (!data || data.length === 0) break;
+    out = out.concat(data);
+    if (data.length < CH) break;
+  }
+  return out;
+}
+
 async function loadProducts() {
   // Supabase는 한 번에 최대 1,000줄만 반환하므로, 1,000개씩 나눠서 전부 불러옴
   let from = 0;
@@ -1026,9 +1059,7 @@ function highlightPeriod(type) {
   document.querySelectorAll('.btn-period').forEach(function(b) {
     var oc = b.getAttribute('onclick') || '';
     var active = oc.indexOf("'" + type + "'") !== -1;
-    b.style.background = active ? '#eef0ff' : 'white';
-    b.style.color = active ? '#243bb2' : '#555';
-    b.style.borderColor = active ? '#243bb2' : '#e0e4ed';
+    b.classList.toggle('active', active);   // 2026-12-17: 인라인 색 대신 공통 .active
     // 전일 버튼은 며칠 전인지 라벨로 표시
     if (oc.indexOf("'yesterday'") !== -1) {
       b.textContent = (type === 'yesterday' && prevDayCount > 1) ? ('전일 (' + prevDayCount + '일 전)') : '전일';
@@ -1050,6 +1081,12 @@ function setPeriod(type) {
     prevDayCount = (lastPeriodType === 'yesterday') ? prevDayCount + 1 : 1;
     const y = new Date(now); y.setDate(y.getDate() - prevDayCount);
     start = end = fmtLocal(y);
+  } else if (type === 'week') {          // 2026-12-17: 오늘 포함 최근 7일
+    const w = new Date(now); w.setDate(w.getDate() - 6);
+    start = fmtLocal(w); end = fmtLocal(now);
+  } else if (type === 'days30') {        // 오늘 포함 최근 30일
+    const m = new Date(now); m.setDate(m.getDate() - 29);
+    start = fmtLocal(m); end = fmtLocal(now);
   } else if (type === 'thisMonth') {
     start = fmtLocal(new Date(now.getFullYear(), now.getMonth(), 1));
     end = fmtLocal(now);
@@ -1080,7 +1117,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.포장 = data || [];
   }
 
@@ -1090,7 +1127,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.검사 = data || [];
   }
 
@@ -1100,7 +1137,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.CMB = data || [];
   }
 
@@ -1110,7 +1147,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.재단 = data || [];
     
     // 재단 안전 점검 데이터 별도 로드
@@ -1127,7 +1164,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.도포 = data || [];
   }
 
@@ -1137,7 +1174,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData['2차가류'] = data || [];
 
     const { data: pcSafety } = await db.from('postcure_safety_check')
@@ -1152,7 +1189,7 @@ async function loadData() {
     if (!showDeleted) q = q.is('deleted_at', null);
     if (fSabun)  q = q.ilike('worker_id', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.쇼트 = data || [];
   }
 
@@ -1163,7 +1200,7 @@ async function loadData() {
     if (fSabun)  q = q.ilike('sabun', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
     if (fEquip)  q = q.ilike('equipment_no', `%${fEquip}%`);
-    const { data } = await q.order('work_date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: true });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: true }));
     cachedData.성형 = data || [];
   }
 
@@ -1174,7 +1211,7 @@ async function loadData() {
     if (fSabun)  q = q.ilike('sabun', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
     if (fEquip)  q = q.ilike('equipment_no', `%${fEquip}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.조립 = data || [];
   }
 
@@ -1185,7 +1222,7 @@ async function loadData() {
     if (fSabun)  q = q.ilike('sabun', `%${fSabun}%`);
     if (fWorker) q = q.ilike('worker_name', `%${fWorker}%`);
     if (fEquip)  q = q.ilike('equipment_no', `%${fEquip}%`);
-    const { data } = await q.order('work_date', { ascending: false });
+    const data = await fetchAllRows(q.order('work_date', { ascending: false }).order('id', { ascending: true }));
     cachedData.사상 = data || [];
   }
 
@@ -1194,7 +1231,26 @@ async function loadData() {
     cachedData[currentProcess] = await loadMesRows(currentProcess, start, end, fSabun, fWorker, fEquip);
   }
 
+  updateTabCounts();
   render();
+}
+
+// 2026-12-17 2차 ⑨: 공정 탭에 조회 건수 배지 (이번 조회에서 실제로 불러온 공정만 갱신 — 도포·2차가류·쇼트는 항상 불러옴)
+const TAB_KEYS = { '성형': '성형', '검사': '검사', '포장': '포장', '쇼트': '쇼트', '사상': '사상', '조립': '조립', '2차가류': '2차가류', '도포': '도포', '혼련(CMB)': 'CMB', '재단': '재단' };
+const ALWAYS_LOADED = ['도포', '2차가류', '쇼트'];
+function updateTabCounts() {
+  let total = 0;
+  Object.keys(TAB_KEYS).forEach(function (proc) {
+    const loaded = currentProcess === 'all' || currentProcess === proc || ALWAYS_LOADED.indexOf(proc) !== -1;
+    const el = document.getElementById('tabn_' + proc); if (!el) return;
+    if (!loaded) return;   // 전에 본 숫자 유지
+    const n = (cachedData[TAB_KEYS[proc]] || []).length;
+    el.textContent = n.toLocaleString(); el.className = 'tab-n has' + (n === 0 ? ' zero' : '');
+  });
+  const all = document.getElementById('tabn_all');
+  if (all) {
+    if (currentProcess === 'all') { Object.keys(TAB_KEYS).forEach(function (p) { total += (cachedData[TAB_KEYS[p]] || []).length; }); all.textContent = total.toLocaleString(); all.className = 'tab-n has' + (total === 0 ? ' zero' : ''); }
+  }
 }
 
 // ═══ 테이블 정렬 시스템 ═══
@@ -1726,6 +1782,11 @@ function renderAllSections() {
     </div>
   `;
   document.getElementById('resultArea').innerHTML = html;
+  // 2026-12-17 2차 ⑨: 0건 공정은 제목 줄만 남기고 접는다 (전체 탭이 길게 쌓이지 않게)
+  document.querySelectorAll('#resultArea .process-section').forEach(function (sec) {
+    var c = sec.querySelector('.section-count');
+    if (c && /^0건/.test(c.textContent.trim())) { sec.classList.add('is-empty'); c.textContent = '0건 · 접힘'; }
+  });
 }
 
 function renderUnifiedTable() {
