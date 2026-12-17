@@ -133,7 +133,7 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
         <button class="rq-btn primary" onclick="openForm('leave')"><b>+ 연차·휴가 신청</b><span>연차 · 반차 · 경조 · 병가</span></button>
         <button class="rq-btn" onclick="openForm('expense')"><b>+ 지출결의</b><span>쓴 돈 · 영수증 사진</span></button>
         <button class="rq-btn" onclick="openForm('purchase')"><b>+ 구매신청</b><span>사기 전 · 품목·예상 금액</span></button>
-        <button class="rq-btn soon" type="button" title="P1-d 묶음에서 열립니다"><b>증명서</b><span>재직·경력 — 준비 중</span></button>
+        <button class="rq-btn" type="button" onclick="openForm('certificate')"><b>+ 증명서</b><span>재직·경력 — 경영지원 발급</span></button>
       </div>
     </div>
 
@@ -186,6 +186,16 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
       <div class="fg" id="iAttWrap"><label id="iAttLbl">첨부 (선택)</label><div class="files"><label class="pick" for="iAtt">📎 파일 고르기</label><input type="file" id="iAtt" multiple accept="image/*,.pdf"><div class="fl" id="iAttList"></div></div></div>
     </div>
 
+    <!-- 증명서 (P1-d) -->
+    <div id="fCert" style="display:none">
+      <div class="fg"><label>종류 *</label><div class="seg" id="certSeg" style="margin-bottom:0"></div></div>
+      <div class="row2">
+        <div class="fg"><label>용도 *</label><div class="seg" id="certUseSeg" style="margin-bottom:6px"></div><input type="text" id="cUseTxt" placeholder="예: OO은행 대출 · 비자 신청" style="display:none"></div>
+        <div class="fg"><label>부수 · 수령 방법</label><div style="display:flex;gap:8px;align-items:center"><input type="text" id="cCopies" inputmode="numeric" value="1" style="width:70px;text-align:center"><span class="sm">부</span><div class="seg" id="certRecvSeg" style="margin:0 0 0 8px"></div></div></div>
+      </div>
+      <div class="fg"><label>메모 (선택)</label><textarea id="cMemo" placeholder="예: 영문 필요 · 12/20 까지"></textarea></div>
+    </div>
+
     <div class="hint" id="moHint"></div>
     <div class="mo-act">
       <div class="faint" id="moLine"></div>
@@ -209,6 +219,12 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 <script src="topnav.js?v=20261216b"></script>
 <script>
 var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' };
+var CERT_TYPES = ['재직증명서','경력증명서'], CERT_USES = ['은행','관공서','기타'], CERT_RECV = ['PDF','종이'];
+var certType = '재직증명서', certUse = '은행', certRecv = 'PDF';
+function segHtml(id, list, cur, fn) { return list.map(function (x) { return '<button type="button" class="' + (x === cur ? 'on' : '') + '" onclick="' + fn + '(\'' + x + '\')">' + x + '</button>'; }).join(''); }
+function setCertType(t) { certType = t; document.getElementById('certSeg').innerHTML = segHtml('certSeg', CERT_TYPES, t, 'setCertType'); }
+function setCertUse(t) { certUse = t; document.getElementById('certUseSeg').innerHTML = segHtml('certUseSeg', CERT_USES, t, 'setCertUse'); var tx = document.getElementById('cUseTxt'); tx.style.display = t === '기타' ? '' : 'none'; if (t === '기타') tx.focus(); }
+function setCertRecv(t) { certRecv = t; document.getElementById('certRecvSeg').innerHTML = segHtml('certRecvSeg', CERT_RECV, t, 'setCertRecv'); }
 var LEAVE_TYPES = ['연차','반차오전','반차오후','경조','병가','기타'];
 var LEAVE_LABEL = { '연차':'연차', '반차오전':'반차 오전', '반차오후':'반차 오후', '경조':'경조', '병가':'병가', '기타':'기타' };
 // 확정 H — 이카운트 판매비와관리비 계정과목 (SELFSERVICE_STANDARD.md ⑥절)
@@ -369,9 +385,10 @@ function dateOf(t, label) { if (t.value && !(t.getDate && t.getDate())) { t.clas
 async function openForm(kind, prefill) {
   formKind = kind; parentId = prefill ? prefill.parent_id : null; lFiles = []; iFiles = []; rowFiles = {};
   document.getElementById('fLeave').style.display = kind === 'leave' ? '' : 'none';
-  document.getElementById('fItems').style.display = kind === 'leave' ? 'none' : '';
-  document.getElementById('moBox').classList.toggle('wide', kind !== 'leave');
-  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청' }[kind] + (parentId ? ' (재상신)' : '');
+  document.getElementById('fItems').style.display = (kind === 'expense' || kind === 'purchase') ? '' : 'none';
+  document.getElementById('fCert').style.display = kind === 'certificate' ? '' : 'none';
+  document.getElementById('moBox').classList.toggle('wide', kind === 'expense' || kind === 'purchase');
+  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청' }[kind] + (parentId ? ' (재상신)' : '');
   document.getElementById('moSub').innerHTML = '신청자 <b>' + esc(me.name) + '</b> (' + esc(me.emp_code) + ' · ' + esc(me.department || me.process || '-') + ') · 결재선: <span id="lineTxt">확인 중…</span>';
   document.getElementById('lAttList').innerHTML = ''; document.getElementById('iAttList').innerHTML = ''; document.getElementById('lAtt').value = ''; document.getElementById('iAtt').value = '';
   if (kind === 'leave') {
@@ -381,6 +398,10 @@ async function openForm(kind, prefill) {
     ['lStart','lEnd'].forEach(function (id) { document.getElementById(id).classList.remove('bad'); });
     calcLeave();
     document.getElementById('moHint').textContent = '날짜는 숫자 8자리만 치면 자동 완성 · 잔여 연차보다 많이 신청하면 경고만 하고 상신은 됩니다 · 반차는 0.5일';
+  } else if (kind === 'certificate') {
+    setCertType(prefill && prefill.title && CERT_TYPES.indexOf(prefill.title) !== -1 ? prefill.title : '재직증명서'); setCertUse('은행'); setCertRecv('PDF');
+    document.getElementById('cUseTxt').value = ''; document.getElementById('cCopies').value = '1'; document.getElementById('cMemo').value = '';
+    document.getElementById('moHint').textContent = '경영지원팀장 → 대표이사 결재 뒤 경영지원에서 발급합니다 (급여명세서는 2차)';
   } else {
     var isP = kind === 'purchase';
     document.getElementById('payWrap').style.display = isP ? 'none' : '';
@@ -548,6 +569,11 @@ async function submitForm() {
       if (leaveType === '병가' && d.days >= 3 && !lFiles.length) throw new Error('병가 3일 이상은 진단서를 첨부해 주세요');
       payload.leave = { leave_type: leaveType, start_date: s, end_date: e, reason: reason || null, emergency_phone: document.getElementById('lPhone').value.trim() || null };
       payload.memo = reason || null;
+    } else if (kind === 'certificate') {
+      var useTxt = document.getElementById('cUseTxt').value.trim(); if (certUse === '기타' && !useTxt) throw new Error('용도를 적어 주세요');
+      var copies = parseInt(document.getElementById('cCopies').value, 10); if (!(copies >= 1 && copies <= 20)) throw new Error('부수는 1~20 사이로 적어 주세요');
+      var cm = document.getElementById('cMemo').value.trim();
+      payload.title = certType; payload.memo = '용도 ' + (certUse === '기타' ? useTxt : certUse) + ' · ' + copies + '부 · ' + certRecv + (cm ? ' · ' + cm : '');
     } else {
       var items = readItems(); var memo = document.getElementById('iMemo').value.trim();
       if (kind === 'purchase' && !memo) throw new Error('용도·사유를 적어 주세요');
@@ -564,6 +590,7 @@ async function submitForm() {
   submitting = true; var btn = document.getElementById('btnSubmit'); btn.disabled = true; btn.textContent = '올리는 중…';
   try {
     if (kind === 'leave') payload.attachments = await uploadFiles(lFiles, 'a');
+    else if (kind === 'certificate') payload.attachments = [];
     else {
       payload.attachments = await uploadFiles(iFiles, 'a');
       for (var i = 0; i < payload.items.length; i++) { var f = rowFiles[payload.items[i]._k]; if (f) { var up = await uploadFiles([f], 'r' + (i + 1)); payload.items[i].receipt_path = up[0].path; } delete payload.items[i]._k; }
@@ -591,7 +618,7 @@ async function withdraw(id) {
 }
 function resubmit(id) {
   var q = reqs.filter(function (x) { return x.id === id; })[0]; if (!q) return;
-  var pre = { parent_id: q.id, memo: q.memo, pay_method: q.pay_method || null };
+  var pre = { parent_id: q.id, memo: q.memo, pay_method: q.pay_method || null, title: q.title };
   if (q.kind === 'leave') pre.leave = leaveMap[q.id] || null;
   else pre.items = (itemMap[q.id] || []).map(function (it) { return Object.assign({}, it); });
   closeDetail(); openForm(q.kind, pre);

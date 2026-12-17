@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 상단 메뉴 -->
 <link rel="stylesheet" href="common.css">
 <script src="vendor/supabase-2.119.0.js"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js"></script>
 <script src="auth_guard.js"></script>
 <script src="menu.js?v=20261216c"></script><!-- 메뉴 정의 한 벌 -->
 <style>
@@ -64,6 +65,27 @@
 .mo-act .go .key { background:rgba(255,255,255,.25); }
 .preview { background:#f8fafc; border:1px solid var(--c-line); border-radius:10px; padding:10px 12px; font-size:12.5px; color:#334155; margin-top:8px; line-height:1.8; }
 .preview b { color:var(--c-navy); }
+/* P1-d: 휴가 전체·연차 관리·증명서 (12/17) */
+.sum { display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+.sum .c { flex:1; min-width:130px; background:#fff; border:1px solid var(--c-line); border-radius:12px; padding:12px 16px; cursor:pointer; }
+.sum .c.on { border-color:#243bb2; background:#f0f3ff; }
+.sum .l { font-size:12px; color:var(--c-muted); font-weight:600; } .sum .n { font-size:24px; font-weight:800; line-height:1.1; margin-top:4px; } .sum .n small { font-size:13px; font-weight:600; }
+.st { display:inline-block; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+.st.wait { background:#fef3c7; color:#92400e; } .st.ok { background:#dcfce7; color:#15803d; } .st.no { background:#fee2e2; color:#b91c1c; } .st.cancel { background:#f1f5f9; color:#64748b; }
+.flow { display:inline-flex; align-items:center; gap:4px; font-size:11.5px; color:#64748b; white-space:nowrap; }
+.flow i { font-style:normal; display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; font-size:10px; font-weight:800; border:1.5px solid #cbd5e1; color:#94a3b8; }
+.flow i.done { background:#15803d; border-color:#15803d; color:#fff; } .flow i.now { border-color:#243bb2; color:#243bb2; background:#eef2ff; } .flow i.no { background:#b91c1c; border-color:#b91c1c; color:#fff; } .flow i.skip { border-style:dashed; }
+.flow .arr { color:#cbd5e1; }
+.mini { height:30px; padding:0 10px; border:1px solid var(--c-line); border-radius:7px; background:#fff; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; color:#334155; white-space:nowrap; }
+.mini.go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; }
+.tools .datef input[type=text] { width:120px; height:34px; } .tools .datef .cal { height:34px; width:34px; }
+.tools select { height:34px; padding:0 8px; border:1px solid #d1d5db; border-radius:7px; font-size:13px; font-family:inherit; background:#fff; }
+.faint { font-size:11.5px; color:#94a3b8; } .sm { font-size:11.5px; color:#64748b; }
+.neg { color:#b91c1c; font-weight:700; }
+.fg input[type=text], .fg textarea { width:100%; height:40px; padding:0 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:14px; font-family:inherit; }
+.fg textarea { height:64px; padding:8px 12px; }
+.mo-act .go.danger { background:#b91c1c; border-color:#b91c1c; }
+.up { display:inline-block; } .up input[type=file] { display:none; }
 @media(max-width:768px){ .flowline, .row2 { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -78,7 +100,7 @@
       <h1>인사관리</h1>
       <div class="sub">휴가 신청 전체 · 연차 관리(부여·조정·연말 집계) · 증명서 발급 · 조직·결재 역할 — 경영지원·대표</div>
     </div>
-    <div class="header-actions"><a href="users.html">사용자 관리</a></div>
+    <div class="header-actions"><a href="finance_admin.html">회계지원</a><a href="approvals.html">결재·보고함</a><a href="users.html">사용자 관리</a></div>
   </div>
 </div>
 
@@ -87,13 +109,67 @@
 
   <div id="app" class="hidden">
     <div class="tabs">
-      <div class="tab" data-t="leave" onclick="setTab('leave')">휴가 신청 전체<span class="soon">P1-d</span></div>
-      <div class="tab" data-t="balance" onclick="setTab('balance')">연차 관리<span class="soon">P1-d</span></div>
-      <div class="tab" data-t="cert" onclick="setTab('cert')">증명서 발급<span class="soon">P1-d</span></div>
-      <div class="tab active" data-t="roles" onclick="setTab('roles')">조직·결재 역할</div>
+      <div class="tab active" data-t="leave" onclick="setTab('leave')">휴가 신청 전체</div>
+      <div class="tab" data-t="balance" onclick="setTab('balance')">연차 관리</div>
+      <div class="tab" data-t="cert" onclick="setTab('cert')">증명서 발급<span class="soon" id="nCert"></span></div>
+      <div class="tab" data-t="roles" onclick="setTab('roles')">조직·결재 역할</div>
     </div>
-    <div class="panel" id="panelSoon" style="display:none"><div class="soon-box">이 탭은 <b>P1-d 묶음</b>에서 열립니다.<br>지금은 <b>조직·결재 역할</b>부터 지정해 주세요 — 결재선이 이 지정으로 정해집니다.</div></div>
-    <div class="panel" id="panelRoles">
+
+    <!-- 휴가 신청 전체 (P1-d) -->
+    <div class="panel" id="panelLeave">
+      <div class="sum" id="lvSum"></div>
+      <div class="tools">
+        <span class="datef"><input type="text" id="lvFrom" maxlength="10" placeholder="연도-월-일" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1"></span><span style="color:#aaa">~</span>
+        <span class="datef"><input type="text" id="lvTo" maxlength="10" placeholder="연도-월-일" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1"></span>
+        <select id="lvType" onchange="renderLeave()"><option value="">종류 전체</option><option>연차</option><option>반차오전</option><option>반차오후</option><option>경조</option><option>병가</option><option>기타</option></select>
+        <select id="lvSt" onchange="renderLeave()"><option value="">상태 전체</option><option>대기</option><option>승인</option><option>반려</option><option>취소</option></select>
+        <select id="lvDept" onchange="renderLeave()"><option value="">부서/공정 전체</option></select>
+        <input type="text" id="lvQ" placeholder="이름 · 입사코드 · 번호 · 사유" oninput="renderLeave()">
+        <button type="button" class="btn-search" onclick="loadLeave()">조회</button>
+        <span style="flex:1"></span>
+        <button type="button" class="btn-excel" onclick="exportLeave()">📥 엑셀</button>
+      </div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th>번호</th><th>신청자</th><th>부서 / 공정</th><th>종류</th><th>기간</th><th style="text-align:right">일수</th><th>사유</th><th>결재 진행</th><th>상태</th><th>신청일</th><th></th></tr></thead>
+        <tbody id="lvTb"><tr><td colspan="11" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+
+    <!-- 연차 관리 (P1-d) -->
+    <div class="panel" id="panelBalance" style="display:none">
+      <div class="sum" id="bSum"></div>
+      <div class="tools">
+        <select id="bYear" onchange="loadBalance()"></select>
+        <input type="text" id="bQ" placeholder="이름 · 입사코드 · 부서/공정" oninput="renderBalance()">
+        <label><input type="checkbox" id="bOnlyMissing" onchange="renderBalance()"> 장부 없는 사람만</label>
+        <span style="flex:1"></span>
+        <button type="button" class="btn-secondary" id="btnGrant" onclick="grantAll()">1/1 일괄 부여</button>
+        <span class="up"><label class="btn-secondary" for="bUpload" style="cursor:pointer">📤 엑셀 올리기(초기값)</label><input type="file" id="bUpload" accept=".xlsx,.xls,.csv" onchange="uploadBalance(this)"></span>
+        <button type="button" class="btn-excel" onclick="exportBalance()">📥 엑셀</button>
+      </div>
+      <div class="faint" style="margin-bottom:10px">부여 규칙(확정 F·G): 1/1 일괄 — 근속 1년↑ 15일 + 3년차부터 2년마다 1일(최대 25) · 입사 첫 해는 남은 달 비례 · 이월 없음 · 연말 수당 인정은 부여의 20%까지(연차사용촉진제), 나머지는 소멸 · 사용은 승인된 연차·반차가 자동 가산 · 엑셀 올리기: 열 이름 <b>입사코드 · 부여 · 조정 · 메모</b></div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th>입사코드</th><th>이름</th><th>부서 / 공정</th><th>입사일</th><th style="text-align:right">부여</th><th style="text-align:right">조정</th><th style="text-align:right">사용</th><th style="text-align:right">잔여</th><th style="text-align:right">수당 인정(20%)</th><th style="text-align:right">소멸 예정</th><th>메모</th><th></th></tr></thead>
+        <tbody id="bTb"><tr><td colspan="12" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+
+    <!-- 증명서 발급 (P1-d) -->
+    <div class="panel" id="panelCert" style="display:none">
+      <div class="tools">
+        <label><input type="checkbox" id="cOnlyTodo" checked onchange="renderCert()"> 미발급만</label>
+        <input type="text" id="cQ" placeholder="이름 · 입사코드 · 번호" oninput="renderCert()">
+        <button type="button" class="btn-search" onclick="loadCert()">조회</button>
+        <span style="flex:1"></span>
+        <span class="faint">발급은 경영지원이 수동(1차) — 승인된 신청을 발급 완료로 기록합니다 · 증명서 신청은 내 신청 화면에서</span>
+      </div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th>번호</th><th>신청자</th><th>부서 / 공정</th><th>종류</th><th>용도 · 부수 · 수령</th><th>결재 진행</th><th>상태</th><th>신청일</th><th>발급</th></tr></thead>
+        <tbody id="cTb"><tr><td colspan="9" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+
+    <div class="panel" id="panelRoles" style="display:none">
       <div class="flowline">
         <div class="c"><b>휴가</b>부서팀장(현장: 현장책임)<span class="arr">›</span>부문장<span class="arr">›</span>대표이사</div>
         <div class="c"><b>지출결의 · 구매신청</b>부문장<span class="arr">›</span>대표이사 <span style="color:#94a3b8">(금액 무관)</span></div>
@@ -145,6 +221,28 @@
     </div>
   </div>
 </div>
+<!-- 연차 부여·조정 모달 -->
+<div class="mo" id="bmo">
+  <div class="mo-box" style="width:520px">
+    <h3 id="bmoTitle">연차 부여·조정</h3>
+    <div class="sub" id="bmoSub"></div>
+    <div class="row2">
+      <div class="fg"><label>부여 (일)</label><input type="text" id="bGranted" inputmode="decimal" placeholder="예: 15"><div class="hint">0.5 단위 · 수당 인정 한도는 부여×20% 로 자동</div></div>
+      <div class="fg"><label>조정 (+/- 일)</label><input type="text" id="bAdjusted" inputmode="decimal" placeholder="예: -1 또는 2"><div class="hint">포상·정산 등 수동 가감</div></div>
+    </div>
+    <div class="fg"><label>메모 (사유)</label><textarea id="bMemo" placeholder="예: 2026 부여 · 근속 7년"></textarea></div>
+    <div class="mo-act"><div class="faint" id="bmoNote"></div><div class="r"><button type="button" onclick="closeBmo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnBSave" onclick="saveBalance()">저장 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
+<!-- 승인 취소 모달 -->
+<div class="mo" id="cmo">
+  <div class="mo-box" style="width:520px">
+    <h3>휴가 승인 취소 처리</h3>
+    <div class="sub" id="cmoSub"></div>
+    <div class="fg"><label>취소 사유 * (신청자에게 보입니다)</label><textarea id="cReason" placeholder="예: 본인 요청 — 출근으로 변경"></textarea></div>
+    <div class="mo-act"><div class="faint">승인된 휴가를 취소하면 사용 연차가 되돌아옵니다</div><div class="r"><button type="button" onclick="closeCmo()">닫기 <span class="key">Esc</span></button><button type="button" class="go danger" id="btnCancel" onclick="doCancel()">취소 처리 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -152,6 +250,7 @@ var DEPTS = ['연구개발팀','품질관리팀','생산관리팀','물류관리
 var PROCS = ['도포','성형','2차가류','쇼트','사상','조립','검사','포장'];
 var ROLE_CLS = { '대표이사':'rp-ceo', '부문장':'rp-div', '부서팀장':'rp-team', '경영지원팀장':'rp-hr' };
 var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' };
+var LEAVE_LABEL = { '연차':'연차', '반차오전':'반차 오전', '반차오후':'반차 오후', '경조':'경조', '병가':'병가', '기타':'기타' };
 function ccText(u) { var k = (u.cc_kinds || []); if (!k.length) return ''; var ks = k.length === 4 ? '전 양식' : k.map(function (x) { return KIND_KO[x] || x; }).join('·'); return ks + (u.cc_scope === 'scope' ? '(담당만)' : ''); }
 var me = null, users = [], editing = null, canEdit = false;
 var db = null;   // auth_guard 의 세션 클라이언트 (agClient) — 로그인 토큰으로 rpc 호출
@@ -168,8 +267,191 @@ function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function
   var ok = canEdit || me.cc_all === true || (Array.isArray(me.cc_kinds) && me.cc_kinds.length > 0);   // 참조자는 보기만
   if (!ok) { document.getElementById('noPerm').classList.remove('hidden'); return; }
   document.getElementById('app').classList.remove('hidden');
-  await load();
+  var t0 = new Date(); document.getElementById('lvFrom').value = ymd(new Date(t0.getFullYear(), t0.getMonth() - 1, 1)); document.getElementById('lvTo').value = ymd(new Date(t0.getFullYear(), t0.getMonth() + 2, 0));
+  var ys = document.getElementById('bYear'); for (var y = t0.getFullYear() + 1; y >= t0.getFullYear() - 2; y--) ys.innerHTML += '<option value="' + y + '"' + (y === t0.getFullYear() ? ' selected' : '') + '>' + y + '년</option>';
+  await load();            // 사용자·역할 목록(모든 탭이 씀)
+  loaded.leave = true; await loadLeave(); loadCert();
 })();
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseYmd(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function md(s) { var d = parseYmd(s); if (!d) return s || ''; return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + '일월화수목금토'[d.getDay()] + ')'; }
+function mdShort(s) { return s ? String(s).slice(5, 10).replace('-', '/') : ''; }
+function localYmd(ts) { return ymd(new Date(ts)); }
+function won(n) { return (Math.round(Number(n) || 0)).toLocaleString('ko-KR'); }
+function stHtml(q) { var cls = { '대기':'wait', '승인':'ok', '반려':'no', '취소':'cancel' }[q.status] || ''; return '<span class="st ' + cls + '">' + esc(q.status) + (q.status === '대기' ? ' ' + q.current_step + '/' + q.total_steps : '') + '</span>'; }
+function flowHtml(q, as) {
+  as = as || []; if (!as.length) return '<span class="faint">결재선 없음</span>';
+  return '<span class="flow">' + as.map(function (a, i) {
+    var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : (a.status === '건너뜀' || a.status === '취소') ? 'skip' : '';
+    return (i ? '<span class="arr">›</span>' : '') + '<i class="' + cls + '" title="' + esc(a.memo || '') + '">' + (a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step) + '</i>' + esc(a.role_title === '대표이사' ? '대표' : a.approver_name);
+  }).join('') + '</span>';
+}
+function userOf(code) { return users.filter(function (u) { return u.emp_code === code; })[0]; }
+
+/* ── 휴가 신청 전체 ── */
+var lvReqs = [], lvLeave = {}, lvAppr = {}, lvSumF = '';
+async function loadLeave() {
+  var from = dateVal2('lvFrom'), to = dateVal2('lvTo'); if (from === false || to === false) return;
+  // 기간은 휴가 시작일 기준(leave_requests) → 먼저 leave_requests 를 기간으로 고르고 requests 를 붙임
+  var lq = db.from('leave_requests').select('*').order('start_date', { ascending: false }).limit(1000);
+  if (from) lq = lq.gte('end_date', from); if (to) lq = lq.lte('start_date', to);
+  var lr = await lq;
+  if (lr.error) { showToast('휴가 조회 오류: ' + lr.error.message, 'error'); return; }
+  lvLeave = {}; (lr.data || []).forEach(function (l) { lvLeave[l.request_id] = l; });
+  var ids = Object.keys(lvLeave).map(Number); lvReqs = []; lvAppr = {};
+  if (ids.length) {
+    var rs = await Promise.all([db.from('requests').select('*').in('id', ids), db.from('approvals').select('*').eq('target_type', 'request').in('target_id', ids).order('step')]);
+    lvReqs = (rs[0].data || []).sort(function (a, b) { return (lvLeave[b.id].start_date > lvLeave[a.id].start_date) ? 1 : -1; });
+    (rs[1].data || []).forEach(function (a) { (lvAppr[a.target_id] = lvAppr[a.target_id] || []).push(a); });
+  }
+  var depts = {}; lvReqs.forEach(function (q) { if (q.dept) depts[q.dept] = 1; });
+  var sel = document.getElementById('lvDept'), cur = sel.value; sel.innerHTML = '<option value="">부서/공정 전체</option>' + Object.keys(depts).sort().map(function (d) { return '<option>' + esc(d) + '</option>'; }).join(''); sel.value = cur;
+  renderLeaveSum(); renderLeave();
+}
+function renderLeaveSum() {
+  var t = ymd(new Date()), ym = t.slice(0, 7), c = { month: 0, wait: 0, days: 0, today: 0 }, todayNames = [];
+  lvReqs.forEach(function (q) { var l = lvLeave[q.id]; if (!l) return; if (String(l.start_date).slice(0, 7) === ym) { c.month++; if (q.status === '승인') c.days += Number(l.days); } if (q.status === '대기') c.wait++; if (q.status === '승인' && l.start_date <= t && l.end_date >= t) { c.today++; todayNames.push(q.requester_name); } });
+  document.getElementById('lvSum').innerHTML = [['month', '이번 달 신청', c.month, ''], ['wait', '결재 대기', c.wait, 'color:#b45309'], ['days', '이번 달 승인 일수', c.days + '<small> 일</small>', ''], ['today', '오늘 휴가자', c.today + (todayNames.length ? '<small> ' + esc(todayNames.slice(0, 3).join(' · ')) + (todayNames.length > 3 ? ' 외' : '') + '</small>' : ''), 'color:#243bb2']]
+    .map(function (x) { return '<div class="c' + (lvSumF === x[0] ? ' on' : '') + '" onclick="lvSumF=lvSumF===\'' + x[0] + '\'?\'\':\'' + x[0] + '\';renderLeaveSum();renderLeave()"><div class="l">' + x[1] + '</div><div class="n" style="' + x[3] + '">' + x[2] + '</div></div>'; }).join('');
+}
+function lvFiltered() {
+  var ty = document.getElementById('lvType').value, st = document.getElementById('lvSt').value, dp = document.getElementById('lvDept').value, q = (document.getElementById('lvQ').value || '').trim().toLowerCase(), t = ymd(new Date()), ym = t.slice(0, 7);
+  return lvReqs.filter(function (x) {
+    var l = lvLeave[x.id];
+    if (lvSumF === 'month' && String(l.start_date).slice(0, 7) !== ym) return false; if (lvSumF === 'wait' && x.status !== '대기') return false;
+    if (lvSumF === 'days' && !(x.status === '승인' && String(l.start_date).slice(0, 7) === ym)) return false; if (lvSumF === 'today' && !(x.status === '승인' && l.start_date <= t && l.end_date >= t)) return false;
+    if (ty && l.leave_type !== ty) return false; if (st && x.status !== st) return false; if (dp && x.dept !== dp) return false;
+    if (q && [x.no, x.requester_name, x.emp_code, l.reason, x.dept].join(' ').toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+}
+function renderLeave() {
+  var rows = lvFiltered(), tb = document.getElementById('lvTb');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="11" class="empty-msg">' + (lvReqs.length ? '조건에 맞는 휴가 신청이 없어요' : '기간 안에 휴가 신청이 없어요') + '</td></tr>'; return; }
+  tb.innerHTML = rows.map(function (q) { var l = lvLeave[q.id]; var canCancel = canEdit && q.status === '승인';
+    return '<tr><td style="white-space:nowrap">' + esc(q.no || '#' + q.id) + '</td><td><strong>' + esc(q.requester_name) + '</strong> <span class="faint">' + esc(q.emp_code) + '</span></td><td>' + esc(q.dept || '') + '</td><td>' + esc(LEAVE_LABEL[l.leave_type] || l.leave_type) + '</td><td style="white-space:nowrap">' + esc(md(l.start_date)) + (l.end_date !== l.start_date ? ' ~ ' + esc(md(l.end_date)) : '') + '</td><td style="text-align:right">' + esc(l.days) + '</td><td class="sm">' + esc(l.reason || '') + (l.emergency_phone ? ' <span class="faint">' + esc(l.emergency_phone) + '</span>' : '') + '</td><td>' + flowHtml(q, lvAppr[q.id]) + '</td><td>' + stHtml(q) + (q.cancel_reason ? ' <span class="faint">' + esc(q.cancel_reason) + '</span>' : '') + '</td><td style="white-space:nowrap">' + esc(mdShort(localYmd(q.created_at))) + (q.source === 'field' ? ' <span class="faint">현장</span>' : '') + '</td><td>' + (canCancel ? '<button type="button" class="mini" onclick="openCmo(' + q.id + ')">승인 취소</button>' : '') + '</td></tr>'; }).join('');
+}
+function exportLeave() {
+  var rows = lvFiltered(); if (!rows.length) { showToast('내보낼 행이 없어요', 'error'); return; }
+  var out = rows.map(function (q) { var l = lvLeave[q.id]; var as = lvAppr[q.id] || []; return { '번호': q.no, '신청자': q.requester_name, '입사코드': q.emp_code, '부서/공정': q.dept, '종류': l.leave_type, '시작일': l.start_date, '종료일': l.end_date, '일수': Number(l.days), '사유': l.reason || '', '비상연락처': l.emergency_phone || '', '상태': q.status, '결재': as.map(function (a) { return a.approver_name + ':' + a.status; }).join(' > '), '신청일': localYmd(q.created_at), '경로': q.source, '취소사유': q.cancel_reason || '' }; });
+  var ws = XLSX.utils.json_to_sheet(out), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '휴가신청'); XLSX.writeFile(wb, '휴가신청_' + ymd(new Date()).replace(/-/g, '') + '.xlsx');
+}
+var cancelId = null, busyC = false;
+function openCmo(id) { var q = lvReqs.filter(function (x) { return x.id === id; })[0]; if (!q) return; var l = lvLeave[id]; cancelId = id; document.getElementById('cmoSub').textContent = (q.no || '') + ' · ' + q.requester_name + ' · ' + (LEAVE_LABEL[l.leave_type] || l.leave_type) + ' ' + l.days + '일 ' + md(l.start_date); document.getElementById('cReason').value = ''; document.getElementById('cmo').classList.add('show'); setTimeout(function () { document.getElementById('cReason').focus(); }, 50); }
+function closeCmo() { if (busyC) return; document.getElementById('cmo').classList.remove('show'); cancelId = null; }
+async function doCancel() {
+  if (!cancelId || busyC) return; var reason = document.getElementById('cReason').value.trim(); if (!reason) { showToast('취소 사유를 적어 주세요', 'error'); return; }
+  busyC = true; var b = document.getElementById('btnCancel'); b.disabled = true;
+  var r = await db.rpc('admin_cancel_request', { p_request_id: cancelId, p_reason: reason });
+  busyC = false; b.disabled = false; b.innerHTML = '취소 처리 <span class="key">F8</span>';
+  if (r.error) { showToast('취소 실패: ' + r.error.message, 'error'); return; }
+  document.getElementById('cmo').classList.remove('show'); cancelId = null; showToast('취소 처리했어요 — 사용 연차가 되돌아왔어요'); await loadLeave(); loaded.balance = false;
+}
+
+/* ── 연차 관리 ── */
+var bals = {}, bYearV = null, bEditing = null, busyB = false;
+function remainOf(b) { return Math.round((Number(b.granted) + Number(b.carried) + Number(b.adjusted) - Number(b.used)) * 10) / 10; }
+async function loadBalance() {
+  bYearV = Number(document.getElementById('bYear').value);
+  var r = await db.from('leave_balances').select('*').eq('year', bYearV).limit(2000);
+  if (r.error) { showToast('연차 장부 조회 오류: ' + r.error.message, 'error'); return; }
+  bals = {}; (r.data || []).forEach(function (b) { bals[b.emp_code] = b; });
+  loaded.balance = true; renderBalanceSum(); renderBalance();
+}
+function bRows() { return users.filter(function (u) { return u.active && u.user_type !== 'super'; }); }
+function renderBalanceSum() {
+  var c = { n: 0, g: 0, u: 0, r: 0, cap: 0, miss: 0 };
+  bRows().forEach(function (u) { var b = bals[u.emp_code]; if (!b) { c.miss++; return; } c.n++; c.g += Number(b.granted); c.u += Number(b.used); var rem = remainOf(b); c.r += rem; c.cap += Math.max(0, Math.min(rem, Number(b.payable_cap))); });
+  document.getElementById('bSum').innerHTML = [['장부 있음', c.n + '<small> 명</small>' + (c.miss ? ' <small style="color:#b45309">· 없음 ' + c.miss + '</small>' : ''), ''], ['부여 합', c.g + '<small> 일</small>', ''], ['사용 합', c.u + '<small> 일</small>', ''], ['잔여 합', (Math.round(c.r * 10) / 10) + '<small> 일</small>', 'color:#243bb2'], ['연말 수당 인정(20% 한도)', (Math.round(c.cap * 10) / 10) + '<small> 일</small>', 'color:#15803d']]
+    .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
+}
+function renderBalance() {
+  var q = (document.getElementById('bQ').value || '').trim().toLowerCase(), only = document.getElementById('bOnlyMissing').checked;
+  var rows = bRows().filter(function (u) { if (only && bals[u.emp_code]) return false; if (q && [u.name, u.emp_code, u.department, u.process].join(' ').toLowerCase().indexOf(q) === -1) return false; return true; });
+  var tb = document.getElementById('bTb');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="12" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
+  tb.innerHTML = rows.map(function (u) { var b = bals[u.emp_code];
+    if (!b) return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + esc(u.hire_date || '') + '</td><td colspan="7" class="faint">' + bYearV + '년 장부 없음 — 일괄 부여 또는 [부여]</td><td>' + (canEdit ? '<button type="button" class="mini go" onclick="openBmo(\'' + esc(u.emp_code) + '\')">부여</button>' : '') + '</td></tr>';
+    var rem = remainOf(b), cap = Number(b.payable_cap), pay = Math.max(0, Math.min(rem, cap)), lapse = Math.max(0, Math.round((rem - pay) * 10) / 10);
+    return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + esc(u.hire_date || '') + '</td><td style="text-align:right">' + esc(b.granted) + '</td><td style="text-align:right">' + (Number(b.adjusted) ? esc(b.adjusted) : '') + '</td><td style="text-align:right">' + esc(b.used) + '</td><td style="text-align:right;font-weight:700' + (rem < 0 ? ';color:#b91c1c' : '') + '">' + rem + '</td><td style="text-align:right">' + pay + ' <span class="faint">/ ' + cap + '</span></td><td style="text-align:right">' + (lapse ? lapse : '') + '</td><td class="sm">' + esc(b.memo || '') + (b.updated_by ? ' <span class="faint">' + esc(b.updated_by) + ' ' + esc(mdShort(localYmd(b.updated_at))) + '</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openBmo(\'' + esc(u.emp_code) + '\')">조정</button>' : '') + '</td></tr>'; }).join('');
+}
+function openBmo(code) {
+  var u = userOf(code); if (!u) return; var b = bals[code]; bEditing = code;
+  document.getElementById('bmoTitle').textContent = u.name + ' — ' + bYearV + '년 연차 ' + (b ? '조정' : '부여');
+  document.getElementById('bmoSub').textContent = code + ' · ' + (u.department || u.process || '-') + (u.hire_date ? ' · 입사 ' + u.hire_date : ' · 입사일 없음(역할 지정에서 입력)') + (b ? ' · 사용 ' + b.used + ' · 잔여 ' + remainOf(b) : '');
+  document.getElementById('bGranted').value = b ? b.granted : suggestGrant(u); document.getElementById('bAdjusted').value = b ? b.adjusted : 0; document.getElementById('bMemo').value = b ? (b.memo || '') : bYearV + ' 부여';
+  document.getElementById('bmoNote').textContent = b ? '' : '제안값 = 부여 규칙 자동 계산 (고쳐도 됩니다)';
+  document.getElementById('bmo').classList.add('show'); setTimeout(function () { document.getElementById('bGranted').focus(); document.getElementById('bGranted').select(); }, 50);
+}
+function suggestGrant(u) {   // grant_annual_leave 와 같은 규칙
+  if (!u.hire_date) return 15; var hd = parseYmd(u.hire_date); if (!hd) return 15;
+  if (hd.getFullYear() === bYearV) return Math.ceil(15 * (12 - (hd.getMonth() + 1) + 1) / 12 * 2) / 2;
+  var yrs = bYearV - hd.getFullYear(); return Math.min(25, 15 + Math.max(0, Math.floor((yrs - 1) / 2)));
+}
+function closeBmo() { if (busyB) return; document.getElementById('bmo').classList.remove('show'); bEditing = null; }
+async function saveBalance() {
+  if (!bEditing || busyB) return;
+  var g = Number(document.getElementById('bGranted').value), a = Number(document.getElementById('bAdjusted').value || 0), memo = document.getElementById('bMemo').value.trim();
+  if (isNaN(g) || g < 0 || g > 40 || (g * 2) % 1 !== 0) { showToast('부여는 0~40 사이, 0.5 단위로 적어 주세요', 'error'); return; }
+  if (isNaN(a) || (a * 2) % 1 !== 0) { showToast('조정은 0.5 단위로 적어 주세요', 'error'); return; }
+  busyB = true; var btn = document.getElementById('btnBSave'); btn.disabled = true; btn.textContent = '저장 중…';
+  var r = await db.rpc('set_leave_balance', { p_emp_code: bEditing, p_year: bYearV, p_granted: g, p_adjusted: a, p_memo: memo || null });
+  busyB = false; btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>';
+  if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
+  closeBmo(); showToast('연차 장부 저장 ✓'); await loadBalance();
+}
+async function grantAll() {
+  if (!confirm(bYearV + '년 연차를 일괄 부여할까요?\n장부가 이미 있는 사람은 건드리지 않고, 없는 사람만 규칙대로 만듭니다 (입사일 없으면 15일).')) return;
+  var btn = document.getElementById('btnGrant'); btn.disabled = true;
+  var r = await db.rpc('grant_annual_leave', { p_year: bYearV }); btn.disabled = false;
+  if (r.error) { showToast('일괄 부여 실패: ' + r.error.message, 'error'); return; }
+  showToast(bYearV + '년 장부 ' + r.data + '명 새로 만들었어요'); await loadBalance();
+}
+function exportBalance() {
+  var out = bRows().map(function (u) { var b = bals[u.emp_code] || {}; var rem = b.emp_code ? remainOf(b) : ''; return { '입사코드': u.emp_code, '이름': u.name, '부서/공정': u.department || u.process || '', '입사일': u.hire_date || '', '연도': bYearV, '부여': b.granted != null ? Number(b.granted) : '', '조정': b.adjusted != null ? Number(b.adjusted) : '', '사용': b.used != null ? Number(b.used) : '', '잔여': rem, '수당인정한도': b.payable_cap != null ? Number(b.payable_cap) : '', '메모': b.memo || '' }; });
+  var ws = XLSX.utils.json_to_sheet(out), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '연차'); XLSX.writeFile(wb, '연차장부_' + bYearV + '.xlsx');
+}
+async function uploadBalance(inp) {
+  var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  var buf = await f.arrayBuffer(); var wb = XLSX.read(buf, { type: 'array' }); var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  var list = rows.map(function (r) { return { code: String(r['입사코드'] || r['emp_code'] || '').trim(), g: r['부여'] !== '' && r['부여'] != null ? Number(r['부여']) : null, a: r['조정'] !== '' && r['조정'] != null ? Number(r['조정']) : null, memo: String(r['메모'] || '').trim() || null }; }).filter(function (x) { return x.code && (x.g != null || x.a != null); });
+  if (!list.length) { showToast('읽을 행이 없어요 — 열 이름이 입사코드·부여·조정·메모 인지 확인', 'error'); return; }
+  var bad = list.filter(function (x) { return !userOf(x.code); });
+  if (!confirm(bYearV + '년 장부 ' + list.length + '명을 엑셀 값으로 저장할까요? (있는 사람은 덮어씀)' + (bad.length ? '\n사용자에 없는 입사코드 ' + bad.length + '건은 건너뜁니다: ' + bad.slice(0, 5).map(function (x) { return x.code; }).join(', ') : ''))) return;
+  var ok = 0, fail = [];
+  for (var i = 0; i < list.length; i++) { var x = list[i]; if (!userOf(x.code)) continue; var r = await db.rpc('set_leave_balance', { p_emp_code: x.code, p_year: bYearV, p_granted: x.g, p_adjusted: x.a, p_memo: x.memo || '엑셀 초기값' }); if (r.error) fail.push(x.code + ': ' + r.error.message); else ok++; }
+  showToast(ok + '명 저장' + (fail.length ? ' · 실패 ' + fail.length + ' (' + fail[0] + ')' : ''), fail.length ? 'error' : 'success'); await loadBalance();
+}
+
+/* ── 증명서 발급 ── */
+var cReqs = [], cAppr = {};
+async function loadCert() {
+  var r = await db.from('requests').select('*').eq('kind', 'certificate').order('id', { ascending: false }).limit(500);
+  if (r.error) { showToast('증명서 조회 오류: ' + r.error.message, 'error'); return; }
+  cReqs = r.data || []; cAppr = {};
+  var ids = cReqs.map(function (q) { return q.id; });
+  if (ids.length) { var ra = await db.from('approvals').select('*').eq('target_type', 'request').in('target_id', ids).order('step'); (ra.data || []).forEach(function (a) { (cAppr[a.target_id] = cAppr[a.target_id] || []).push(a); }); }
+  loaded.cert = true; renderCert();
+}
+function renderCert() {
+  var only = document.getElementById('cOnlyTodo').checked, q = (document.getElementById('cQ').value || '').trim().toLowerCase();
+  var todo = cReqs.filter(function (x) { return x.status === '승인' && !x.issued_at; }).length;
+  var nc = document.getElementById('nCert'); nc.textContent = todo ? todo : ''; nc.style.color = '#b91c1c';
+  var rows = cReqs.filter(function (x) { if (only && !((x.status === '승인' && !x.issued_at) || x.status === '대기')) return false; if (q && [x.no, x.requester_name, x.emp_code].join(' ').toLowerCase().indexOf(q) === -1) return false; return true; });
+  var tb = document.getElementById('cTb');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="9" class="empty-msg">' + (cReqs.length ? '조건에 맞는 신청이 없어요' : '증명서 신청이 아직 없어요') + '</td></tr>'; return; }
+  tb.innerHTML = rows.map(function (x) { return '<tr><td style="white-space:nowrap">' + esc(x.no || '#' + x.id) + '</td><td><strong>' + esc(x.requester_name) + '</strong> <span class="faint">' + esc(x.emp_code) + '</span></td><td>' + esc(x.dept || '') + '</td><td>' + esc(x.title) + '</td><td class="sm">' + esc(x.memo || '') + '</td><td>' + flowHtml(x, cAppr[x.id]) + '</td><td>' + stHtml(x) + '</td><td style="white-space:nowrap">' + esc(mdShort(localYmd(x.created_at))) + '</td><td style="white-space:nowrap">' + (x.issued_at ? '<span class="sm" style="color:#15803d">' + esc(mdShort(localYmd(x.issued_at))) + ' 발급 (' + esc(x.issued_by || '') + ')</span>' : (x.status === '승인' && canEdit ? '<button type="button" class="mini go" onclick="markIssued(' + x.id + ')">발급 완료</button>' : '<span class="faint">' + (x.status === '승인' ? '미발급' : '-') + '</span>')) + '</td></tr>'; }).join('');
+}
+async function markIssued(id) {
+  var x = cReqs.filter(function (q) { return q.id === id; })[0]; if (!x) return;
+  if (!confirm((x.no || '') + ' ' + x.requester_name + ' · ' + x.title + '\n발급 완료로 기록할까요? (발급자: ' + me.name + ')')) return;
+  var r = await db.rpc('mark_request', { p_request_id: id, p_field: 'issued', p_value: null });
+  if (r.error) { showToast('기록 실패: ' + r.error.message, 'error'); return; }
+  if (r.data === 0) { showToast('반영된 행이 없어요 (승인 건만 가능)', 'error'); return; }
+  showToast('발급 완료로 기록했어요'); await loadCert();
+}
+function dateVal2(id) { var t = document.getElementById(id); if (t.value && !(t.getDate && t.getDate())) { t.classList.add('bad'); showToast('날짜 형식이 맞지 않아요: ' + t.value, 'error'); return false; } return t.getDate ? t.getDate() : (t.value || null); }
 
 async function load() {
   var r = await db.rpc('hkht_hr_users_json');   // 004: jsonb 배열
@@ -178,10 +460,13 @@ async function load() {
   renderSum(); render();
 }
 
+var curTab = 'leave', loaded = {};
 function setTab(t) {
+  curTab = t;
   document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-t') === t); });
-  document.getElementById('panelRoles').style.display = t === 'roles' ? '' : 'none';
-  document.getElementById('panelSoon').style.display = t === 'roles' ? 'none' : '';
+  ['panelLeave','panelBalance','panelCert','panelRoles'].forEach(function (id) { document.getElementById(id).style.display = 'none'; });
+  document.getElementById({ leave: 'panelLeave', balance: 'panelBalance', cert: 'panelCert', roles: 'panelRoles' }[t]).style.display = '';
+  if (!loaded[t]) { loaded[t] = true; if (t === 'leave') loadLeave(); else if (t === 'balance') loadBalance(); else if (t === 'cert') loadCert(); }
 }
 
 function scopeText(u) {
@@ -275,9 +560,10 @@ document.querySelectorAll('.datef').forEach(attachDateField);
 function dateVal(id) { var t = document.getElementById(id); if (t.value && !(t.getDate && t.getDate())) { t.classList.add('bad'); throw new Error('날짜 형식이 맞지 않아요: ' + t.value + ' (예: 2011-04-18)'); } return t.getDate ? t.getDate() : (t.value || null); }
 // 2026-12-17 사장님: 키보드 — 창이 열려 있을 때 F8 = 저장, Esc = 닫기 (Ctrl+Enter 도 저장)
 document.addEventListener('keydown', function (e) {
-  if (!document.getElementById('mo').classList.contains('show')) return;
-  if (e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!document.getElementById('btnSave').disabled) saveRole(); }
-  else if (e.key === 'Escape') { e.preventDefault(); closeMo(); }
+  var isGo = e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey));
+  if (document.getElementById('mo').classList.contains('show')) { if (isGo) { e.preventDefault(); if (!document.getElementById('btnSave').disabled) saveRole(); } else if (e.key === 'Escape') { e.preventDefault(); closeMo(); } return; }
+  if (document.getElementById('bmo').classList.contains('show')) { if (isGo) { e.preventDefault(); saveBalance(); } else if (e.key === 'Escape') { e.preventDefault(); closeBmo(); } return; }
+  if (document.getElementById('cmo').classList.contains('show')) { if (isGo) { e.preventDefault(); doCancel(); } else if (e.key === 'Escape') { e.preventDefault(); closeCmo(); } return; }
 });
 
 async function saveRole() {

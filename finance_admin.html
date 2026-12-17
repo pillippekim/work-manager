@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><!-- 2026-12-17 CSP -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>회계지원 - 업무포탈</title>
+<link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 상단 메뉴 -->
+<link rel="stylesheet" href="common.css">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261216c"></script><!-- 메뉴 정의 한 벌 -->
+<style>
+/* ── 회계지원 고유 (셀프서비스 1단계 P1-d, 2026-12-17) — 시안 design/selfservice/finance_admin.html ── */
+.tabs { display:flex; gap:0; background:#fff; border:1px solid var(--c-line); border-radius:14px 14px 0 0; padding:0 8px; overflow-x:auto; }
+.tab { padding:12px 18px; font-size:13px; font-weight:600; color:#475569; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+.tab.active { color:var(--c-navy); border-bottom-color:var(--c-navy); }
+.tab .n { margin-left:6px; font-size:11px; background:#fee2e2; color:#b91c1c; padding:0 7px; border-radius:10px; }
+.panel { background:#fff; border:1px solid var(--c-line); border-top:none; border-radius:0 0 14px 14px; padding:14px 16px; margin-bottom:14px; }
+.sum { display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+.sum .c { flex:1; min-width:140px; background:#fff; border:1px solid var(--c-line); border-radius:12px; padding:12px 16px; cursor:pointer; }
+.sum .c.on { border-color:#243bb2; background:#f0f3ff; }
+.sum .l { font-size:12px; color:var(--c-muted); font-weight:600; } .sum .n { font-size:24px; font-weight:800; line-height:1.1; margin-top:4px; } .sum .n small { font-size:13px; font-weight:600; }
+.st { display:inline-block; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+.st.wait { background:#fef3c7; color:#92400e; } .st.ok { background:#dcfce7; color:#15803d; } .st.no { background:#fee2e2; color:#b91c1c; } .st.cancel { background:#f1f5f9; color:#64748b; }
+.kind { font-weight:700; white-space:nowrap; } .kind.expense { color:#b45309; } .kind.purchase { color:#6d28d9; }
+.flow { display:inline-flex; align-items:center; gap:4px; font-size:11.5px; color:#64748b; white-space:nowrap; }
+.flow i { font-style:normal; display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; font-size:10px; font-weight:800; border:1.5px solid #cbd5e1; color:#94a3b8; }
+.flow i.done { background:#15803d; border-color:#15803d; color:#fff; } .flow i.now { border-color:#243bb2; color:#243bb2; background:#eef2ff; } .flow i.no { background:#b91c1c; border-color:#b91c1c; color:#fff; } .flow i.skip { border-style:dashed; }
+.flow .arr { color:#cbd5e1; }
+.ec { display:inline-flex; align-items:center; gap:6px; }
+.ec input { width:140px; height:30px; padding:0 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-family:inherit; }
+.ec button, .mini { height:30px; padding:0 10px; border:1px solid var(--c-line); border-radius:7px; background:#fff; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; color:#334155; white-space:nowrap; }
+.mini.go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; }
+.pay { font-size:11.5px; font-weight:700; color:#15803d; white-space:nowrap; } .pay.todo { color:#b45309; } .pay.none { color:#94a3b8; font-weight:600; }
+.acc { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.acc span { border:1px solid var(--c-line); border-radius:999px; padding:4px 10px; font-size:12px; color:#475569; background:#f8fafc; cursor:pointer; }
+.acc span.on { border-color:#243bb2; background:#eef2ff; color:#243bb2; }
+.acc b { color:#0f172a; }
+.sm { font-size:11.5px; color:#64748b; } .faint { font-size:11.5px; color:#94a3b8; }
+tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
+.datef { display:inline-flex; align-items:center; gap:4px; position:relative; }
+.datef input[type=text] { width:120px; }
+.datef input[type=text].bad { border-color:#ef4444; background:#fff5f5; }
+.datef .cal { height:34px; width:34px; border:1px solid var(--c-line); border-radius:7px; background:#fff; cursor:pointer; font-size:14px; }
+.datef .dpick { position:absolute; left:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none; }
+.key { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:800; background:rgba(0,0,0,.08); color:inherit; vertical-align:1px; }
+.go .key { background:rgba(255,255,255,.25); }
+/* 모달 */
+.mo { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:500; padding:12px; }
+.mo.show { display:flex; }
+.mo-box { background:#fff; border-radius:16px; width:720px; max-width:100%; max-height:92vh; overflow-y:auto; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+.mo-box h3 { font-size:17px; font-weight:800; color:var(--c-ink); }
+.mo-box .sub { font-size:12px; color:var(--c-muted); margin:4px 0 14px; line-height:1.6; }
+.dl { display:grid; grid-template-columns:110px 1fr; gap:6px 12px; font-size:13px; margin-bottom:12px; }
+.dl dt { color:#64748b; font-weight:600; } .dl dd { color:var(--c-ink); }
+.items { width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:12px; }
+.items th { background:#f8fafc; font-size:11.5px; color:#64748b; padding:6px; border-bottom:1px solid var(--c-line); text-align:left; }
+.items td { padding:5px 6px; border-bottom:1px solid #f1f5f9; }
+.steps { border:1px solid var(--c-line); border-radius:10px; overflow:hidden; margin-bottom:12px; }
+.steps .s { display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid #f1f5f9; font-size:13px; }
+.steps .s:last-child { border-bottom:none; } .steps .s .memo { font-size:12px; color:#64748b; }
+.att a { display:inline-block; margin:0 8px 6px 0; font-size:12.5px; color:var(--c-navy); }
+.fg { margin-bottom:12px; } .fg > label { display:block; font-size:12px; color:#64748b; font-weight:600; margin-bottom:5px; }
+.fg input[type=text], .fg textarea { width:100%; height:42px; padding:0 12px; border:1px solid #cbd5e1; border-radius:9px; font-size:14px; font-family:inherit; }
+.fg textarea { height:70px; padding:10px 12px; }
+.mo-act { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px; }
+.mo-act .r { display:flex; gap:8px; }
+.mo-act button { height:42px; padding:0 18px; border-radius:9px; font-size:14px; font-weight:700; font-family:inherit; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155; }
+.mo-act .go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; }
+.mo-act button:disabled { opacity:.6; cursor:wait; }
+@media(max-width:768px){ .mo-box { padding:16px; } }
+</style>
+</head>
+<body>
+<div id="authCheckOverlay" class="auth-overlay"><div class="auth-spinner"></div><div style="font-size:13px;color:#888;">권한 확인 중...</div></div>
+<header id="topnav"></header><!-- 상단 메뉴 (menu.js+topnav.js) -->
+
+<div class="main">
+<div class="page-header">
+  <div class="header-row">
+    <div>
+      <h1>회계지원</h1>
+      <div class="sub">지출결의 · 구매신청 전체 조회 · 환급 처리(회사 시재, 경영지원팀장 집행) · 이카운트 전표/발주 번호 기록 — 경영지원·대표</div>
+    </div>
+    <div class="header-actions"><button type="button" class="btn-excel" onclick="exportExcel()">📥 엑셀</button><a href="approvals.html">결재·보고함</a><a href="hr_admin.html">인사관리</a></div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="no-permission hidden" id="noPerm"><div class="no-permission-icon">🔒</div><div class="no-permission-title">경영지원·대표만 볼 수 있는 페이지예요</div><div class="no-permission-msg">결재 역할이 '경영지원팀장' 또는 '대표이사'이거나 경영지원팀 소속, 또는 지출결의·구매신청 참조 지정이 있어야 합니다.</div></div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <div class="tab active" data-t="all" onclick="setTab('all')">지출결의 · 구매신청 전체</div>
+      <div class="tab" data-t="pay" onclick="setTab('pay')">환급 처리<span class="n hidden" id="nPay">0</span></div>
+      <div class="tab" data-t="ec" onclick="setTab('ec')">이카운트 전송 기록<span class="n hidden" id="nEc">0</span></div>
+    </div>
+    <div class="panel">
+      <div class="sum" id="sum"></div>
+      <div class="filter-card" style="margin-bottom:12px" id="filterRow">
+        <label>기간</label>
+        <span class="datef"><input type="text" id="fFrom" maxlength="10" placeholder="연도-월-일" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1"></span><span style="color:#aaa">~</span>
+        <span class="datef"><input type="text" id="fTo" maxlength="10" placeholder="연도-월-일" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1"></span>
+        <label>종류</label><select id="fKind" onchange="render()"><option value="">전체</option><option value="expense">지출결의</option><option value="purchase">구매신청</option></select>
+        <label>상태</label><select id="fSt" onchange="render()"><option value="">전체</option><option value="대기">대기</option><option value="승인">승인</option><option value="반려">반려</option><option value="취소">취소</option></select>
+        <label>계정</label><select id="fAcc" onchange="render()"><option value="">전체</option></select>
+        <input type="text" id="fQ" placeholder="이름 · 입사코드 · 번호 · 품목" style="width:200px" oninput="render()">
+        <button type="button" class="btn-search" onclick="load()">조회</button>
+        <label style="margin-left:auto"><input type="checkbox" id="onlyTodo" onchange="render()"> <span id="onlyTodoLbl">미처리만</span></label>
+      </div>
+      <div class="acc" id="accChips"></div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead id="th"></thead>
+        <tbody id="tb"><tr><td colspan="12" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- 상세 -->
+<div class="mo" id="dmo">
+  <div class="mo-box">
+    <h3 id="dTitle"></h3>
+    <div class="sub" id="dSub"></div>
+    <div id="dBody"></div>
+    <div class="mo-act"><div></div><div class="r" id="dActs"></div></div>
+  </div>
+</div>
+
+<!-- 승인 취소 (관리) -->
+<div class="mo" id="cmo">
+  <div class="mo-box" style="width:520px">
+    <h3>승인 취소 처리</h3>
+    <div class="sub" id="cSub"></div>
+    <div class="fg"><label>취소 사유 * (신청자에게 보입니다)</label><textarea id="cReason" placeholder="예: 중복 신청 · 품목 변경으로 재신청"></textarea></div>
+    <div class="mo-act"><div class="faint">승인된 건을 취소 상태로 바꿉니다 (환급·전표 기록이 있으면 먼저 정리)</div><div class="r"><button type="button" onclick="closeCancel()">닫기 <span class="key">Esc</span></button><button type="button" class="go" id="btnCancel" style="background:#b91c1c;border-color:#b91c1c" onclick="doCancel()">취소 처리 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="topnav.js?v=20261216b"></script>
+<script>
+var KIND_KO = { expense: '지출결의', purchase: '구매신청' };
+var me = null, db = null, tab = 'all', accF = '', sumF = '';
+var reqs = [], apprMap = {}, itemMap = {}, canEdit = false, cancelId = null, busy = false;
+
+function showToast(msg, type) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast toast-' + (type || 'success') + ' show'; setTimeout(function () { t.classList.remove('show'); }, 3500); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+function won(n) { return (Math.round(Number(n) || 0)).toLocaleString('ko-KR'); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function dt(s) { return s ? String(s).slice(0, 16).replace('T', ' ') : ''; }
+function mdShort(s) { return s ? String(s).slice(5, 10).replace('-', '/') : ''; }
+function localYmd(ts) { var d = new Date(ts); return ymd(d); }
+
+(async function init() {
+  me = await checkAuth(); if (!me) return;
+  db = agClient();
+  document.getElementById('authCheckOverlay').style.display = 'none';
+  canEdit = me.user_type === 'super' || String(me.department || '').indexOf('경영') === 0 || ['경영지원팀장','대표이사'].indexOf(me.role_title) !== -1;
+  var ccOk = me.cc_all === true || (Array.isArray(me.cc_kinds) && (me.cc_kinds.indexOf('expense') !== -1 || me.cc_kinds.indexOf('purchase') !== -1));
+  if (!canEdit && !ccOk) { document.getElementById('noPerm').classList.remove('hidden'); return; }
+  document.getElementById('app').classList.remove('hidden');
+  var t = new Date(); document.getElementById('fFrom').value = ymd(new Date(t.getFullYear(), t.getMonth() - 2, 1)); document.getElementById('fTo').value = ymd(t);
+  document.querySelectorAll('.datef').forEach(attachDateField);
+  await load();
+})();
+
+async function load() {
+  var from = dateOf('fFrom'), to = dateOf('fTo'); if (from === false || to === false) return;
+  var q = db.from('requests').select('*').in('kind', ['expense','purchase']).order('id', { ascending: false }).limit(1000);
+  if (from) q = q.gte('created_at', from + 'T00:00:00+09:00'); if (to) q = q.lte('created_at', to + 'T23:59:59+09:00');
+  var r = await q;
+  if (r.error) { showToast('조회 오류: ' + r.error.message, 'error'); document.getElementById('tb').innerHTML = '<tr><td colspan="12" class="empty-msg">' + esc(r.error.message) + '</td></tr>'; return; }
+  reqs = r.data || []; apprMap = {}; itemMap = {};
+  var ids = reqs.map(function (x) { return x.id; });
+  if (ids.length) {
+    var rs = await Promise.all([db.from('approvals').select('*').eq('target_type', 'request').in('target_id', ids).order('step'), db.from('expense_items').select('*').in('request_id', ids).order('line_no')]);
+    (rs[0].data || []).forEach(function (a) { (apprMap[a.target_id] = apprMap[a.target_id] || []).push(a); });
+    (rs[1].data || []).forEach(function (it) { (itemMap[it.request_id] = itemMap[it.request_id] || []).push(it); });
+  }
+  // 계정 선택지
+  var accs = {}; Object.keys(itemMap).forEach(function (id) { itemMap[id].forEach(function (it) { if (it.account_code) accs[it.account_code] = it.account_name || ''; }); });
+  var sel = document.getElementById('fAcc'), cur = sel.value; sel.innerHTML = '<option value="">전체</option>' + Object.keys(accs).sort().map(function (k) { return '<option value="' + esc(k) + '">' + esc(k + ' ' + accs[k]) + '</option>'; }).join(''); sel.value = cur;
+  renderSum(); render();
+}
+function needPay(q) { return q.kind === 'expense' && q.status === '승인' && q.pay_method !== '법인카드' && !q.paid_at; }
+function needEc(q) { return q.status === '승인' && !q.ecount_ref; }
+function renderSum() {
+  var ym = ymd(new Date()).slice(0, 7), c = { month: 0, wait: 0, pay: 0, ec: 0, amt: 0 };
+  reqs.forEach(function (q) { var m = localYmd(q.created_at).slice(0, 7); if (m === ym) { c.month++; if (q.status === '승인') c.amt += Number(q.amount || 0); } if (q.status === '대기') c.wait++; if (needPay(q)) c.pay++; if (needEc(q)) c.ec++; });
+  document.getElementById('sum').innerHTML = [
+    ['month', '이번 달 신청', c.month, ''], ['wait', '결재 대기', c.wait, 'color:#b45309'], ['pay', '승인 · 환급 미지급', c.pay, 'color:#b91c1c'], ['ec', '승인 · 이카운트 미전송', c.ec, 'color:#6d28d9'], ['amt', '이번 달 승인 금액', won(c.amt) + '<small> 원</small>', '']
+  ].map(function (x) { return '<div class="c' + (sumF === x[0] ? ' on' : '') + '" onclick="setSum(\'' + x[0] + '\')"><div class="l">' + x[1] + '</div><div class="n" style="' + x[3] + '">' + x[2] + '</div></div>'; }).join('');
+  var np = document.getElementById('nPay'); np.textContent = c.pay; np.classList.toggle('hidden', !c.pay);
+  var ne = document.getElementById('nEc'); ne.textContent = c.ec; ne.classList.toggle('hidden', !c.ec);
+}
+function setSum(k) { sumF = sumF === k ? '' : k; if (sumF === 'amt') sumF = 'month'; renderSum(); render(); }
+function setTab(t) {
+  tab = t; sumF = ''; accF = '';
+  document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-t') === t); });
+  document.getElementById('onlyTodoLbl').textContent = t === 'pay' ? '미지급만' : t === 'ec' ? '미전송만' : '미처리만(대기·미지급·미전송)';
+  document.getElementById('onlyTodo').checked = t !== 'all';
+  renderSum(); render();
+}
+function filtered() {
+  var kind = document.getElementById('fKind').value, st = document.getElementById('fSt').value, acc = document.getElementById('fAcc').value, q = (document.getElementById('fQ').value || '').trim().toLowerCase(), only = document.getElementById('onlyTodo').checked, ym = ymd(new Date()).slice(0, 7);
+  return reqs.filter(function (x) {
+    if (tab === 'pay' && !(x.kind === 'expense' && x.status === '승인' && x.pay_method !== '법인카드')) return false;
+    if (tab === 'ec' && x.status !== '승인') return false;
+    if (only) { if (tab === 'pay' && x.paid_at) return false; if (tab === 'ec' && x.ecount_ref) return false; if (tab === 'all' && !(x.status === '대기' || needPay(x) || needEc(x))) return false; }
+    if (sumF === 'month' && localYmd(x.created_at).slice(0, 7) !== ym) return false;
+    if (sumF === 'wait' && x.status !== '대기') return false; if (sumF === 'pay' && !needPay(x)) return false; if (sumF === 'ec' && !needEc(x)) return false;
+    if (kind && x.kind !== kind) return false; if (st && x.status !== st) return false;
+    var its = itemMap[x.id] || [];
+    if (acc && !its.some(function (it) { return it.account_code === acc; })) return false;
+    if (accF && !its.some(function (it) { return (it.account_code || '없음') === accF; })) return false;
+    if (q) { var hay = [x.no, x.requester_name, x.emp_code, x.title, x.ecount_ref].concat(its.map(function (it) { return it.item + ' ' + (it.vendor || ''); })).join(' ').toLowerCase(); if (hay.indexOf(q) === -1) return false; }
+    return true;
+  });
+}
+function flowHtml(q) {
+  var as = apprMap[q.id] || []; if (!as.length) return '<span class="faint">결재선 없음</span>';
+  return '<span class="flow">' + as.map(function (a, i) {
+    var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : (a.status === '건너뜀' || a.status === '취소') ? 'skip' : '';
+    return (i ? '<span class="arr">›</span>' : '') + '<i class="' + cls + '">' + (a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step) + '</i>' + esc(a.role_title === '대표이사' ? '대표' : a.approver_name);
+  }).join('') + '</span>';
+}
+function stHtml(q) { var cls = { '대기':'wait', '승인':'ok', '반려':'no', '취소':'cancel' }[q.status] || ''; return '<span class="st ' + cls + '">' + esc(q.status) + '</span>'; }
+function accText(q) { var its = itemMap[q.id] || [], acc = {}; its.forEach(function (it) { var k = it.account_code || ''; if (k) acc[k] = (acc[k] || 0) + Number(it.amount || 0); }); var ks = Object.keys(acc); return ks.length ? ks.map(function (k) { return k; }).join(' · ') : '-'; }
+function payHtml(q) {
+  if (q.kind !== 'expense' || q.status !== '승인') return '<span class="faint">-</span>';
+  if (q.pay_method === '법인카드') return '<span class="pay none">법인카드 — 환급 없음</span>';
+  if (q.paid_at) return '<span class="pay">' + mdShort(localYmd(q.paid_at)) + ' 지급' + (q.paid_by ? ' (' + esc(q.paid_by) + ')' : '') + '</span>';
+  return '<span class="pay todo">미지급</span>' + (canEdit ? ' <button type="button" class="mini go" onclick="event.stopPropagation();markPaid(' + q.id + ')">지급 완료</button>' : '');
+}
+function ecHtml(q) {
+  if (q.status !== '승인') return '<span class="faint">-</span>';
+  if (!canEdit) return q.ecount_ref ? esc(q.ecount_ref) : '<span class="faint">미전송</span>';
+  return '<span class="ec"><input type="text" id="ec' + q.id + '" value="' + esc(q.ecount_ref || '') + '" placeholder="' + (q.kind === 'purchase' ? '발주 번호' : '전표 번호') + '" onclick="event.stopPropagation()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();saveEc(' + q.id + ')}"><button type="button" onclick="event.stopPropagation();saveEc(' + q.id + ')">저장</button></span>';
+}
+function render() {
+  var rows = filtered();
+  // 계정 칩 (현재 필터 범위의 계정별 합계)
+  var acc = {}; rows.forEach(function (q) { (itemMap[q.id] || []).forEach(function (it) { var k = it.account_code ? it.account_code + ' ' + (it.account_name || '') : (q.kind === 'purchase' ? '구매신청(계정 없음)' : '계정 없음'); var key = it.account_code || '없음'; acc[key] = acc[key] || { l: k, v: 0 }; acc[key].v += Number(it.amount || 0); }); });
+  document.getElementById('accChips').innerHTML = Object.keys(acc).sort().map(function (k) { return '<span class="' + (accF === k ? 'on' : '') + '" onclick="accF=accF===\'' + k + '\'?\'\':\'' + k + '\';render()">' + esc(acc[k].l) + ' <b>' + won(acc[k].v) + '</b></span>'; }).join('');
+  document.getElementById('th').innerHTML = '<tr><th>번호</th><th>종류</th><th>신청자</th><th>내용</th><th style="text-align:right">금액</th><th>계정</th><th>결제</th><th>상태</th><th>결재</th><th>환급</th><th>이카운트</th><th>신청일</th>' + (canEdit ? '<th></th>' : '') + '</tr>';
+  var tb = document.getElementById('tb');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="13" class="empty-msg">' + (reqs.length ? '조건에 맞는 신청이 없어요' : '기간 안에 신청이 없어요') + '</td></tr>'; return; }
+  tb.innerHTML = rows.map(function (q) {
+    return '<tr class="rowc" onclick="openDetail(' + q.id + ')"><td style="white-space:nowrap">' + esc(q.no || '#' + q.id) + '</td><td class="kind ' + esc(q.kind) + '">' + esc(KIND_KO[q.kind] || q.kind) + '</td><td style="white-space:nowrap">' + esc(q.requester_name) + ' <span class="faint">' + esc(q.dept || '') + '</span></td><td>' + esc(q.title) + '</td>'
+      + '<td style="text-align:right;white-space:nowrap">' + (q.kind === 'purchase' ? '<span class="faint">예상 </span>' : '') + won(q.amount) + '</td><td class="sm">' + esc(accText(q)) + '</td><td class="sm">' + esc(q.pay_method || (q.kind === 'purchase' ? '-' : '')) + '</td><td>' + stHtml(q) + '</td><td>' + flowHtml(q) + '</td><td>' + payHtml(q) + '</td><td>' + ecHtml(q) + '</td><td style="white-space:nowrap">' + esc(mdShort(localYmd(q.created_at))) + '</td>'
+      + (canEdit ? '<td style="white-space:nowrap">' + (q.status === '승인' ? '<button type="button" class="mini" onclick="event.stopPropagation();openCancel(' + q.id + ')">승인 취소</button>' : '') + '</td>' : '') + '</tr>';
+  }).join('');
+}
+
+// ── 처리 ──
+async function markPaid(id) {
+  var q = reqs.filter(function (x) { return x.id === id; })[0]; if (!q) return;
+  if (!confirm((q.no || '') + ' ' + q.requester_name + ' · ' + won(q.amount) + '원\n회사 시재에서 환급 지급 완료로 기록할까요? (집행자: ' + me.name + ')')) return;
+  var r = await db.rpc('mark_request', { p_request_id: id, p_field: 'paid', p_value: null });
+  if (r.error) { showToast('기록 실패: ' + r.error.message, 'error'); return; }
+  if (r.data === 0) { showToast('반영된 행이 없어요 (승인 건만 가능)', 'error'); return; }
+  showToast('지급 완료로 기록했어요'); await load();
+}
+async function saveEc(id) {
+  var v = (document.getElementById('ec' + id) || {}).value || '';
+  var r = await db.rpc('mark_request', { p_request_id: id, p_field: 'ecount_ref', p_value: v.trim() });
+  if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
+  if (r.data === 0) { showToast('반영된 행이 없어요 (승인 건만 가능)', 'error'); return; }
+  showToast(v.trim() ? '이카운트 번호 저장 ✓' : '이카운트 번호를 지웠어요'); await load();
+}
+function openCancel(id) { var q = reqs.filter(function (x) { return x.id === id; })[0]; if (!q) return; cancelId = id; document.getElementById('cSub').textContent = (q.no || '') + ' · ' + q.requester_name + ' · ' + q.title + ' · ' + won(q.amount) + '원'; document.getElementById('cReason').value = ''; document.getElementById('cmo').classList.add('show'); setTimeout(function () { document.getElementById('cReason').focus(); }, 50); }
+function closeCancel() { if (busy) return; document.getElementById('cmo').classList.remove('show'); cancelId = null; }
+async function doCancel() {
+  if (!cancelId || busy) return; var reason = document.getElementById('cReason').value.trim(); if (!reason) { showToast('취소 사유를 적어 주세요', 'error'); return; }
+  busy = true; var b = document.getElementById('btnCancel'); b.disabled = true;
+  var r = await db.rpc('admin_cancel_request', { p_request_id: cancelId, p_reason: reason });
+  busy = false; b.disabled = false; b.innerHTML = '취소 처리 <span class="key">F8</span>';
+  if (r.error) { showToast('취소 실패: ' + r.error.message, 'error'); return; }
+  document.getElementById('cmo').classList.remove('show'); cancelId = null; closeDetail(); showToast('취소 처리했어요'); await load();
+}
+
+// ── 상세 ──
+function openDetail(id) {
+  var q = reqs.filter(function (x) { return x.id === id; })[0]; if (!q) return; var its = itemMap[id] || [], h = '';
+  document.getElementById('dTitle').textContent = (q.no || '') + ' · ' + (KIND_KO[q.kind] || q.kind);
+  document.getElementById('dSub').innerHTML = esc(q.requester_name) + ' (' + esc(q.dept || '') + ' · ' + esc(q.emp_code) + ') · 신청 ' + dt(q.created_at) + ' — ' + stHtml(q);
+  h += '<dl class="dl"><dt>제목</dt><dd>' + esc(q.title) + '</dd>' + (q.memo ? '<dt>' + (q.kind === 'purchase' ? '용도' : '메모') + '</dt><dd>' + esc(q.memo) + '</dd>' : '') + (q.pay_method ? '<dt>결제 수단</dt><dd>' + esc(q.pay_method) + '</dd>' : '') + (q.paid_at ? '<dt>환급</dt><dd>' + dt(q.paid_at) + ' 지급 (' + esc(q.paid_by || '') + ')</dd>' : '') + (q.ecount_ref ? '<dt>이카운트</dt><dd>' + esc(q.ecount_ref) + '</dd>' : '') + (q.cancel_reason ? '<dt>취소</dt><dd>' + esc(q.cancel_reason) + '</dd>' : '') + '</dl>';
+  if (its.length) {
+    h += '<table class="items"><thead><tr><th>#</th><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>' + (q.kind === 'purchase' ? '필요일' : '지출일 · 계정') + '</th><th>거래처</th><th>영수증</th></tr></thead><tbody>';
+    its.forEach(function (it) { h += '<tr><td>' + it.line_no + '</td><td>' + esc(it.item) + (it.spec ? ' <span class="faint">' + esc(it.spec) + '</span>' : '') + '</td><td>' + esc(it.qty) + '</td><td style="text-align:right">' + won(it.unit_price) + '</td><td style="text-align:right">' + won(it.amount) + '</td><td>' + esc(q.kind === 'purchase' ? (it.need_date || '') : ((it.receipt_date || '') + (it.account_code ? ' · ' + it.account_code + ' ' + (it.account_name || '') : ''))) + '</td><td>' + esc(it.vendor || '') + '</td><td>' + (it.receipt_path ? '<a href="#" data-p="' + esc(it.receipt_path) + '" onclick="return openFile(this)">보기</a>' : '') + '</td></tr>'; });
+    h += '<tr><td colspan="4" style="text-align:right;font-weight:700">합계</td><td style="text-align:right;font-weight:700">' + won(q.amount) + '</td><td colspan="3"></td></tr></tbody></table>';
+  }
+  var atts = Array.isArray(q.attachments) ? q.attachments : [];
+  if (atts.length) h += '<div class="att" style="margin-bottom:12px"><span class="sm">첨부 </span>' + atts.map(function (a) { return '<a href="#" data-p="' + esc(a.path) + '" onclick="return openFile(this)">📎 ' + esc(a.name || a.path) + '</a>'; }).join('') + '</div>';
+  var as = apprMap[id] || [];
+  h += '<div class="sm" style="margin-bottom:6px">결재 진행</div><div class="steps">' + (as.length ? as.map(function (a) {
+    var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : 'skip';
+    return '<div class="s"><span class="flow"><i class="' + cls + '">' + (a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step) + '</i></span><div><b>' + esc(a.approver_name) + '</b> <span class="sm">' + esc(a.role_title) + (a.deputy_of ? ' · 대결' : '') + '</span>' + (a.memo ? '<div class="memo">' + esc(a.memo) + '</div>' : '') + '</div><span class="sm">' + (a.decided_at ? dt(a.decided_at) + ' ' + esc(a.status) : esc(a.status)) + '</span></div>';
+  }).join('') : '<div class="s"><span></span><div class="sm">결재자 없음 — 상신 즉시 승인</div><span></span></div>') + '</div>';
+  document.getElementById('dBody').innerHTML = h;
+  document.getElementById('dActs').innerHTML = (canEdit && needPay(q) ? '<button type="button" class="go" onclick="closeDetail();markPaid(' + q.id + ')">지급 완료</button>' : '') + (canEdit && q.status === '승인' ? '<button type="button" style="color:#b91c1c;border-color:#fecaca" onclick="closeDetail();openCancel(' + q.id + ')">승인 취소</button>' : '') + '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';
+  document.getElementById('dmo').classList.add('show');
+}
+function closeDetail() { document.getElementById('dmo').classList.remove('show'); }
+async function openFile(a) {
+  var r = await db.storage.from('requests').createSignedUrl(a.getAttribute('data-p'), 600);
+  if (r.error || !r.data) { showToast('파일을 열 수 없어요: ' + (r.error ? r.error.message : ''), 'error'); return false; }
+  window.open(r.data.signedUrl, '_blank', 'noopener'); return false;
+}
+
+// ── 엑셀 (현재 탭·필터 범위, 품목 행 단위) ──
+function exportExcel() {
+  var rows = filtered(); if (!rows.length) { showToast('내보낼 행이 없어요', 'error'); return; }
+  var out = [];
+  rows.forEach(function (q) {
+    var its = itemMap[q.id] || [{}];
+    its.forEach(function (it) { out.push({ '번호': q.no, '종류': KIND_KO[q.kind] || q.kind, '신청자': q.requester_name, '입사코드': q.emp_code, '부서/공정': q.dept, '제목': q.title, '상태': q.status, '신청일': localYmd(q.created_at), '결제수단': q.pay_method || '', '합계': Number(q.amount || 0), '행': it.line_no || '', '품목': it.item || '', '규격': it.spec || '', '수량': it.qty != null ? Number(it.qty) : '', '단가': it.unit_price != null ? Number(it.unit_price) : '', '금액': it.amount != null ? Number(it.amount) : '', '거래처': it.vendor || '', '지출일': it.receipt_date || '', '필요일': it.need_date || '', '계정코드': it.account_code || '', '계정과목': it.account_name || '', '환급지급일': q.paid_at ? localYmd(q.paid_at) : '', '집행자': q.paid_by || '', '이카운트번호': q.ecount_ref || '', '메모': q.memo || '' }); });
+  });
+  var ws = XLSX.utils.json_to_sheet(out), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '지출결의_구매신청');
+  XLSX.writeFile(wb, '회계지원_' + ymd(new Date()).replace(/-/g, '') + '.xlsx');
+}
+
+// ── 날짜 칸 (숫자 8자리 → 자동 완성) ──
+function attachDateField(wrap) {
+  var t = wrap.querySelector('input[type=text]'), pick = wrap.querySelector('.dpick'), btn = wrap.querySelector('.cal');
+  function fmt(v) { var d = v.replace(/\D/g, '').slice(0, 8); var out = d.slice(0, 4); if (d.length > 4) out += '-' + d.slice(4, 6); if (d.length > 6) out += '-' + d.slice(6, 8); return out; }
+  function valid(v) { if (!v) return true; var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if (!m) return false; var y = +m[1], mo = +m[2], d = +m[3]; var x = new Date(y, mo - 1, d); return y >= 1900 && y <= 2099 && x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d; }
+  t.addEventListener('input', function () { var c = fmt(t.value); if (c !== t.value) t.value = c; t.classList.toggle('bad', t.value.length === 10 && !valid(t.value)); });
+  t.addEventListener('blur', function () { t.classList.toggle('bad', !!t.value && !valid(t.value)); });
+  btn.addEventListener('click', function () { pick.value = valid(t.value) ? t.value : ''; try { pick.showPicker(); } catch (e) { pick.click(); } });
+  pick.addEventListener('change', function () { t.value = pick.value; t.classList.remove('bad'); });
+  t.getDate = function () { return valid(t.value) && t.value ? t.value : null; };
+}
+function dateOf(id) { var t = document.getElementById(id); if (t.value && !t.getDate()) { t.classList.add('bad'); showToast('날짜 형식이 맞지 않아요: ' + t.value, 'error'); return false; } return t.getDate(); }
+
+document.addEventListener('keydown', function (e) {
+  var isGo = e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey));
+  if (document.getElementById('cmo').classList.contains('show')) { if (isGo) { e.preventDefault(); doCancel(); } else if (e.key === 'Escape') { e.preventDefault(); closeCancel(); } return; }
+  if (document.getElementById('dmo').classList.contains('show')) { if (e.key === 'Escape') { e.preventDefault(); closeDetail(); } return; }
+  if (e.key === 'Enter' && e.target && e.target.id === 'fQ') load();
+});
+</script>
+</body>
+</html>

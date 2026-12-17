@@ -71,11 +71,19 @@ window.canAccessPage = function(userInfo, perms, page) {
     if (perms) {
         // 1) 개별 페이지 설정이 우선
         if (perms.pages && perms.pages[page] !== undefined) return !!perms.pages[page];
+        // 1.5) 12/17 셀프서비스: 인사관리·회계지원은 결재 역할(경영지원팀장·대표이사)·경영 부서·참조 지정자에게 열림(대분류 설정보다 우선, 개별 페이지 차단은 존중)
+        if ((page === 'hr_admin.html' || page === 'finance_admin.html') && window.hkhtSelfServiceAdmin(userInfo)) return true;
         // 2) 대분류 설정
         if (perms.categories && category && perms.categories[category] !== undefined) return !!perms.categories[category];
     }
+    if ((page === 'hr_admin.html' || page === 'finance_admin.html') && window.hkhtSelfServiceAdmin(userInfo)) return true;   // 권한 레코드 없을 때도 동일
     // 3) 명시 설정 없으면 기본 권한
     return window.getDefaultAccess(userInfo, category);
+};
+// 12/17 셀프서비스: 인사관리·회계지원 열람 자격 (편집 가능 여부는 각 화면 + DB 함수 hkht_is_hr 가 가름)
+window.hkhtSelfServiceAdmin = function (u) {
+    if (!u) return false;
+    return ['경영지원팀장','대표이사'].indexOf(u.role_title) !== -1 || String(u.department || '').indexOf('경영') === 0 || (Array.isArray(u.cc_kinds) && u.cc_kinds.length > 0) || u.cc_all === true;
 };
 
 // 대분류 접근 가능 여부 (사이드바 메뉴 표시용)
@@ -102,6 +110,8 @@ window.canShowMenuLink = function (u, perms, href) {
         if (pageName === 'my_requests.html') return true;   // 12/17 셀프서비스 P1-b: 내 신청은 전 직원(본인 것만 — DB RLS·함수가 가름)
         // 12/17 셀프서비스 P1-c: 결재·보고함은 결재 역할·참조 지정자·경영지원·super 만 (실제 결재 권한은 DB 함수 decide_approval 이 판정)
         if (pageName === 'approvals.html') return !!(u.role_title || (Array.isArray(u.cc_kinds) && u.cc_kinds.length) || u.cc_all === true || u.user_type === 'super' || String(u.department || '').indexOf('경영') === 0);
+        // 12/17 셀프서비스 P1-d: 인사관리·회계지원은 결재 역할(경영지원팀장·대표이사)·참조 지정자도 열람(편집은 화면·DB 함수 hkht_is_hr 가 가름). 그 외는 아래 기존 규칙(경영지원팀·권한 설정)대로
+        if ((pageName === 'hr_admin.html' || pageName === 'finance_admin.html') && window.hkhtSelfServiceAdmin(u)) return true;
 
         // ── 권한 레코드가 있으면: page_permissions 기반 ──
         if (perms && (perms.categories || perms.pages)) {

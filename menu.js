@@ -44,7 +44,8 @@
           { id: 'inventory_special', label: '특별관리 품목',   href: 'inventory_special.html', icon: '⭐', hide: true } ] },   // 저조: 메뉴 숨김, URL 유지
       { id: 'biz', label: '경영지원', items: [
           { id: 'notices',        label: '공지사항', href: 'notices.html',        icon: '📢' },
-          { id: 'hr_admin',       label: '인사관리', href: 'hr_admin.html',       icon: '🧑‍💼' },   // 12/17 셀프서비스 P1-a: 조직·결재 역할 (휴가·연차·증명서 탭은 P1-d)
+          { id: 'hr_admin',       label: '인사관리', href: 'hr_admin.html',       icon: '🧑‍💼' },   // 12/17 셀프서비스: 휴가 전체·연차 관리·증명서 발급·조직·결재 역할
+          { id: 'finance_admin',  label: '회계지원', href: 'finance_admin.html',  icon: '🧾' },     // 12/17 셀프서비스 P1-d: 지출결의·구매신청 전체·환급·이카운트 기록
           { id: 'asset_manage',   label: '자산 관리', href: 'asset_manage.html',   icon: '📦' } ] },     // 12/16 결정: 경영지원 (문서 관리→품질, 개선 요청→시스템 으로 이동 12/16 15:40)
       { id: 'data', label: '데이터', items: [
           { id: 'data_viewer',    label: '데이터 조회 및 추출',       href: 'data_viewer.html',    icon: '📊' },
