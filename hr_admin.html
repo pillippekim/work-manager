@@ -260,7 +260,11 @@ function closeMo() { document.getElementById('mo').classList.remove('show'); edi
 function attachDateField(wrap) {
   var t = wrap.querySelector('input[type=text]'), pick = wrap.querySelector('.dpick'), btn = wrap.querySelector('.cal');
   function fmt(v) { var d = v.replace(/\D/g, '').slice(0, 8); var out = d.slice(0, 4); if (d.length > 4) out += '-' + d.slice(4, 6); if (d.length > 6) out += '-' + d.slice(6, 8); return out; }
-  function valid(v) { if (!v) return true; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; var d = new Date(v + 'T00:00:00'); return !isNaN(d) && d.toISOString().slice(0, 10) === v; }
+  function valid(v) {   // 12/17: 한국 시간대에서 toISOString 이 하루 전으로 바뀌어 정상 날짜를 오류로 보던 것 수정 — 연·월·일을 직접 비교
+    if (!v) return true; var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if (!m) return false;
+    var y = +m[1], mo = +m[2], d = +m[3]; var dt = new Date(y, mo - 1, d);
+    return y >= 1900 && y <= 2099 && dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+  }
   t.addEventListener('input', function () { var c = fmt(t.value); if (c !== t.value) t.value = c; t.classList.toggle('bad', t.value.length === 10 && !valid(t.value)); });
   t.addEventListener('blur', function () { if (t.value && !valid(t.value)) { t.classList.add('bad'); } else t.classList.remove('bad'); });
   btn.addEventListener('click', function () { pick.value = valid(t.value) ? t.value : ''; try { pick.showPicker(); } catch (e) { pick.click(); } });
