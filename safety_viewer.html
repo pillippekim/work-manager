@@ -23,6 +23,27 @@
 .period-btn{padding:8px 14px;border:1px solid #d1d5db;background:white;color:#555;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:inherit}
 .period-btn.active{background:#243bb2;color:white;border-color:#243bb2}
 .table-wrap{overflow-x:auto}
+/* 2026-12-17 2차 ⑨-5: 보기 전환(목록 / 날짜별 격자) + 격자 */
+.sv-view{display:inline-flex;background:#f1f5f9;border-radius:999px;padding:3px;gap:2px;align-self:end}
+.sv-vbtn{height:30px;padding:0 14px;border:none;border-radius:999px;background:transparent;color:#475569;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.sv-vbtn.active{background:#243bb2;color:#fff}
+.sv-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#334155;font-weight:600;align-self:end;height:36px;cursor:pointer;white-space:nowrap}
+.sv-grid-wrap{overflow:auto;max-height:70vh}
+table.sv-grid{border-collapse:separate;border-spacing:0;font-size:12px;width:auto;min-width:100%}
+table.sv-grid th{position:sticky;top:0;z-index:5;background:#f8fafc;text-align:center;padding:6px 4px;border-bottom:2px solid #e2e8f0;font-size:11px;color:#475569;white-space:nowrap;min-width:34px}
+table.sv-grid th.g-we{color:#b91c1c;background:#fff7f7}
+table.sv-grid th.g-eq,table.sv-grid td.g-eq{position:sticky;left:0;z-index:6;background:#fff;text-align:left;width:280px;min-width:280px;max-width:280px;overflow:hidden;text-overflow:ellipsis;padding:6px 10px;border-right:2px solid #e2e8f0;white-space:nowrap}
+table.sv-grid th.g-eq{z-index:8;background:#f8fafc}
+table.sv-grid td.g-eq .g-proc{font-size:11px;color:#64748b;margin-right:6px}
+table.sv-grid td.g-eq .g-sum{font-size:11px;color:#94a3b8;margin-left:6px}
+table.sv-grid td{padding:0;border-bottom:1px solid #f1f5f9;text-align:center;height:32px}
+table.sv-grid td.g-we{background:#fcfcfd}
+.g-cell{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;font-weight:800;font-size:13px;cursor:pointer}
+.g-ok{background:#dcfce7;color:#15803d}.g-rep{background:#fef3c7;color:#b45309}.g-bad{background:#fee2e2;color:#b91c1c}.g-no{background:#f1f5f9;color:#cbd5e1}.g-off{background:#eef2ff;color:#64748b}
+.g-cell:hover{outline:2px solid #c7d2fe}
+.sv-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#64748b;margin:0 0 8px}
+.sv-legend .g-cell{width:20px;height:20px;font-size:11px;cursor:default}
+tr.g-row-miss td.g-eq{background:#fffbeb}
 th{background:#f8fafc;color:#475569;font-weight:600;border-bottom:2px solid #e2e8f0}
 td{border-bottom:1px solid #f1f5f9}
 .badge{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;font-size:14px;font-weight:700;color:white}
@@ -113,6 +134,11 @@ th.sortable:hover{background:#eef2f7}
       </div>
       <div class="filter-group"><label>설비명</label><input type="text" id="filterEquip" placeholder="설비 검색" /></div>
       <button class="btn-search" onclick="loadData()">조회</button>
+      <div class="sv-view" title="보기 방식"><!-- 2026-12-17 2차 ⑨-5 -->
+        <button type="button" class="sv-vbtn active" id="svBtnList" onclick="setView('list')">목록</button>
+        <button type="button" class="sv-vbtn" id="svBtnGrid" onclick="setView('grid')">날짜별 격자</button>
+      </div>
+      <label class="sv-chk" id="svMissWrap" style="display:none"><input type="checkbox" id="svMiss" onchange="renderTable()"> 미점검 있는 설비만</label>
     </div>
   </div>
 
@@ -241,6 +267,7 @@ async function init() {
   const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   document.getElementById('startDate').value = fmt(today);
   document.getElementById('endDate').value = fmt(today);
+  syncViewUi();   // 2026-12-17: 기기별로 기억한 보기 방식(목록/격자) 반영
 }
 
 function setPeriod(type, btn) {
@@ -358,7 +385,62 @@ function getViewRows() {
   return rows;   // 정렬 미지정 시 조회 원래 순서 유지
 }
 
+// ── 2026-12-17 2차 ⑨-5: 보기 전환 (목록 / 날짜별 ✓△× 격자) ──
+let viewMode = 'list';
+try { if (localStorage.getItem('hkht_sv_view') === 'grid') viewMode = 'grid'; } catch (e) {}
+function setView(m) {
+  viewMode = m === 'grid' ? 'grid' : 'list';
+  try { localStorage.setItem('hkht_sv_view', viewMode); } catch (e) {}
+  syncViewUi();
+  renderTable();
+}
+function syncViewUi() {
+  const bl = document.getElementById('svBtnList'), bg = document.getElementById('svBtnGrid'), mw = document.getElementById('svMissWrap');
+  if (bl) bl.classList.toggle('active', viewMode === 'list');
+  if (bg) bg.classList.toggle('active', viewMode === 'grid');
+  if (mw) mw.style.display = viewMode === 'grid' ? 'inline-flex' : 'none';
+}
+function dateList(start, end) {
+  const out = []; const d = new Date(start + 'T00:00:00'), e = new Date(end + 'T00:00:00');
+  for (let i = 0; i < 370 && d <= e; i++) { out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); d.setDate(d.getDate() + 1); }
+  return out;
+}
+// 행 = 공정·설비, 열 = 기간의 날짜. 칸 = 그날 기록의 최악 등급(× > △ > ○), 기록 없으면 빈칸(미점검)
+function renderGrid() {
+  viewRows = getViewRows();   // 엑셀은 격자에서도 목록 행 기준
+  const start = document.getElementById('startDate').value, end = document.getElementById('endDate').value;
+  const days = dateList(start, end);
+  const eq = {};   // key → { proc, name, id, days: {date: {rank, n, idx:[]}} }
+  viewRows.forEach((r, i) => {
+    const key = r._process + '|' + (r.equipment_no || '-');
+    const o = eq[key] || (eq[key] = { proc: r._process, name: r.equipment_no || '-', id: r.equipment_id || '', days: {} });
+    const dt = r.check_date || ''; const cell = o.days[dt] || (o.days[dt] = { rank: -1, n: 0, idx: [] });
+    cell.n++; cell.idx.push(i); cell.rank = Math.max(cell.rank, issueRankOf(r));
+  });
+  const missOnly = document.getElementById('svMiss') && document.getElementById('svMiss').checked;
+  let rows = Object.values(eq).sort((a, b) => a.proc.localeCompare(b.proc, 'ko') || a.name.localeCompare(b.name, 'ko'));
+  rows.forEach(o => { o.miss = days.filter(d => !o.days[d]).length; o.bad = Object.values(o.days).filter(c => c.rank === 2).length; o.rep = Object.values(o.days).filter(c => c.rank === 1).length; });
+  if (missOnly) rows = rows.filter(o => o.miss > 0);
+  const totalMiss = rows.reduce((t, o) => t + o.miss, 0);
+  const we = d => { const w = new Date(d + 'T00:00:00').getDay(); return w === 0 || w === 6; };
+  const head = `<tr><th class="g-eq">공정 · 설비 <span style="font-weight:400;color:#94a3b8">(${rows.length}대)</span></th>` + days.map(d => `<th class="${we(d) ? 'g-we' : ''}" title="${d}">${d.slice(5).replace('-', '/')}</th>`).join('') + '</tr>';
+  const body = rows.map(o => `<tr class="${o.miss ? 'g-row-miss' : ''}"><td class="g-eq"><span class="g-proc">${o.proc}</span><b>${o.name}</b>${o.id ? `<span class="g-sum">${o.id}</span>` : ''}<span class="g-sum">· 미점검 ${o.miss}일${o.bad ? ` · × ${o.bad}` : ''}${o.rep ? ` · △ ${o.rep}` : ''}</span></td>`
+    + days.map(d => { const c = o.days[d]; const cls = !c ? 'g-no' : c.rank === 2 ? 'g-bad' : c.rank === 1 ? 'g-rep' : 'g-ok'; const sym = !c ? '·' : c.rank === 2 ? '×' : c.rank === 1 ? '△' : '✓';
+        const ttl = !c ? `${d} ${o.name} — 점검 기록 없음` : `${d} ${o.name} — ${c.n}건 · ${c.rank === 2 ? '사용불가 있음' : c.rank === 1 ? '수리요망 있음' : '정상'} (누르면 목록에서 보기)`;
+        return `<td class="${we(d) ? 'g-we' : ''}"><span class="g-cell ${cls}" title="${ttl}"${c ? ` onclick="gridGo('${o.proc}','${String(o.name).replace(/'/g, '&#39;')}')"` : ''}>${sym}</span></td>`; }).join('') + '</tr>').join('');
+  document.getElementById('resultArea').innerHTML = `
+    <div style="font-size:12px;color:#64748b;margin-bottom:6px">설비 ${rows.length}대 × ${days.length}일 · 미점검 칸 ${totalMiss}개${missOnly ? ' (미점검 있는 설비만)' : ''} — 주말은 붉은 날짜, 기록이 없으면 빈칸</div>
+    <div class="sv-legend"><span><span class="g-cell g-ok">✓</span> 정상</span><span><span class="g-cell g-rep">△</span> 수리요망 있음</span><span><span class="g-cell g-bad">×</span> 사용불가 있음</span><span><span class="g-cell g-no">·</span> 미점검(기록 없음)</span></div>
+    <div class="sv-grid-wrap"><table class="sv-grid"><thead>${head}</thead><tbody>${body || `<tr><td class="g-eq" style="color:#94a3b8">${missOnly ? '미점검 있는 설비가 없어요.' : '설비가 없어요.'}</td></tr>`}</tbody></table></div>`;
+}
+function gridGo(proc, name) {   // 격자 칸 → 목록 보기로 전환하고 그 공정·설비만 필터
+  colFilters.process = proc; colFilters.equip = name;
+  setView('list');
+}
+
 function renderTable() {
+  syncViewUi();
+  if (viewMode === 'grid' && allData.length) { renderGrid(); return; }
   if (allData.length === 0) {
     document.getElementById('resultArea').innerHTML = '<div style="text-align:center;color:#aaa;padding:40px;font-size:14px">데이터가 없어요.</div>';
     viewRows = [];
