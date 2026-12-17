@@ -34,6 +34,7 @@
     #slotGridArea::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     .slot-grid .row-label { position: sticky; left: 0; z-index: 3; background: #f4f6fb; }
     .grid-scroll { display: none; align-items: center; gap: 10px; margin: 2px 0 16px; font-size: 12px; color: #64748b; }
+    .grid-scroll-top { margin: 0 0 8px; }
     .grid-scroll.on { display: flex; }
     .grid-scroll input[type=range] { flex: 1; height: 28px; accent-color: #243bb2; cursor: pointer; }
     .grid-scroll button { width: 34px; height: 30px; border: 1px solid #d1d5db; border-radius: 7px; background: #fff; cursor: pointer; font-size: 13px; font-family: inherit; color: #334155; }
@@ -299,12 +300,18 @@
         </div>
       </div>
       <div id="searchResultPanel" style="display:none;background:#fff;border-radius:8px;padding:12px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,0.1);max-height:200px;overflow-y:auto;"></div>
+      <div class="grid-scroll grid-scroll-top" id="gridScrollTop"><!-- 2026-12-17 사장님: 위에도 이동바 (아래와 같이 움직임) -->
+        <button type="button" onclick="nudgeGrid(-1)" title="왼쪽으로">◀</button>
+        <input type="range" class="gs-range" min="0" max="100" value="0" step="1" oninput="onGridRange(this.value)" aria-label="격자 가로 이동(위)">
+        <button type="button" onclick="nudgeGrid(1)" title="오른쪽으로">▶</button>
+        <span class="gs-info"></span>
+      </div>
       <div id="slotGridArea"><div class="no-slots">동을 선택해주세요</div></div>
       <div class="grid-scroll" id="gridScroll"><!-- 2026-12-17 사장님: 긴 동 가로 이동바 -->
         <button type="button" onclick="nudgeGrid(-1)" title="왼쪽으로">◀</button>
-        <input type="range" id="gridScrollRange" min="0" max="100" value="0" step="1" oninput="onGridRange(this.value)" aria-label="격자 가로 이동">
+        <input type="range" class="gs-range" id="gridScrollRange" min="0" max="100" value="0" step="1" oninput="onGridRange(this.value)" aria-label="격자 가로 이동(아래)">
         <button type="button" onclick="nudgeGrid(1)" title="오른쪽으로">▶</button>
-        <span id="gridScrollInfo"></span>
+        <span class="gs-info" id="gridScrollInfo"></span>
       </div>
     </div>
   </div><!-- main -->
@@ -1066,15 +1073,15 @@
     }
 
     // ── 2026-12-17 격자 가로 이동바: 격자 스크롤 ↔ 슬라이더 동기화 ──
+    function setGridRanges(v) { document.querySelectorAll('.gs-range').forEach(function (r) { r.value = v; }); }   // 위·아래 막대 함께
     function syncGridScroll() {
-      var area = document.getElementById('slotGridArea'), bar = document.getElementById('gridScroll'), rng = document.getElementById('gridScrollRange');
-      if (!area || !bar || !rng) return;
+      var area = document.getElementById('slotGridArea'); if (!area) return;
       var over = area.scrollWidth > area.clientWidth + 2;
-      bar.classList.toggle('on', over);
+      document.querySelectorAll('.grid-scroll').forEach(function (bar) { bar.classList.toggle('on', over); });
       if (!over) return;
-      rng.value = Math.round(area.scrollLeft / (area.scrollWidth - area.clientWidth) * 100);
-      var info = document.getElementById('gridScrollInfo'); if (info) info.textContent = '◀▶ 로 움직이거나 막대를 끌어서 다른 호를 보세요';
-      if (!area.__gsBound) { area.__gsBound = true; area.addEventListener('scroll', function () { var r = document.getElementById('gridScrollRange'); if (r) r.value = Math.round(area.scrollLeft / Math.max(1, area.scrollWidth - area.clientWidth) * 100); }); window.addEventListener('resize', syncGridScroll); }
+      setGridRanges(Math.round(area.scrollLeft / (area.scrollWidth - area.clientWidth) * 100));
+      document.querySelectorAll('.gs-info').forEach(function (el) { el.textContent = '◀▶ 로 움직이거나 막대를 끌어서 다른 호를 보세요'; });
+      if (!area.__gsBound) { area.__gsBound = true; area.addEventListener('scroll', function () { setGridRanges(Math.round(area.scrollLeft / Math.max(1, area.scrollWidth - area.clientWidth) * 100)); }); window.addEventListener('resize', syncGridScroll); }
     }
     function onGridRange(v) { var area = document.getElementById('slotGridArea'); if (!area) return; area.scrollLeft = (area.scrollWidth - area.clientWidth) * (Number(v) / 100); }
     function nudgeGrid(dir) { var area = document.getElementById('slotGridArea'); if (!area) return; area.scrollBy({ left: dir * Math.max(200, area.clientWidth * 0.6), behavior: 'smooth' }); }
