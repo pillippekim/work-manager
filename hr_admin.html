@@ -126,7 +126,7 @@
     </div>
     <div class="row2">
       <div class="fg"><label>입사일 (연차 부여 계산)</label><input type="date" id="fHire"></div>
-      <div class="fg"><label>결재선 미리보기 (이 사람이 신청하면)</label><div class="preview" id="fPreview">저장 뒤 '미리보기'를 누르면 휴가·지출·증명서 결재선을 보여줘요</div></div>
+      <div class="fg"><label>결재선 미리보기 (이 사람이 신청하면)</label><div class="preview" id="fPreview">'미리보기'를 누르면 지금 DB 에 저장된 역할 기준으로 휴가·지출·증명서 결재선을 보여줘요 (저장 뒤에는 표의 [결재선] 버튼)</div></div>
     </div>
     <div class="mo-act">
       <button type="button" onclick="previewLine()">미리보기</button>
@@ -205,7 +205,7 @@ function render() {
       + '<td>' + esc(u.user_type === 'worker' ? '현장' : u.user_type === 'super' ? '슈퍼' : u.user_type === 'admin' ? '관리자' : '사무실') + '</td>'
       + '<td>' + esc(u.department || u.process || '-') + (u.job_position ? ' <span class="scope">' + esc(u.job_position) + '</span>' : '') + '</td>'
       + '<td>' + role + '</td><td class="scope">' + esc(scopeText(u)) + '</td><td>' + esc(dep) + ab + '</td><td>' + esc(u.hire_date || '') + '</td>'
-      + '<td>' + (canEdit ? '<button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="openMo(\'' + esc(u.emp_code) + '\')">역할 지정</button>' : '<span style="font-size:11.5px;color:#94a3b8">보기만</span>') + '</td></tr>';
+      + '<td style="white-space:nowrap">' + (canEdit ? '<button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="openMo(\'' + esc(u.emp_code) + '\')">역할 지정</button> ' : '') + '<button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="showLineOf(\'' + esc(u.emp_code) + '\')">결재선</button></td></tr>';
   }).join('');
 }
 
@@ -223,7 +223,7 @@ function openMo(code) {
   var dsel = document.getElementById('fDeputy'); dsel.innerHTML = '<option value="">(없음)</option>' + users.filter(function (u) { return u.active && u.emp_code !== code && u.user_type !== 'worker'; }).map(function (u) { return '<option value="' + esc(u.emp_code) + '"' + (editing.deputy_emp_code === u.emp_code ? ' selected' : '') + '>' + esc(u.name) + ' (' + esc(u.department || u.process || '') + ')</option>'; }).join('');
   document.getElementById('fAbsent').value = editing.absent_until || '';
   document.getElementById('fHire').value = editing.hire_date || '';
-  document.getElementById('fPreview').textContent = "저장 뒤 '미리보기'를 누르면 휴가·지출·증명서 결재선을 보여줘요";
+  document.getElementById('fPreview').textContent = "'미리보기'를 누르면 지금 DB 에 저장된 역할 기준으로 휴가·지출·증명서 결재선을 보여줘요 (저장 뒤에는 표의 [결재선] 버튼)";
   onRoleChange();
   document.getElementById('mo').classList.add('show');
 }
@@ -246,11 +246,21 @@ async function saveRole() {
   btn.disabled = false; btn.textContent = '저장';
   if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
   if (r.data === 0) { showToast('반영된 행이 없어요 (입사코드 확인)', 'error'); return; }
-  showToast(editing.name + ' 역할 저장 ✓');
-  var code = editing.emp_code;
+  showToast(editing.name + ' 역할 저장 ✓ — 표의 [결재선]으로 확인할 수 있어요');
+  closeMo();   // 2026-12-17 사장님: 저장되면 창 닫기
   await load();
-  editing = users.filter(function (u) { return u.emp_code === code; })[0];
-  previewLine();
+}
+
+// 표에서 바로 결재선 보기 (저장된 역할 기준)
+async function showLineOf(code) {
+  var u = users.filter(function (x) { return x.emp_code === code; })[0]; if (!u) return;
+  var kinds = [['leave', '휴가'], ['expense', '지출·구매'], ['certificate', '증명서']], out = [];
+  for (var i = 0; i < kinds.length; i++) {
+    var r = await db.rpc('hkht_resolve_approvers', { p_emp_code: code, p_kind: kinds[i][0] });
+    if (r.error) { out.push(kinds[i][1] + ': 오류 ' + r.error.message); continue; }
+    out.push(kinds[i][1] + ': ' + ((r.data || []).map(function (a) { return a.approver_name + (a.deputy_of ? '(대결)' : ''); }).join(' → ') || '결재 없음 → 바로 승인'));
+  }
+  alert(u.name + ' 님이 신청하면\n\n' + out.join('\n'));
 }
 
 async function previewLine() {
