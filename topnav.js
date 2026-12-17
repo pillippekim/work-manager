@@ -562,10 +562,18 @@
 
     // 첫 로그인 직후: 페이지의 checkAuth 가 캐시를 채울 때까지 잠시 기다렸다가 다시 그린다
     if (!state.user) {
-      for (var i = 0; i < 25 && !state.user; i++) {
-        await new Promise(function (r) { setTimeout(r, 200); });
-        state.user = readCachedUser(); state.perms = readPerms();
-      }
+      // 2026-12-17 2차 ⑨-4: 현장은 캐시 대기(최대 5초)와 동시에 DB 조회를 시작해 먼저 오는 쪽을 쓴다 — 첫 진입에 상단바가 5초 뒤 다시 그려지던 것.
+      //  DB 조회가 null 이면(로그인 전 등) 그 약속은 끝나지 않게 두어, 캐시 대기가 전과 같이 이어진다.
+      var cacheWait = (async function () {
+        for (var i = 0; i < 25; i++) {
+          await new Promise(function (r) { setTimeout(r, 200); });
+          var u = readCachedUser(); if (u) return u;
+        }
+        return null;
+      })();
+      var dbWait = (REPO === 'pm') ? new Promise(function (res) { fetchUserFromDb().then(function (u) { if (u) res(u); }).catch(function () {}); }) : null;
+      state.user = await (dbWait ? Promise.race([cacheWait, dbWait]) : cacheWait);
+      state.perms = readPerms();
       if (!state.user && REPO === 'pm') state.user = await fetchUserFromDb();
       if (!state.user) return;
       renderUser(); if (isField) renderFieldTabs(); else { renderMenu(); renderPageHead(); }
