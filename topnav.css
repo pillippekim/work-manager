@@ -187,6 +187,15 @@ body.tn-field #topBar{display:none !important;}
 
 /* ═══ 반응형 ═══ */
 @media (max-width:1560px){ .tn-date{display:none;} .tn-logo .tn-brand{display:none;} }   /* 12/16 v7.1: 1300→1560 — 1366·1440·1536 노트북에서도 7개 + 즐겨찾기 + 오른쪽(🎧·개선 요청·사용자) 한 줄 (1366 은 전부터 40px 넘침) */
+/* 2026-12-17 2차 ⑨-3: 포털 창 폭 1024~1279 — 1단 7개+즐겨찾기를 한 줄에 (글자 13px·간격 9px, 오른쪽은 아이콘·이름만). 1차 검증 때 1단 필요 폭 786px > 1200 에서 728px 남던 것 */
+@media (min-width:1024px) and (max-width:1279px){
+  body:not(.tn-field) .tn-top{font-size:13px;padding:0 9px;}
+  body:not(.tn-field) .tn-fb .tn-lbl{display:none;} body:not(.tn-field) .tn-fb .tn-fbico{display:inline;} body:not(.tn-field) .tn-fb{padding:0 10px;}
+  body:not(.tn-field) #fbw-btn .lb{display:none;}
+  body:not(.tn-field) .tn-chip .tn-urole{display:none;}
+  body:not(.tn-field) .tn-right{gap:6px;}
+  body:not(.tn-field) .tn-bar{padding:0 12px;}
+}
 @media (max-width:1023px){
   .tn-nav,.tn-date,.tn-logo .tn-brand{display:none;}
   .tn-burger{display:inline-flex;}
