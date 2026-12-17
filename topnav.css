@@ -85,6 +85,9 @@
 .tn-favdd .tn-favadditem.has{opacity:.45;cursor:default;}
 .tn-favdd .tn-favadditem .tn-ar{font-size:11px;}
 .tn-portal{margin-right:-2px;}
+.tn-fieldlink{margin-right:-2px;}   /* 12/17 포털 → 현장 바로가기 */
+@media (max-width:1560px){ body:not(.tn-field) .tn-fieldlink .tn-lbl{display:none;} body:not(.tn-field) .tn-fieldlink{padding:0 10px;} }   /* 노트북·태블릿 폭: 아이콘만 */
+@media (max-width:1366px){ body:not(.tn-field) .tn-chip .tn-urole{display:none;} }   /* 12/17: 1280~1366 에서 오른쪽 묶음이 한 줄에 들어가도록 역할 글자 숨김 */
 /* 현장(1560px 이하: 태블릿·노트북): 탭 12개 + 오른쪽 묶음이 한 줄에 들어가도록 오른쪽은 아이콘만, 탭 패딩 10px */
 @media (max-width:1560px){
   body.tn-field .tn-fb .tn-lbl{display:none;}

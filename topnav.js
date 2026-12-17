@@ -194,6 +194,7 @@
     }
     h += '<div class="tn-right">';
     if (REPO === 'pm') h += '<a class="tn-fb tn-portal" href="' + esc(M.WM + 'index.html') + '" title="업무관리 포털로"><span aria-hidden="true">🏠</span><span class="tn-lbl"> 포털</span></a>';   // 12/16 사장님: 현장 → 포털 돌아가는 버튼
+    if (REPO === 'wm') h += '<a class="tn-fb tn-fieldlink" href="' + esc(M.PM + 'index.html') + '" title="현장 작업일지 프로그램으로"><span aria-hidden="true">📝</span><span class="tn-lbl"> 현장</span></a>';   // 12/17 사장님: 포털 → 현장 바로가기 (현장의 '🏠 포털' 과 짝)
     h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-fbico" aria-hidden="true">💬</span><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
     if (!isField) h += '<span class="tn-date">' + dateStr() + '</span>';
     h += '<div class="tn-user" id="tn-user"></div>';

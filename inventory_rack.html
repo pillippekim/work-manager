@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
   <link rel="stylesheet" href="common.css">
   <style>
-    .rack-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭 */
+    .rack-container { max-width: 1600px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭(12/17 사장님: 전 페이지 1600 으로 통일) */
 
     /* 입고대기 패널 */
     .waiting-panel {
@@ -21,6 +21,22 @@
     }
     .waiting-panel-title .wp-count { font-size: 12px; color: #E74C3C; font-weight: 600; }
     .waiting-list { max-height: 200px; overflow-y: auto; }
+    .wp-search { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+    .wp-search input { width: 280px; max-width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 7px; font-size: 13px; font-family: inherit; outline: none; }
+    .wp-search input:focus { border-color: #243bb2; box-shadow: 0 0 0 2px rgba(36,59,178,0.1); }
+    .wp-clear { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 7px; background: #fff; font-size: 12px; cursor: pointer; font-family: inherit; color: #475569; }
+    .wp-hint { font-size: 12px; color: #64748b; }
+    /* 2026-12-17 사장님: 긴 동(열이 많은 동)은 격자 안에서 가로 스크롤 + 아래 전용 이동바 (페이지 전체가 옆으로 밀리지 않게) */
+    #slotGridArea { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+    #slotGridArea::-webkit-scrollbar { height: 12px; }
+    #slotGridArea::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; }
+    #slotGridArea::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; border: 2px solid #f1f5f9; }
+    #slotGridArea::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .slot-grid .row-label { position: sticky; left: 0; z-index: 3; background: #f4f6fb; }
+    .grid-scroll { display: none; align-items: center; gap: 10px; margin: 2px 0 16px; font-size: 12px; color: #64748b; }
+    .grid-scroll.on { display: flex; }
+    .grid-scroll input[type=range] { flex: 1; height: 28px; accent-color: #243bb2; cursor: pointer; }
+    .grid-scroll button { width: 34px; height: 30px; border: 1px solid #d1d5db; border-radius: 7px; background: #fff; cursor: pointer; font-size: 13px; font-family: inherit; color: #334155; }
     .waiting-item {
       display: flex; align-items: center; gap: 10px; padding: 8px 10px;
       background: #fafafa; border-radius: 6px; margin-bottom: 6px;
@@ -234,6 +250,11 @@
           <span>&#128680; 입고대기 LOT</span>
           <span class="wp-count" id="wpCount"></span>
         </div>
+        <div class="wp-search"><!-- 2026-12-17 사장님: 입고대기 검색 -->
+          <input type="text" id="wpQ" placeholder="사번 · LOT · 제품명 검색" oninput="wpFilter=this.value; renderWaitingPanel()">
+          <button type="button" class="wp-clear" onclick="wpFilter=''; document.getElementById('wpQ').value=''; renderWaitingPanel()">초기화</button>
+          <span class="wp-hint" id="wpHint"></span>
+        </div>
         <div class="waiting-list" id="waitingList"></div>
       </div>
 
@@ -279,6 +300,12 @@
       </div>
       <div id="searchResultPanel" style="display:none;background:#fff;border-radius:8px;padding:12px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,0.1);max-height:200px;overflow-y:auto;"></div>
       <div id="slotGridArea"><div class="no-slots">동을 선택해주세요</div></div>
+      <div class="grid-scroll" id="gridScroll"><!-- 2026-12-17 사장님: 긴 동 가로 이동바 -->
+        <button type="button" onclick="nudgeGrid(-1)" title="왼쪽으로">◀</button>
+        <input type="range" id="gridScrollRange" min="0" max="100" value="0" step="1" oninput="onGridRange(this.value)" aria-label="격자 가로 이동">
+        <button type="button" onclick="nudgeGrid(1)" title="오른쪽으로">▶</button>
+        <span id="gridScrollInfo"></span>
+      </div>
     </div>
   </div><!-- main -->
 
@@ -385,7 +412,7 @@
         if (currentSlots[ci].row_no > rows) rows = currentSlots[ci].row_no;
         if (currentSlots[ci].col_no > cols) cols = currentSlots[ci].col_no;
       }
-      var h = '<div class="slot-grid" style="grid-template-columns: 40px repeat(' + cols + ', 1fr);">';
+      var h = '<div class="slot-grid" style="grid-template-columns: 40px repeat(' + cols + ', minmax(62px, 1fr));">';   // 2026-12-17: 칸 최소 62px — 좁아지면 격자 안 가로 스크롤
       for (var r = rows; r >= 1; r--) {
         h += '<div class="row-label">' + (r * 100) + '번대</div>';
         for (var c = 1; c <= cols; c++) {
@@ -417,6 +444,7 @@
       }
       h += '</div>';
       document.getElementById('slotGridArea').innerHTML = h;
+      syncGridScroll();   // 2026-12-17: 가로 넘침이면 아래 이동바 표시
     }
 
     function findSlot(row, col) {
@@ -1006,6 +1034,7 @@
         });
     }
 
+    var wpFilter = '';   // 2026-12-17: 입고대기 검색어
     function renderWaitingPanel() {
       var panel = document.getElementById('waitingPanel');
       if (waitingLots.length === 0) {
@@ -1014,10 +1043,16 @@
       }
       panel.style.display = 'block';
       document.getElementById('wpCount').textContent = waitingLots.length + '건 대기중';
+      var q = String(wpFilter || '').trim().toLowerCase();
+      var list = !q ? waitingLots : waitingLots.filter(function (l) {
+        return String(l.product_code || '').toLowerCase().indexOf(q) !== -1 || String(l.lot_no || '').toLowerCase().indexOf(q) !== -1 || String(l.product_name || '').toLowerCase().indexOf(q) !== -1;
+      });
+      var hint = document.getElementById('wpHint'); if (hint) hint.textContent = q ? ('"' + wpFilter.trim() + '" ' + list.length + '건 / 전체 ' + waitingLots.length + '건') : '';
 
       var h = '';
-      for (var i = 0; i < waitingLots.length; i++) {
-        var lot = waitingLots[i];
+      if (!list.length) h = '<div style="padding:10px;font-size:12.5px;color:#94a3b8;">검색 결과가 없어요</div>';
+      for (var i = 0; i < list.length; i++) {
+        var lot = list[i];
         h += '<div class="waiting-item">';
         h += '<div class="wi-info">';
         h += '<div class="wi-code">' + (lot.product_code || '-') + '</div>';
@@ -1029,6 +1064,20 @@
       }
       document.getElementById('waitingList').innerHTML = h;
     }
+
+    // ── 2026-12-17 격자 가로 이동바: 격자 스크롤 ↔ 슬라이더 동기화 ──
+    function syncGridScroll() {
+      var area = document.getElementById('slotGridArea'), bar = document.getElementById('gridScroll'), rng = document.getElementById('gridScrollRange');
+      if (!area || !bar || !rng) return;
+      var over = area.scrollWidth > area.clientWidth + 2;
+      bar.classList.toggle('on', over);
+      if (!over) return;
+      rng.value = Math.round(area.scrollLeft / (area.scrollWidth - area.clientWidth) * 100);
+      var info = document.getElementById('gridScrollInfo'); if (info) info.textContent = '◀▶ 로 움직이거나 막대를 끌어서 다른 호를 보세요';
+      if (!area.__gsBound) { area.__gsBound = true; area.addEventListener('scroll', function () { var r = document.getElementById('gridScrollRange'); if (r) r.value = Math.round(area.scrollLeft / Math.max(1, area.scrollWidth - area.clientWidth) * 100); }); window.addEventListener('resize', syncGridScroll); }
+    }
+    function onGridRange(v) { var area = document.getElementById('slotGridArea'); if (!area) return; area.scrollLeft = (area.scrollWidth - area.clientWidth) * (Number(v) / 100); }
+    function nudgeGrid(dir) { var area = document.getElementById('slotGridArea'); if (!area) return; area.scrollBy({ left: dir * Math.max(200, area.clientWidth * 0.6), behavior: 'smooth' }); }
 
     function quickInboundFromWaiting(lotId) {
       if (!currentRack) { showToast('먼저 동을 선택해주세요'); return; }

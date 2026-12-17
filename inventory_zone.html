@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
   <link rel="stylesheet" href="common.css">
   <style>
-    .zone-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭 */
+    .zone-container { max-width: 1600px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭(12/17 사장님: 전 페이지 1600 으로 통일) */
 
     /* 뒤로가기 */
     .back-link {
@@ -19,7 +19,20 @@
     .back-link:hover { text-decoration: underline; }
 
     /* 통계 카드 */
-    .zone-stats { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    /* 2026-12-17: 한 줄 도구막대 (구역 알약 · 라인 알약 · 요약 칩) */
+    .zone-bar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 16px; margin-bottom: 14px; }
+    .zb-group { display: flex; align-items: center; gap: 8px; }
+    .zb-lbl { font-size: 12px; font-weight: 700; color: #64748b; white-space: nowrap; }
+    .zb-pills { display: inline-flex; background: #f1f5f9; border-radius: 999px; padding: 3px; gap: 2px; }
+    .zb-pill { height: 32px; padding: 0 16px; border: none; border-radius: 999px; background: transparent; color: #475569; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .zb-pill:hover { color: #243bb2; background: #fff; }
+    .zb-pill.active { background: #243bb2; color: #fff; }
+    .zb-pill .lane-count { display: inline-block; margin-left: 6px; background: #e2e8f0; color: #475569; font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 10px; line-height: 18px; }
+    .zb-pill.active .lane-count { background: rgba(255,255,255,.25); color: #fff; }
+    .zone-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+    .zs-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 999px; font-size: 12px; color: #64748b; font-weight: 600; white-space: nowrap; }
+    .zs-chip b { font-size: 15px; color: #0f172a; }
+    .zs-chip.green b { color: #15803d; } .zs-chip.purple b { color: #6d28d9; }
     .zone-stat {
       flex: 1; min-width: 110px; background: #fff; border-radius: 12px;
       padding: 12px 16px; border: 1px solid #e2e8f0;   /* 2026-12-17 2차 ⑤: 테두리형 (왼쪽 색 띠 → 숫자 색) */
@@ -179,17 +192,15 @@
 
     <div class="zone-container">
 
-      <!-- A동/B동 탭 -->
-      <div style="display:flex;gap:0;margin-bottom:0;border-bottom:3px solid #eee;">
-        <div class="zone-tab" id="tabZA" onclick="switchZone('ZA')" style="padding:10px 24px;font-size:14px;font-weight:600;color:#243bb2;cursor:pointer;border-bottom:3px solid #243bb2;margin-bottom:-3px;">&#128666; A동</div>
-        <div class="zone-tab" id="tabZB" onclick="switchZone('ZB')" style="padding:10px 24px;font-size:14px;font-weight:600;color:#999;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-3px;">&#128666; B동</div>
+      <!-- 2026-12-17 사장님: 구역(A/B동)·라인·요약을 한 줄 도구막대로 (세 줄 → 한 줄) -->
+      <div class="zone-bar">
+        <div class="zb-group"><span class="zb-lbl">구역</span><div class="zb-pills">
+          <button type="button" class="zb-pill active" id="tabZA" onclick="switchZone('ZA')">A동</button>
+          <button type="button" class="zb-pill" id="tabZB" onclick="switchZone('ZB')">B동</button>
+        </div></div>
+        <div class="zb-group"><span class="zb-lbl">라인</span><div class="zb-pills" id="laneTabs"></div></div>
+        <div class="zone-stats" id="zoneStats"></div>
       </div>
-
-      <!-- 라인 탭 -->
-      <div class="lane-tabs" id="laneTabs" style="margin-top:10px;"></div>
-
-      <!-- 통계 -->
-      <div class="zone-stats" id="zoneStats"></div>
 
       <!-- 컨텐츠 -->
       <div id="zoneContent"></div>
@@ -287,20 +298,9 @@
       window.history.replaceState(null, '', 'inventory_zone.html?zone=' + zoneCode + '&lane=' + currentLane);
     }
 
-    function updateZoneTabs() {
-      var tabZA = document.getElementById('tabZA');
-      var tabZB = document.getElementById('tabZB');
-      if (zoneCode === 'ZA') {
-        tabZA.style.color = '#243bb2';
-        tabZA.style.borderBottomColor = '#243bb2';
-        tabZB.style.color = '#999';
-        tabZB.style.borderBottomColor = 'transparent';
-      } else {
-        tabZB.style.color = '#243bb2';
-        tabZB.style.borderBottomColor = '#243bb2';
-        tabZA.style.color = '#999';
-        tabZA.style.borderBottomColor = 'transparent';
-      }
+    function updateZoneTabs() {   // 2026-12-17: 알약 active 클래스
+      document.getElementById('tabZA').classList.toggle('active', zoneCode === 'ZA');
+      document.getElementById('tabZB').classList.toggle('active', zoneCode !== 'ZA');
     }
 
     function applyCurrentZone() {
@@ -346,9 +346,9 @@
       for (var i = 0; i < allZones.length; i++) {
         var z = allZones[i];
         var active = (z.lane_no === currentLane) ? ' active' : '';
-        h += '<div class="lane-tab' + active + '" onclick="switchLane(' + z.lane_no + ')">';
+        h += '<button type="button" class="zb-pill' + active + '" onclick="switchLane(' + z.lane_no + ')">';   // 2026-12-17: 알약
         h += z.lane_name || (z.lane_no + '라인');
-        h += '</div>';
+        h += '</button>';
       }
       document.getElementById('laneTabs').innerHTML = h;
     }
@@ -373,9 +373,9 @@
       var productCount = Object.keys(productSet).length;
 
       var h = '';
-      h += '<div class="zone-stat"><div class="zs-label">LOT 수</div><div class="zs-value">' + totalLots + '</div></div>';
-      h += '<div class="zone-stat green"><div class="zs-label">총 수량</div><div class="zs-value">' + totalQty.toLocaleString() + '</div></div>';
-      h += '<div class="zone-stat purple"><div class="zs-label">품목 종류</div><div class="zs-value">' + productCount + '</div></div>';
+      h += '<span class="zs-chip">LOT <b>' + totalLots + '</b></span>';   // 2026-12-17: 칩으로
+      h += '<span class="zs-chip green">총 수량 <b>' + totalQty.toLocaleString() + '</b></span>';
+      h += '<span class="zs-chip purple">품목 <b>' + productCount + '</b></span>';
       document.getElementById('zoneStats').innerHTML = h;
     }
 

@@ -46,7 +46,7 @@ body { font-family:'Noto Sans KR','Pretendard',sans-serif; background:var(--c-bg
 @media(max-width:1279px) { .page-header .ph-desc { display:none; } }
 
 /* ═══ 3. 컨테이너 ═══ */
-.container { max-width:1400px; margin:0 auto; padding:16px 24px 32px; }
+.container { max-width:1600px; margin:0 auto; padding:16px 24px 32px; }
 
 /* ═══ 4. 필터 카드 (조회 조건) — 2차: 테두리형 ═══ */
 .filter-card {
