@@ -50,6 +50,12 @@
 .chk input { margin:0; }
 .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .hint { font-size:11.5px; color:#94a3b8; margin-top:4px; }
+/* 날짜 칸: 숫자 8자리 → 자동으로 연도-월-일 (연도 4자리에서 바로 월로) · 📅 로 달력 */
+.datef { display:flex; align-items:center; gap:6px; position:relative; }
+.datef input[type=text] { height:40px; padding:0 10px; border:1px solid #cbd5e1; border-radius:9px; font-size:14px; font-family:inherit; width:150px; letter-spacing:.02em; }
+.datef input[type=text].bad { border-color:#ef4444; background:#fff5f5; }
+.datef .cal { height:40px; width:40px; border:1px solid var(--c-line); border-radius:9px; background:#fff; cursor:pointer; font-size:16px; }
+.datef .dpick { position:absolute; left:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none; }
 .mo-act { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px; }
 .mo-act .r { display:flex; gap:8px; }
 .mo-act button { height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155; }
@@ -127,10 +133,10 @@
     <div class="fg" id="fgProcs"><label>담당 공정 (현장)</label><div class="chk" id="fProcs"></div><div class="hint">현장 작업자의 1단계(부서팀장 역할)와 2단계(부문장) 모두 '담당 공정'으로 찾습니다</div></div>
     <div class="row2">
       <div class="fg"><label>대결자 (부재 중 대신 결재)</label><select id="fDeputy"><option value="">(없음)</option></select></div>
-      <div class="fg"><label>부재 종료일 (이 날까지 대결자에게)</label><input type="date" id="fAbsent" min="2000-01-01" max="2099-12-31"></div>
+      <div class="fg"><label>부재 종료일 (이 날까지 대결자에게)</label><div class="datef"><input type="text" id="fAbsent" inputmode="numeric" maxlength="10" placeholder="연도-월-일 (숫자 8자리)" autocomplete="off"><button type="button" class="cal" title="달력에서 고르기">📅</button><input type="date" class="dpick" tabindex="-1" min="2000-01-01" max="2099-12-31"></div></div>
     </div>
     <div class="row2">
-      <div class="fg"><label>입사일 (연차 부여 계산)</label><input type="date" id="fHire" min="1980-01-01" max="2099-12-31"></div>
+      <div class="fg"><label>입사일 (연차 부여 계산)</label><div class="datef"><input type="text" id="fHire" inputmode="numeric" maxlength="10" placeholder="연도-월-일 (숫자 8자리)" autocomplete="off"><button type="button" class="cal" title="달력에서 고르기">📅</button><input type="date" class="dpick" tabindex="-1" min="1980-01-01" max="2099-12-31"></div><div class="hint">숫자만 치면 됩니다: 20110418 → 2011-04-18</div></div>
       <div class="fg"><label>결재선 미리보기 (이 사람이 신청하면)</label><div class="preview" id="fPreview">'미리보기'를 누르면 지금 DB 에 저장된 역할 기준으로 휴가·지출·증명서 결재선을 보여줘요 (저장 뒤에는 표의 [결재선] 버튼)</div></div>
     </div>
     <div class="mo-act">
@@ -240,6 +246,19 @@ function onRoleChange() {
   document.getElementById('fgScope').style.opacity = needScope ? 1 : .45; document.getElementById('fgProcs').style.opacity = needScope ? 1 : .45;
 }
 function closeMo() { document.getElementById('mo').classList.remove('show'); editing = null; }
+// 2026-12-17 사장님: 날짜는 숫자만 쳐도 연도-월-일로 자동 완성 (연도 4자리 치면 바로 월로 넘어감). 📅 는 달력 선택.
+function attachDateField(wrap) {
+  var t = wrap.querySelector('input[type=text]'), pick = wrap.querySelector('.dpick'), btn = wrap.querySelector('.cal');
+  function fmt(v) { var d = v.replace(/\D/g, '').slice(0, 8); var out = d.slice(0, 4); if (d.length > 4) out += '-' + d.slice(4, 6); if (d.length > 6) out += '-' + d.slice(6, 8); return out; }
+  function valid(v) { if (!v) return true; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; var d = new Date(v + 'T00:00:00'); return !isNaN(d) && d.toISOString().slice(0, 10) === v; }
+  t.addEventListener('input', function () { var c = fmt(t.value); if (c !== t.value) t.value = c; t.classList.toggle('bad', t.value.length === 10 && !valid(t.value)); });
+  t.addEventListener('blur', function () { if (t.value && !valid(t.value)) { t.classList.add('bad'); } else t.classList.remove('bad'); });
+  btn.addEventListener('click', function () { pick.value = valid(t.value) ? t.value : ''; try { pick.showPicker(); } catch (e) { pick.click(); } });
+  pick.addEventListener('change', function () { t.value = pick.value; t.classList.remove('bad'); t.focus(); });
+  t.getDate = function () { return valid(t.value) && t.value ? t.value : null; };
+}
+document.querySelectorAll('.datef').forEach(attachDateField);
+function dateVal(id) { var t = document.getElementById(id); if (t.value && !(t.getDate && t.getDate())) { t.classList.add('bad'); throw new Error('날짜 형식이 맞지 않아요: ' + t.value + ' (예: 2011-04-18)'); } return t.getDate ? t.getDate() : (t.value || null); }
 // 2026-12-17 사장님: 키보드 — 창이 열려 있을 때 F8 = 저장, Esc = 닫기 (Ctrl+Enter 도 저장)
 document.addEventListener('keydown', function (e) {
   if (!document.getElementById('mo').classList.contains('show')) return;
@@ -253,11 +272,13 @@ async function saveRole() {
   var ccKinds = chkVals('cck'), ccScope = (document.querySelector('input[name=ccs]:checked') || {}).value || 'all';
   if ((role === '부서팀장' || role === '부문장') && !depts.length && !procs.length) { showToast('부서팀장·부문장은 담당 부서나 공정을 하나 이상 골라 주세요', 'error'); return; }
   if (ccKinds.length && ccScope === 'scope' && !depts.length && !procs.length) { showToast("참조 범위가 '담당 부서·공정만'이면 담당 부서나 공정을 골라 주세요", 'error'); return; }
+  var absentV, hireV;
+  try { absentV = dateVal('fAbsent'); hireV = dateVal('fHire'); } catch (e) { showToast(e.message, 'error'); return; }
   var btn = document.getElementById('btnSave'); btn.disabled = true; btn.innerHTML = '저장 중…';
   var r = await db.rpc('set_approver_role', {
     p_emp_code: editing.emp_code, p_role_title: role, p_scope_depts: depts, p_scope_procs: procs,
     p_cc_kinds: ccKinds, p_cc_scope: ccScope, p_deputy: document.getElementById('fDeputy').value || null,
-    p_absent_until: document.getElementById('fAbsent').value || null, p_hire_date: document.getElementById('fHire').value || null, p_note: '결재 역할(인사관리)'
+    p_absent_until: absentV, p_hire_date: hireV, p_note: '결재 역할(인사관리)'
   });
   btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>';   // 12/17: 저장 뒤에도 F8 표시 유지
   if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
