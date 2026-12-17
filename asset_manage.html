@@ -15,11 +15,11 @@
 <script src="menu.js?v=20261216c"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
 <style>
 /* ── 자산관리 고유 스타일 ── */
-.container { max-width:none; }
+.container { max-width:1400px; }   /* 2026-12-17 2차 ⑥: 다른 페이지와 같은 폭 */
 
 /* 탭 */
-.tabs { display:flex; gap:0; border-bottom:2px solid #e2e8f0; background:#fff; border-radius:10px 10px 0 0; margin-bottom:0; }
-.tab { padding:12px 24px; font-size:14px; font-weight:600; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; white-space:nowrap; transition:all 0.2s; }
+.tabs { display:flex; gap:0; background:#fff; border:1px solid #e2e8f0; border-radius:14px 14px 0 0; padding:0 8px; margin-bottom:0; overflow-x:auto; }   /* 2026-12-17 2차: 공통 탭 모양 */
+.tab { padding:12px 18px; font-size:13px; font-weight:600; color:#475569; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; transition:all 0.2s; }
 .tab.active { color:#243bb2; border-bottom-color:#243bb2; }
 .tab:hover { color:#243bb2; }
 .tab-content { display:none; }
@@ -27,8 +27,8 @@
 
 /* 통계 카드 */
 .stat-row { display:flex; gap:10px; margin:14px 0; flex-wrap:wrap; }
-.stat-card { background:#fff; border-radius:10px; padding:12px 16px; min-width:110px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,0.08); cursor:pointer; border:2px solid transparent; transition:all 0.2s; }
-.stat-card:hover { border-color:#243bb2; transform:translateY(-2px); box-shadow:0 4px 12px rgba(36,59,178,0.15); }
+.stat-card { background:#fff; border-radius:12px; padding:12px 16px; min-width:120px; text-align:left; border:1px solid #e2e8f0; cursor:pointer; transition:all 0.15s; }   /* 2026-12-17 2차 ⑥: 테두리형(누르면 필터) */
+.stat-card:hover { border-color:#c7d2fe; }
 .stat-card.selected { border-color:#243bb2; background:#f0f3ff; }
 .stat-card .num { font-size:22px; font-weight:700; }
 .stat-card .label { font-size:11px; color:#64748b; margin-top:2px; }
@@ -40,7 +40,7 @@
 .search-bar input[type="text"] { min-width:200px; flex:1; max-width:300px; }
 
 /* 테이블 */
-table.dt { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.08); font-size:13px; }
+table.dt { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; border:1px solid #e2e8f0; font-size:13px; }
 table.dt thead { background:#f8fafc; }
 table.dt th { padding:10px 8px; text-align:left; font-weight:600; color:#475569; font-size:12px; border-bottom:2px solid #e2e8f0; white-space:nowrap; cursor:pointer; }
 table.dt th:hover { color:#243bb2; }
@@ -55,7 +55,7 @@ table.dt tr:hover { background:#f8fafc; }
 .badge-disposed { background:#fee2e2; color:#991b1b; }
 
 /* 등록 폼 영역 */
-.form-area { background:#fff; border-radius:10px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.08); margin-bottom:16px; }
+.form-area { background:#fff; border-radius:10px; padding:20px; border:1px solid #e2e8f0; margin-bottom:16px; }
 .form-area h3 { font-size:15px; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:6px; }
 .form-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
 .form-group { margin-bottom:0; }
@@ -118,8 +118,8 @@ table.dt tr:hover { background:#f8fafc; }
 <div class="page-header">
     <div class="header-row">
         <div>
-            <h1>📦 자산 관리</h1>
-            <div class="sub">사내 자산 등록, 조회, QR코드 라벨 출력, 재물조사</div>
+            <h1>자산 관리</h1>
+            <div class="sub">사내 자산 등록 · 조회 · QR코드 라벨 출력 · 재물조사</div>
         </div>
     </div>
 </div>

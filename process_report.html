@@ -13,8 +13,7 @@
 <script src="auth_guard.js"></script>
 <script src="menu.js?v=20261216c"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
 <style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Noto Sans KR',sans-serif; }
-body { background:#eef0f4; color:#222; }
+/* 2026-12-17 2차 ⑦: 바탕·머리·필터는 common.css 공통(테두리형) — 리포트 용지 스타일만 고유 */
 
 /* ── 공정 탭바 ── */
 .proc-tabs { max-width:900px; margin:0 auto 12px; background:#fff; border:1px solid #e5e8f0; border-radius:12px; padding:10px 12px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
@@ -26,15 +25,8 @@ body { background:#eef0f4; color:#222; }
 .pt-grp { font-size:10.5px; color:#98a0b0; font-weight:700; letter-spacing:1px; margin-right:2px; }
 
 /* ── 기간/옵션 컨트롤 (인쇄 시 숨김) ── */
-.rp-controls { background:#fff; border:1px solid #e5e8f0; border-radius:12px; padding:14px 16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; max-width:900px; margin:0 auto 16px; }
-.rp-controls label { font-size:13px; color:#555; font-weight:600; }
-.rp-controls input[type=date] { padding:7px 10px; border:1px solid #dfe3ec; border-radius:7px; font-size:13px; }
-.btn { padding:8px 14px; border:none; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer; }
-.btn-quick { background:#f0f2f7; color:#444; }
-.btn-load { background:#243bb2; color:#fff; }
-.btn-print { background:#16a34a; color:#fff; }
-.btn-xlsx { background:#0f766e; color:#fff; }
-.btn-ghost { background:#fff; color:#555; border:1px solid #dfe3ec; }
+.rp-controls { max-width:900px; margin:0 auto 16px; }
+.rp-controls input[type=date] { font-family:inherit; }
 .chk-line { display:flex; align-items:center; gap:5px; font-size:13px; color:#555; font-weight:600; cursor:pointer; user-select:none; }
 
 /* ── 리포트 용지 ── */
@@ -62,7 +54,7 @@ table.rp { width:100%; border-collapse:collapse; font-size:12px; }
 table.rp th, table.rp td { border:1px solid #c9cfdb; padding:5px 7px; text-align:center; }
 table.rp th { background:#f0f2f7; font-weight:700; }
 /* 2026-11-05 사용자 의견: 스크롤 시 표 헤더 고정 — 상단 고정 헤더(56px+3px) 아래에 붙음. border-collapse 에서 sticky 셀의 가로선이 사라지는 문제는 box-shadow 로 보완 */
-table.rp tr:first-child th { position:sticky; top:59px; z-index:3; box-shadow: inset 0 1px 0 #c9cfdb, 0 1px 0 #c9cfdb; }
+table.rp tr:first-child th { position:sticky; top:var(--tn-h, 56px); z-index:3; box-shadow: inset 0 1px 0 #c9cfdb, 0 1px 0 #c9cfdb; }   /* 2026-12-17: 옛 헤더 59px → 상단바 높이 */
 @media print { table.rp tr:first-child th { position:static; box-shadow:none; } }
 table.rp td.left { text-align:left; }
 table.rp td.right { text-align:right; }
@@ -83,7 +75,7 @@ table.det td.left { text-align:left; }
 
 @media print {
   body { background:#fff; }
-  .top-header, .sidebar, .page-header, .rp-controls, .proc-tabs, .no-print { display:none !important; }
+  #topnav, .top-header, .sidebar, .page-header, .rp-controls, .proc-tabs, .no-print { display:none !important; }
   .main { margin:0 !important; padding:0 !important; }
   .paper { box-shadow:none; margin:0; max-width:100%; padding:10mm 12mm; border-radius:0; }
   .sign-box { top:6mm; right:8mm; }
@@ -98,32 +90,34 @@ table.det td.left { text-align:left; }
 <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
 <div class="main">
-  <div class="page-header">
-    <h1 class="page-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      공정별 생산보고서
-      <span class="header-actions">
-        <button class="btn btn-xlsx" onclick="downloadXlsx()">⬇ 엑셀</button>
-        <button class="btn btn-print" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
-      </span>
-    </h1>
-    <p class="page-desc">작업일지 데이터를 공정별·기간별로 자동 집계한 생산 리포트</p>
+  <div class="page-header"><!-- 2026-12-17 2차 ⑦: 공통 머리 구조 (경로 '데이터 ›' 는 topnav.js 가 넣음) -->
+    <div class="header-row">
+      <div>
+        <h1>공정별 생산보고서</h1>
+        <div class="sub">작업일지를 공정별·기간별로 자동 집계 · 결재란 · 엑셀 · 인쇄</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-excel" onclick="downloadXlsx()">📥 엑셀</button>
+        <button onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+      </div>
+    </div>
   </div>
 
-  <div style="padding:20px 20px 40px;">
+  <div class="container">
 
     <div class="proc-tabs" id="procTabs"></div>
 
-    <div class="rp-controls">
+    <div class="filter-card rp-controls">
       <label>기간</label>
       <input type="date" id="sDate"> <span style="color:#aaa">~</span> <input type="date" id="eDate">
-      <button class="btn btn-quick" onclick="quick('today')">당일</button>
-      <button class="btn btn-quick" onclick="quick('yesterday')">전일</button>
-      <button class="btn btn-quick" onclick="quick('month')">당월</button>
-      <button class="btn btn-quick" onclick="quick('lastMonth')">전월</button>
-      <button class="btn btn-load" onclick="loadReport(true)">🔍 조회</button>
+      <button class="btn-period" onclick="quick('today')">당일</button>
+      <button class="btn-period" onclick="quick('yesterday')">전일</button>
+      <button class="btn-period" onclick="quick('month')">당월</button>
+      <button class="btn-period" onclick="quick('lastMonth')">전월</button>
+      <button class="btn-search" onclick="loadReport(true)">조회</button>
       <span style="flex:1"></span>
       <label class="chk-line"><input type="checkbox" id="chkSign" checked onchange="toggleSign()"> 결재란</label>
-      <button class="btn btn-ghost" id="btnExpand" onclick="toggleAllDetails()">전체 펼치기</button>
+      <button class="btn-secondary" id="btnExpand" onclick="toggleAllDetails()">전체 펼치기</button>
     </div>
 
     <div class="paper" id="paper">
