@@ -14,7 +14,7 @@
 <script src="vendor/xlsx-0.18.5.full.min.js"></script>
 <style>
 /* 2026-12-15 수정 관리 마스터 — change_log (hkht-ops 자동 동기화) 를 사장님이 확인하는 화면 */
-.container { max-width: 100% !important; margin: 0 !important; padding: 16px 20px !important; }
+.container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑧: 다른 페이지와 같은 폭 */
 .cm-stats { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-bottom:14px; }
 .cm-stat { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:12px 14px; cursor:pointer; }
 .cm-stat.on { border-color:#243bb2; box-shadow:0 0 0 2px #e0e7ff; }
@@ -76,7 +76,7 @@ table.cm tr.sel td { background:#eef2ff; }
   <div class="page-header">
     <div class="header-row">
       <div>
-        <h1>🛠️ 수정 관리</h1>
+        <h1>수정 관리</h1>
         <div class="sub">담당자 문의 → Claude 조치 → 배포 → 담당자 답변까지 한 줄로 · 사장님은 여기서 확인하거나 보완을 요청</div>
       </div>
       <div class="header-actions"><button class="btn-excel" onclick="exportXlsx()">📥 엑셀</button></div>

@@ -14,7 +14,7 @@
 <script src="vendor/xlsx-0.18.5.full.min.js"></script>
 <style>
 /* 2026-12-15 개선 요청 — 모든 사용자: 내 문의 스레드(대화) / 관리자: 전체 관리. 새 요청은 🎧 문의·요청 버튼(화면 캡처 포함) */
-.container { max-width: 100% !important; margin: 0 !important; padding: 16px 20px !important; }
+.container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑧: 다른 페이지와 같은 폭 */
 .fb-tabs { display:flex; gap:6px; margin-bottom:12px; }
 .fb-tab { padding:8px 16px; border-radius:999px; border:1px solid #d1d5db; background:#fff; font-size:13px; font-weight:600; color:#555; cursor:pointer; font-family:inherit; }
 .fb-tab.on { background:#243bb2; color:#fff; border-color:#243bb2; }
@@ -83,10 +83,10 @@ table.fb { min-width:760px; }   /* 좁은 화면에서는 가로 스크롤 (내�
   <div class="page-header">
     <div class="header-row">
       <div>
-        <h1>💬 개선 요청</h1>
+        <h1>개선 요청</h1>
         <div class="sub">오류·개선·문의를 대화로 주고받는 곳 · 새 요청은 오른쪽 위 🎧 문의·요청 (지금 보는 화면 캡처 첨부 가능)</div>
       </div>
-      <div class="header-actions"><button class="btn-new" onclick="openWidget()">＋ 새 요청</button> <button class="btn-excel" id="btnXlsx" onclick="exportXlsx()" style="display:none">📥 엑셀</button></div>
+      <div class="header-actions"><button class="btn-primary" onclick="openWidget()">＋ 새 요청</button> <button class="btn-excel" id="btnXlsx" onclick="exportXlsx()" style="display:none">📥 엑셀</button></div>
     </div>
   </div>
 
