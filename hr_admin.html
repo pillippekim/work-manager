@@ -54,6 +54,8 @@
 .mo-act .r { display:flex; gap:8px; }
 .mo-act button { height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155; }
 .mo-act .go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; }
+.mo-act .key { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:800; background:rgba(0,0,0,.08); color:inherit; vertical-align:1px; }
+.mo-act .go .key { background:rgba(255,255,255,.25); }
 .preview { background:#f8fafc; border:1px solid var(--c-line); border-radius:10px; padding:10px 12px; font-size:12.5px; color:#334155; margin-top:8px; line-height:1.8; }
 .preview b { color:var(--c-navy); }
 @media(max-width:768px){ .flowline, .row2 { grid-template-columns:1fr; } }
@@ -130,7 +132,7 @@
     </div>
     <div class="mo-act">
       <button type="button" onclick="previewLine()">미리보기</button>
-      <div class="r"><button type="button" onclick="closeMo()">취소</button><button type="button" class="go" id="btnSave" onclick="saveRole()">저장</button></div>
+      <div class="r"><button type="button" onclick="closeMo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnSave" onclick="saveRole()">저장 <span class="key">F8</span></button></div>
     </div>
   </div>
 </div>
@@ -232,6 +234,12 @@ function onRoleChange() {
   document.getElementById('fgScope').style.opacity = needScope ? 1 : .45; document.getElementById('fgProcs').style.opacity = needScope ? 1 : .45;
 }
 function closeMo() { document.getElementById('mo').classList.remove('show'); editing = null; }
+// 2026-12-17 사장님: 키보드 — 창이 열려 있을 때 F8 = 저장, Esc = 닫기 (Ctrl+Enter 도 저장)
+document.addEventListener('keydown', function (e) {
+  if (!document.getElementById('mo').classList.contains('show')) return;
+  if (e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!document.getElementById('btnSave').disabled) saveRole(); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeMo(); }
+});
 
 async function saveRole() {
   if (!editing) return;
