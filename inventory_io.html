@@ -9,19 +9,13 @@
   <link rel="stylesheet" href="common.css">
   <script src="vendor/xlsx-0.18.5.full.min.js"></script>
   <style>
-    .io-container { max-width: 100%; margin: 0; padding: 16px 20px; }
+    .io-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭 */
 
     /* 메인 탭 */
-    .io-tabs {
-      display: flex; gap: 0; margin-bottom: 20px; border-bottom: 3px solid #eee;
-    }
-    .io-tab {
-      padding: 12px 24px; font-size: 14px; font-weight: 600; color: #999;
-      cursor: pointer; border-bottom: 3px solid transparent;
-      margin-bottom: -3px; transition: all 0.2s;
-    }
-    .io-tab:hover { color: #555; }
-    .io-tab.active { color: #4A90D9; border-bottom-color: #4A90D9; }
+    .io-tabs { display: flex; gap: 0; margin-bottom: 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px 14px 0 0; border-bottom: 1px solid #e2e8f0; padding: 0 8px; overflow-x: auto; }   /* 2026-12-17 2차 ⑤: 공통 탭 모양(금형 대시보드와 동일) */
+    .io-tab { padding: 12px 18px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: all 0.2s; }
+    .io-tab:hover { color: #243bb2; }
+    .io-tab.active { color: #243bb2; border-bottom-color: #243bb2; }
     .io-tab .tab-badge {
       display: inline-block; background: #E74C3C; color: #fff;
       font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px;
@@ -33,21 +27,20 @@
       display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;
     }
     .io-stat {
-      flex: 1; min-width: 120px; background: #fff; border-radius: 8px;
-      padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-      border-left: 4px solid #4A90D9;
+      flex: 1; min-width: 120px; background: #fff; border-radius: 12px;
+      padding: 12px 16px; border: 1px solid #e2e8f0;   /* 2026-12-17 2차 ⑤: 홈 위젯 칸과 같은 테두리형 (왼쪽 색 띠 → 숫자 색) */
     }
-    .io-stat .is-label { font-size: 11px; color: #888; margin-bottom: 2px; }
-    .io-stat .is-value { font-size: 22px; font-weight: 700; color: #1a1a2e; }
-    .io-stat.green { border-left-color: #27AE60; }
-    .io-stat.orange { border-left-color: #F39C12; }
-    .io-stat.red { border-left-color: #E74C3C; }
-    .io-stat.purple { border-left-color: #9B59B6; }
+    .io-stat .is-label { font-size: 12px; color: #64748b; font-weight: 600; margin-bottom: 4px; }
+    .io-stat .is-value { font-size: 24px; font-weight: 800; color: #0f172a; line-height: 1.1; }
+    .io-stat.green .is-value { color: #15803d; }
+    .io-stat.orange .is-value { color: #b45309; }
+    .io-stat.red .is-value { color: #b91c1c; }
+    .io-stat.purple .is-value { color: #6d28d9; }
 
     /* 섹션 구분 */
     .section-box {
-      background: #fff; border-radius: 8px; padding: 16px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 16px;
+      background: #fff; border-radius: 14px; padding: 16px 18px;
+      border: 1px solid #e2e8f0; margin-bottom: 16px;
     }
     .section-title {
       font-size: 14px; font-weight: 700; color: #1a1a2e; margin-bottom: 12px;
@@ -63,10 +56,10 @@
       padding: 7px 10px; border: 1.5px solid #ddd; border-radius: 6px;
       font-size: 13px;
     }
-    .filter-bar input:focus, .filter-bar select:focus { border-color: #4A90D9; outline: none; }
+    .filter-bar input:focus, .filter-bar select:focus { border-color: #243bb2; outline: none; }
     .filter-bar .btn-filter {
       padding: 7px 14px; border-radius: 6px; border: none;
-      background: #4A90D9; color: #fff; font-size: 13px; font-weight: 600;
+      background: #243bb2; color: #fff; font-size: 13px; font-weight: 600;
       cursor: pointer;
     }
 
@@ -113,8 +106,8 @@
       padding: 4px 10px; border-radius: 4px; border: none;
       font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .row-btn.inbound { background: #4A90D9; color: #fff; }
-    .row-btn.inbound:hover { background: #3a7bc8; }
+    .row-btn.inbound { background: #243bb2; color: #fff; }
+    .row-btn.inbound:hover { background: #1e32a0; }
     .row-btn.all-inbound { background: #27AE60; color: #fff; }
     .row-btn.all-inbound:hover { background: #219a52; }
 
@@ -123,8 +116,8 @@
       border: 2px dashed #ccc; border-radius: 10px; padding: 28px 16px;
       text-align: center; cursor: pointer; transition: all 0.2s; background: #fafafa;
     }
-    .upload-area:hover { border-color: #4A90D9; background: #f0f6ff; }
-    .upload-area.dragover { border-color: #4A90D9; background: #e8f0fe; }
+    .upload-area:hover { border-color: #243bb2; background: #f0f6ff; }
+    .upload-area.dragover { border-color: #243bb2; background: #e8f0fe; }
     .upload-icon { font-size: 32px; margin-bottom: 6px; }
     .upload-text { font-size: 13px; color: #555; margin-bottom: 2px; }
     .upload-sub { font-size: 11px; color: #aaa; }
@@ -138,7 +131,7 @@
       width: 100%; padding: 7px 10px; border: 1.5px solid #ddd; border-radius: 6px;
       font-size: 13px; box-sizing: border-box;
     }
-    .form-group input:focus, .form-group select:focus { border-color: #4A90D9; outline: none; }
+    .form-group input:focus, .form-group select:focus { border-color: #243bb2; outline: none; }
 
     /* 액션 버튼 */
     .action-bar {
@@ -149,7 +142,7 @@
       font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
     }
     .action-btn:hover { transform: translateY(-1px); }
-    .action-btn.primary { background: #4A90D9; color: #fff; }
+    .action-btn.primary { background: #243bb2; color: #fff; }
     .action-btn.danger { background: #E74C3C; color: #fff; }
     .action-btn.success { background: #27AE60; color: #fff; }
     .action-btn.secondary { background: #f5f5f5; color: #666; border: 1px solid #ddd; }
@@ -171,11 +164,11 @@
     .match-summary { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
     .match-card {
       flex: 1; min-width: 90px; background: #fff; border-radius: 8px;
-      padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); text-align: center;
+      padding: 12px; border: 1px solid #e2e8f0; text-align: center;
     }
     .match-card .mc-label { font-size: 11px; color: #888; margin-bottom: 2px; }
     .match-card .mc-value { font-size: 18px; font-weight: 700; }
-    .match-card .mc-value.blue { color: #4A90D9; }
+    .match-card .mc-value.blue { color: #243bb2; }
     .match-card .mc-value.green { color: #27AE60; }
     .match-card .mc-value.red { color: #E74C3C; }
     .match-card .mc-value.orange { color: #F39C12; }
@@ -212,7 +205,7 @@
     .loading-overlay.show { display: flex; }
     .loading-box { background: #fff; border-radius: 12px; padding: 30px 40px; text-align: center; }
     .loading-box .spinner {
-      width: 40px; height: 40px; border: 4px solid #eee; border-top-color: #4A90D9;
+      width: 40px; height: 40px; border: 4px solid #eee; border-top-color: #243bb2;
       border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -224,7 +217,7 @@
       width: 80px; padding: 5px 8px; border: 1.5px solid #ddd; border-radius: 5px;
       font-size: 13px; text-align: right; font-weight: 600;
     }
-    .audit-input:focus { border-color: #4A90D9; outline: none; }
+    .audit-input:focus { border-color: #243bb2; outline: none; }
     .audit-input.diff { border-color: #E74C3C; background: #fff5f5; }
     .diff-cell { font-weight: 700; }
     .diff-cell.plus { color: #27AE60; }
@@ -234,23 +227,23 @@
       width: 120px; padding: 5px 8px; border: 1.5px solid #ddd; border-radius: 5px;
       font-size: 12px;
     }
-    .audit-reason:focus { border-color: #4A90D9; outline: none; }
+    .audit-reason:focus { border-color: #243bb2; outline: none; }
     .audit-check { width: 16px; height: 16px; cursor: pointer; }
     .audit-progress {
       background: #e9ecef; border-radius: 10px; height: 8px; overflow: hidden; margin-top: 4px;
     }
     .audit-progress-fill {
-      height: 100%; border-radius: 10px; background: #4A90D9; transition: width 0.3s;
+      height: 100%; border-radius: 10px; background: #243bb2; transition: width 0.3s;
     }
     .slot-status-dot {
       display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px;
     }
-    .slot-status-dot.occupied { background: #4A90D9; }
+    .slot-status-dot.occupied { background: #243bb2; }
     .slot-status-dot.empty { background: #ccc; }
 
     /* 토글 버튼 (수동입고 폼 접기/펼치기) */
     .toggle-btn {
-      background: none; border: none; color: #4A90D9; font-size: 12px;
+      background: none; border: none; color: #243bb2; font-size: 12px;
       cursor: pointer; font-weight: 600; padding: 0; margin-left: 8px;
     }
     .toggle-btn:hover { text-decoration: underline; }
@@ -271,17 +264,20 @@
   <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
   <div class="main">
-    <div class="page-header">
-      <h1 class="page-title">입출고 관리</h1>
-      <p class="page-desc">입고대기 처리 및 이카운트 출하 데이터 기반 출고 관리</p>
+    <div class="page-header"><!-- 2026-12-17 2차 ⑤: 공통 머리 구조 (경로 '물류관리 ›' 는 topnav.js 가 넣음) · 빠른 이동은 머리 버튼으로 -->
+      <div class="header-row">
+        <div>
+          <h1>입출고 관리</h1>
+          <div class="sub">입고대기 처리 · 이카운트 출하 엑셀 기반 출고 · 재고 조정 · 입출고 이력</div>
+        </div>
+        <div class="header-actions">
+          <a href="inventory_layout.html">적재대 배치도</a>
+          <a href="inventory_viewer.html">재고 조회</a>
+        </div>
+      </div>
     </div>
 
     <div class="io-container">
-      <!-- 빠른 이동 버튼 -->
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-        <a href="inventory_layout.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#1a1a2e;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128506; 적재대 현황</a>
-        <a href="inventory_viewer.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#27AE60;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128202; 재고 조회</a>
-      </div>
 
       <!-- 4탭 -->
       <div class="io-tabs">
@@ -1504,7 +1500,7 @@
       h += '<div class="section-box" style="padding:12px 16px;">';
       h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">';
       h += '<span style="font-size:12px;color:#888;">실사 진행률</span>';
-      h += '<span style="font-size:12px;font-weight:600;color:#4A90D9;">' + progress + '%</span>';
+      h += '<span style="font-size:12px;font-weight:600;color:#243bb2;">' + progress + '%</span>';
       h += '</div>';
       h += '<div class="audit-progress"><div class="audit-progress-fill" style="width:' + progress + '%;"></div></div>';
       h += '</div>';

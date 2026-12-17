@@ -10,10 +10,10 @@
   <script src="vendor/xlsx-0.18.5.full.min.js"></script>
   <style>
     /* 2026-11-16 LOT 추적 1단계: 기존 MES 엑셀(성형 라벨 발행 내역 · 원자재 입고 내역) 업로드 */
-    .lu-container { padding: 16px 20px; }
-    .io-tabs { display: flex; gap: 0; margin-bottom: 18px; border-bottom: 3px solid #eee; }
-    .io-tab { padding: 12px 22px; font-size: 14px; font-weight: 600; color: #999; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -3px; }
-    .io-tab:hover { color: #555; }
+    .lu-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭 */
+    .io-tabs { display: flex; gap: 0; margin-bottom: 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px 14px 0 0; border-bottom: 1px solid #e2e8f0; padding: 0 8px; overflow-x: auto; }   /* 2026-12-17 2차 ⑤: 공통 탭 모양(금형 대시보드와 동일) */
+    .io-tab { padding: 12px 18px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: all 0.2s; }
+    .io-tab:hover { color: #243bb2; }
     .io-tab.active { color: #243bb2; border-bottom-color: #243bb2; }
     .lu-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
     @media (max-width: 1000px) { .lu-grid { grid-template-columns: 1fr; } }
@@ -53,15 +53,20 @@
   <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
   <div class="main">
-    <div class="page-header">
-      <h1 class="page-title">MES 자료 업로드</h1>
-      <p class="page-desc">기존 MES 에서 내려받은 성형 라벨 발행 내역 · 원자재 입고 내역을 LOT 추적용으로 등록 (하루 1회, 최근 며칠치를 그대로 올려도 중복 없음)</p>
+    <div class="page-header"><!-- 2026-12-17 2차 ⑤: 공통 머리 구조 (경로 '물류관리 ›' 는 topnav.js 가 넣음) -->
+      <div class="header-row">
+        <div>
+          <h1>MES 자료 업로드</h1>
+          <div class="sub">MES 에서 내려받은 성형 라벨 발행 내역 · 원자재 입고 내역을 LOT 추적용으로 등록 (하루 1회, 며칠치를 겹쳐 올려도 중복 없음)</div>
+        </div>
+        <div class="header-actions">
+          <a href="lot_trace.html">LOT 추적</a>
+          <a href="mes_data.html">MES 자료 조회</a>
+        </div>
+      </div>
     </div>
 
     <div class="lu-container">
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-        <a href="lot_trace.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#243bb2;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128269; LOT 추적으로</a>
-      </div>
 
       <div class="io-tabs">
         <div class="io-tab active" id="tabLabels" onclick="switchKind('labels')">성형 라벨 발행 내역</div>

@@ -8,13 +8,12 @@
   <link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
   <link rel="stylesheet" href="common.css">
   <style>
-    .rack-container { max-width: 100%; margin: 0; padding: 20px; }
+    .rack-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭 */
 
     /* 입고대기 패널 */
     .waiting-panel {
-      background: #fff; border-radius: 8px; padding: 14px 16px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 16px;
-      border-left: 4px solid #E74C3C;
+      background: #fff; border-radius: 14px; padding: 14px 18px;
+      border: 1px solid #fecaca; margin-bottom: 16px;   /* 2026-12-17 2차 ⑤: 테두리형(입고대기 = 붉은 선) */
     }
     .waiting-panel-title {
       font-size: 14px; font-weight: 700; color: #1a1a2e; margin-bottom: 10px;
@@ -35,13 +34,13 @@
     .waiting-item .wi-btn {
       padding: 4px 10px; border-radius: 4px; border: none;
       font-size: 11px; font-weight: 600; cursor: pointer;
-      background: #4A90D9; color: #fff;
+      background: #243bb2; color: #fff;
     }
-    .waiting-item .wi-btn:hover { background: #3a7bc8; }
+    .waiting-item .wi-btn:hover { background: #1e32a0; }
 
     .rack-controls { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
     .rack-select { padding: 8px 14px; border-radius: 6px; border: 1.5px solid #ddd; font-size: 14px; background: #fff; min-width: 120px; }
-    .rack-select:focus { border-color: #4A90D9; outline: none; }
+    .rack-select:focus { border-color: #243bb2; outline: none; }
 
     .slot-legend { display: flex; gap: 16px; flex-wrap: wrap; }
     .slot-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #888; }
@@ -61,7 +60,7 @@
       transition: all 0.15s; min-height: 60px; display: flex; flex-direction: column;
       justify-content: center; position: relative;
     }
-    .slot-cell:hover { border-color: #4A90D9; box-shadow: 0 2px 8px rgba(74,144,217,0.2); transform: translateY(-1px); }
+    .slot-cell:hover { border-color: #243bb2; box-shadow: 0 2px 8px rgba(36,59,178,0.2); transform: translateY(-1px); }
     .slot-cell.empty { background: #8E8D86; border-color: #6F6E69; }
     .slot-cell.empty .slot-code { color: #F1EFE8; }
     .slot-cell.empty .slot-qty { color: #E4E2DA; }
@@ -126,15 +125,15 @@
       width: 100%; padding: 8px 10px; border: 1.5px solid #ddd; border-radius: 6px;
       font-size: 13px; box-sizing: border-box;
     }
-    .modal-form-group input:focus, .modal-form-group select:focus { border-color: #4A90D9; outline: none; }
+    .modal-form-group input:focus, .modal-form-group select:focus { border-color: #243bb2; outline: none; }
 
     .modal-btn-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
     .modal-btn {
       flex: 1; padding: 9px 8px; border-radius: 6px; border: none;
       font-size: 12px; font-weight: 600; cursor: pointer; min-width: 70px; text-align: center;
     }
-    .modal-btn.blue { background: #4A90D9; color: #fff; }
-    .modal-btn.blue:hover { background: #3a7bc8; }
+    .modal-btn.blue { background: #243bb2; color: #fff; }
+    .modal-btn.blue:hover { background: #1e32a0; }
     .modal-btn.red { background: #E74C3C; color: #fff; }
     .modal-btn.red:hover { background: #c0392b; }
     .modal-btn.orange { background: #F39C12; color: #fff; }
@@ -155,7 +154,7 @@
 
     /* 일괄 입고 모드 */
     .batch-bar {
-      display: none; background: #eef2ff; border: 2px solid #4A90D9; border-radius: 10px;
+      display: none; background: #eef2ff; border: 2px solid #243bb2; border-radius: 10px;
       padding: 16px 20px; margin-bottom: 16px;
     }
     .batch-bar.show { display: block; }
@@ -165,32 +164,32 @@
     .batch-form .bf-group { display: flex; flex-direction: column; gap: 3px; }
     .batch-form .bf-group label { font-size: 11px; color: #888; font-weight: 600; }
     .batch-form .bf-group input { padding: 8px 10px; border: 1.5px solid #ddd; border-radius: 6px; font-size: 13px; width: 140px; }
-    .batch-form .bf-group input:focus { border-color: #4A90D9; outline: none; }
+    .batch-form .bf-group input:focus { border-color: #243bb2; outline: none; }
     .batch-selected { font-size: 13px; color: #1a1a2e; margin-bottom: 10px; }
-    .batch-selected strong { color: #4A90D9; }
+    .batch-selected strong { color: #243bb2; }
     .batch-btns { display: flex; gap: 8px; }
     .batch-lot-list { margin: 10px 0; max-height: 200px; overflow-y: auto; border: 1px solid #e0e4ed; border-radius: 8px; padding: 10px; background: #fff; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
     .batch-lot-row { display: flex; align-items: center; gap: 4px; padding: 4px; background: #f8fafc; border-radius: 4px; border: 1px solid #eee; }
-    .batch-lot-row .blr-slot { font-size: 11px; font-weight: 700; color: #4A90D9; min-width: 36px; }
+    .batch-lot-row .blr-slot { font-size: 11px; font-weight: 700; color: #243bb2; min-width: 36px; }
     .batch-lot-row input { padding: 4px 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 11px; flex: 1; min-width: 0; }
-    .batch-lot-row input:focus { border-color: #4A90D9; outline: none; }
+    .batch-lot-row input:focus { border-color: #243bb2; outline: none; }
     .batch-btn { padding: 10px 20px; border-radius: 6px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .batch-btn.submit { background: #4A90D9; color: #fff; }
-    .batch-btn.submit:hover { background: #3a7bc8; }
+    .batch-btn.submit { background: #243bb2; color: #fff; }
+    .batch-btn.submit:hover { background: #1e32a0; }
     .batch-btn.cancel { background: #f5f5f5; color: #666; border: 1px solid #ddd; }
     .slot-cell.batch-mode { cursor: pointer; }
-    .slot-cell.batch-selected { border: 3px solid #4A90D9 !important; background: #dbeafe !important; box-shadow: 0 0 0 2px rgba(74,144,217,0.3); }
+    .slot-cell.batch-selected { border: 3px solid #243bb2 !important; background: #dbeafe !important; box-shadow: 0 0 0 2px rgba(36,59,178,0.3); }
     .slot-cell.batch-mode.occupied { opacity: 0.4; cursor: not-allowed; }
-    .btn-batch { padding: 8px 16px; border-radius: 6px; border: 2px solid #4A90D9; background: #fff; color: #4A90D9; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-batch { padding: 8px 16px; border-radius: 6px; border: 2px solid #243bb2; background: #fff; color: #243bb2; font-size: 13px; font-weight: 600; cursor: pointer; }
     .btn-batch:hover { background: #eef2ff; }
-    .btn-batch.active { background: #4A90D9; color: #fff; }
+    .btn-batch.active { background: #243bb2; color: #fff; }
 
     /* 사번 검색 */
     .search-group { display:flex; gap:6px; align-items:center; }
     .search-group input { padding:7px 12px; border:1px solid #d1d5db; border-radius:6px; font-size:13px; width:160px; outline:none; font-family:inherit; }
-    .search-group input:focus { border-color:#4A90D9; box-shadow:0 0 0 3px rgba(74,144,217,0.15); }
-    .search-group button { padding:7px 14px; background:#4A90D9; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; font-family:inherit; }
-    .search-group button:hover { background:#3a7bc8; }
+    .search-group input:focus { border-color:#243bb2; box-shadow:0 0 0 3px rgba(36,59,178,0.15); }
+    .search-group button { padding:7px 14px; background:#243bb2; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; font-family:inherit; }
+    .search-group button:hover { background:#1e32a0; }
     .search-group .btn-clear { background:#94a3b8; }
     .search-group .btn-clear:hover { background:#64748b; }
     .slot-cell.search-hit { border:3px solid #f59e0b !important; background:#fef3c7 !important; box-shadow:0 0 8px rgba(245,158,11,0.4); z-index:2; position:relative; }
@@ -200,8 +199,8 @@
     .search-result-table th { background:#f8fafc; padding:6px 8px; text-align:left; font-weight:600; color:#475569; font-size:11px; border-bottom:2px solid #e2e8f0; }
     .search-result-table td { padding:6px 8px; border-bottom:1px solid #f1f5f9; }
     .search-result-table tr:hover { background:#f8fafc; }
-    .btn-go { padding:3px 10px; background:#4A90D9; color:#fff; border:none; border-radius:4px; font-size:11px; cursor:pointer; font-family:inherit; }
-    .btn-go:hover { background:#3a7bc8; }
+    .btn-go { padding:3px 10px; background:#243bb2; color:#fff; border:none; border-radius:4px; font-size:11px; cursor:pointer; font-family:inherit; }
+    .btn-go:hover { background:#1e32a0; }
 
     @media (max-width: 768px) {
       .rack-container { padding: 12px; }
@@ -215,17 +214,19 @@
 <body>
   <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
   <div class="main">
-    <div class="page-header">
-      <h1 class="page-title" id="pageTitle">🗄️ 랙 상세 현황</h1>
-      <p class="page-desc">슬롯을 클릭하여 입고/출고/이동/조정 처리를 할 수 있습니다</p>
+    <div class="page-header"><!-- 2026-12-17 2차 ⑤: 공통 머리 구조 (경로 '물류관리 › 적재대' + 배치도·랙 상세·대차 탭은 topnav.js 가 넣음). 제목 글자는 span#pageTitle 로 바꿔 ★ 버튼이 지워지지 않게 -->
+      <div class="header-row">
+        <div>
+          <h1><span id="pageTitle">랙 상세 현황</span></h1>
+          <div class="sub">슬롯을 누르면 입고/출고/이동/조정 · 일괄 입고 · 품번 찾기</div>
+        </div>
+        <div class="header-actions">
+          <a href="inventory_io.html">입출고 관리</a>
+          <a href="inventory_viewer.html">재고 조회</a>
+        </div>
+      </div>
     </div>
     <div class="rack-container">
-      <!-- 빠른 이동 버튼 -->
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-        <a href="inventory_layout.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#1a1a2e;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128506; 적재대 현황</a>
-        <a href="inventory_io.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#4A90D9;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128230; 입출고 관리</a>
-        <a href="inventory_viewer.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#7c3aed;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128202; 재고 조회</a>
-      </div>
 
       <!-- 입고대기 패널 -->
       <div class="waiting-panel" id="waitingPanel" style="display:none;">

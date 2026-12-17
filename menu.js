@@ -36,9 +36,10 @@
           { id: 'inventory_io',      label: '입출고 관리',     href: 'inventory_io.html',      icon: '📤' },
           { id: 'inventory_viewer',  label: '재고 조회',       href: 'inventory_viewer.html',  icon: '📊' },
           { id: 'lot_upload',        label: 'MES 자료 업로드', href: 'lot_upload.html',        icon: '📥' },
-          { id: 'inventory_layout',  label: '적재대 현황',     href: 'inventory_layout.html',  icon: '🗺️' },
-          { id: 'inventory_rack',    label: '랙 상세',         href: 'inventory_rack.html',    icon: '🗄️' },
-          { id: 'inventory_zone',    label: '대차 현황',       href: 'inventory_zone.html',    icon: '🛒' },
+          { id: 'rack', label: '적재대', icon: '🗺️', children: [   // 2026-12-17 2차 ⑤: 하위 묶음 → 페이지 머리에 배치도·랙 상세·대차 형제 탭 (REDESIGN 4절 "세 페이지를 탭 3개로")
+              { id: 'inventory_layout',  label: '적재대 배치도',   href: 'inventory_layout.html',  icon: '🗺️' },
+              { id: 'inventory_rack',    label: '랙 상세',         href: 'inventory_rack.html',    icon: '🗄️' },
+              { id: 'inventory_zone',    label: '대차 현황',       href: 'inventory_zone.html',    icon: '🛒' } ] },
           { id: 'inventory_special', label: '특별관리 품목',   href: 'inventory_special.html', icon: '⭐', hide: true } ] },   // 저조: 메뉴 숨김, URL 유지
       { id: 'biz', label: '경영지원', items: [
           { id: 'notices',        label: '공지사항', href: 'notices.html',        icon: '📢' },

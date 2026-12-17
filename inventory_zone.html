@@ -8,12 +8,12 @@
   <link rel="stylesheet" href="topnav.css?v=20261216b"><!-- 2026-12-16 리디자인 1차: 상단 메뉴 -->
   <link rel="stylesheet" href="common.css">
   <style>
-    .zone-container { max-width: 100%; margin: 0; padding: 16px 20px; }
+    .zone-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ⑤: 다른 페이지와 같은 폭 */
 
     /* 뒤로가기 */
     .back-link {
       display: inline-flex; align-items: center; gap: 6px;
-      font-size: 13px; color: #4A90D9; text-decoration: none; margin-bottom: 14px;
+      font-size: 13px; color: #243bb2; text-decoration: none; margin-bottom: 14px;
       font-weight: 600;
     }
     .back-link:hover { text-decoration: underline; }
@@ -21,37 +21,36 @@
     /* 통계 카드 */
     .zone-stats { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
     .zone-stat {
-      flex: 1; min-width: 110px; background: #fff; border-radius: 8px;
-      padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-      border-left: 4px solid #4A90D9;
+      flex: 1; min-width: 110px; background: #fff; border-radius: 12px;
+      padding: 12px 16px; border: 1px solid #e2e8f0;   /* 2026-12-17 2차 ⑤: 테두리형 (왼쪽 색 띠 → 숫자 색) */
     }
-    .zone-stat .zs-label { font-size: 11px; color: #888; margin-bottom: 2px; }
-    .zone-stat .zs-value { font-size: 22px; font-weight: 700; color: #1a1a2e; }
-    .zone-stat.green { border-left-color: #27AE60; }
-    .zone-stat.orange { border-left-color: #F39C12; }
-    .zone-stat.red { border-left-color: #E74C3C; }
-    .zone-stat.purple { border-left-color: #9B59B6; }
+    .zone-stat .zs-label { font-size: 12px; color: #64748b; font-weight: 600; margin-bottom: 4px; }
+    .zone-stat .zs-value { font-size: 24px; font-weight: 800; color: #0f172a; line-height: 1.1; }
+    .zone-stat.green .zs-value { color: #15803d; }
+    .zone-stat.orange .zs-value { color: #b45309; }
+    .zone-stat.red .zs-value { color: #b91c1c; }
+    .zone-stat.purple .zs-value { color: #6d28d9; }
 
     /* 라인 탭 */
-    .lane-tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 3px solid #eee; }
+    .lane-tabs { display: flex; gap: 0; margin-bottom: 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px 14px 0 0; padding: 0 8px; overflow-x: auto; }   /* 2026-12-17 2차 ⑤: 공통 탭 모양 */
     .lane-tab {
-      padding: 10px 20px; font-size: 14px; font-weight: 600; color: #999;
-      cursor: pointer; border-bottom: 3px solid transparent;
-      margin-bottom: -3px; transition: all 0.2s;
+      padding: 12px 18px; font-size: 13px; font-weight: 600; color: #475569;
+      cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap;
+      margin-bottom: -1px; transition: all 0.2s;
     }
     .lane-tab:hover { color: #555; }
-    .lane-tab.active { color: #4A90D9; border-bottom-color: #4A90D9; }
+    .lane-tab.active { color: #243bb2; border-bottom-color: #243bb2; }
     .lane-tab .lane-count {
       display: inline-block; background: #eee; color: #666;
       font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px;
       margin-left: 6px;
     }
-    .lane-tab.active .lane-count { background: #4A90D9; color: #fff; }
+    .lane-tab.active .lane-count { background: #243bb2; color: #fff; }
 
     /* 섹션 */
     .section-box {
       background: #fff; border-radius: 8px; padding: 16px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 16px;
+      border: 1px solid #e2e8f0; margin-bottom: 16px;
     }
     .section-title {
       font-size: 14px; font-weight: 700; color: #1a1a2e; margin-bottom: 12px;
@@ -96,7 +95,7 @@
       width: 100%; padding: 7px 10px; border: 1.5px solid #ddd; border-radius: 6px;
       font-size: 13px; box-sizing: border-box;
     }
-    .form-group input:focus, .form-group select:focus { border-color: #4A90D9; outline: none; }
+    .form-group input:focus, .form-group select:focus { border-color: #243bb2; outline: none; }
 
     /* 액션 버튼 */
     .action-bar { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
@@ -105,14 +104,14 @@
       font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
     }
     .action-btn:hover { transform: translateY(-1px); }
-    .action-btn.primary { background: #4A90D9; color: #fff; }
+    .action-btn.primary { background: #243bb2; color: #fff; }
     .action-btn.danger { background: #E74C3C; color: #fff; }
     .action-btn.success { background: #27AE60; color: #fff; }
     .action-btn.secondary { background: #f5f5f5; color: #666; border: 1px solid #ddd; }
 
     /* 토글 */
     .toggle-btn {
-      background: none; border: none; color: #4A90D9; font-size: 12px;
+      background: none; border: none; color: #243bb2; font-size: 12px;
       cursor: pointer; font-weight: 600; padding: 0; margin-left: 8px;
     }
     .toggle-btn:hover { text-decoration: underline; }
@@ -145,7 +144,7 @@
     .loading-overlay.show { display: flex; }
     .loading-box { background: #fff; border-radius: 12px; padding: 30px 40px; text-align: center; }
     .loading-box .spinner {
-      width: 40px; height: 40px; border: 4px solid #eee; border-top-color: #4A90D9;
+      width: 40px; height: 40px; border: 4px solid #eee; border-top-color: #243bb2;
       border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -164,23 +163,25 @@
   <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
   <div class="main">
-    <div class="page-header">
-      <h1 class="page-title" id="pageTitle">대차 구역 상세</h1>
-      <p class="page-desc" id="pageDesc">대차 전용 구역의 LOT 현황 및 입출고 관리</p>
+    <div class="page-header"><!-- 2026-12-17 2차 ⑤: 공통 머리 구조 (경로 '물류관리 › 적재대' + 배치도·랙 상세·대차 탭은 topnav.js 가 넣음). 제목 글자는 span#pageTitle -->
+      <div class="header-row">
+        <div>
+          <h1><span id="pageTitle">대차 현황</span></h1>
+          <div class="sub" id="pageDesc">대차 전용 구역의 LOT 현황 및 입출고 관리</div>
+        </div>
+        <div class="header-actions">
+          <a href="inventory_rack.html?type=zone">랙/대차 현황</a>
+          <a href="inventory_io.html">입출고 관리</a>
+          <a href="inventory_viewer.html">재고 조회</a>
+        </div>
+      </div>
     </div>
 
     <div class="zone-container">
-      <!-- 빠른 이동 버튼 -->
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-        <a href="inventory_layout.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#1a1a2e;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128506; 적재대 현황</a>
-        <a href="inventory_rack.html?type=zone" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#9B59B6;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128666; 랙/대차 현황</a>
-        <a href="inventory_io.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#4A90D9;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128230; 입출고 관리</a>
-        <a href="inventory_viewer.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#27AE60;color:#fff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">&#128202; 재고 조회</a>
-      </div>
 
       <!-- A동/B동 탭 -->
       <div style="display:flex;gap:0;margin-bottom:0;border-bottom:3px solid #eee;">
-        <div class="zone-tab" id="tabZA" onclick="switchZone('ZA')" style="padding:10px 24px;font-size:14px;font-weight:600;color:#4A90D9;cursor:pointer;border-bottom:3px solid #4A90D9;margin-bottom:-3px;">&#128666; A동</div>
+        <div class="zone-tab" id="tabZA" onclick="switchZone('ZA')" style="padding:10px 24px;font-size:14px;font-weight:600;color:#243bb2;cursor:pointer;border-bottom:3px solid #243bb2;margin-bottom:-3px;">&#128666; A동</div>
         <div class="zone-tab" id="tabZB" onclick="switchZone('ZB')" style="padding:10px 24px;font-size:14px;font-weight:600;color:#999;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-3px;">&#128666; B동</div>
       </div>
 
@@ -290,13 +291,13 @@
       var tabZA = document.getElementById('tabZA');
       var tabZB = document.getElementById('tabZB');
       if (zoneCode === 'ZA') {
-        tabZA.style.color = '#4A90D9';
-        tabZA.style.borderBottomColor = '#4A90D9';
+        tabZA.style.color = '#243bb2';
+        tabZA.style.borderBottomColor = '#243bb2';
         tabZB.style.color = '#999';
         tabZB.style.borderBottomColor = 'transparent';
       } else {
-        tabZB.style.color = '#4A90D9';
-        tabZB.style.borderBottomColor = '#4A90D9';
+        tabZB.style.color = '#243bb2';
+        tabZB.style.borderBottomColor = '#243bb2';
         tabZA.style.color = '#999';
         tabZA.style.borderBottomColor = 'transparent';
       }
@@ -392,7 +393,7 @@
       h += '<div class="section-title" style="margin-bottom:0;padding-bottom:0;border-bottom:none;"><span class="title-icon">&#128230;</span>LOT 목록</div>';
       h += '<div style="display:flex;gap:6px;align-items:center;">';
       h += '<input type="text" id="zoneSearch" placeholder="사번 검색" style="padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;width:140px;outline:none;">';
-      h += '<button onclick="filterZoneTable()" style="padding:6px 12px;background:#4A90D9;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">🔍 조회</button>';
+      h += '<button onclick="filterZoneTable()" style="padding:6px 12px;background:#243bb2;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">🔍 조회</button>';
       h += '<button onclick="clearZoneSearch()" style="padding:6px 10px;background:#94a3b8;color:#fff;border:none;border-radius:6px;font-size:12px;cursor:pointer;">초기화</button>';
       h += '</div>';
       h += '</div>';
@@ -411,7 +412,7 @@
       } else {
         h += '<div class="data-table-wrap"><table class="data-table"><thead><tr>';
         var sArrow = zoneSortDir === 'asc' ? ' ▲' : (zoneSortDir === 'desc' ? ' ▼' : ' ▲▼');
-        h += '<th>No</th><th onclick="toggleZoneSort()" style="cursor:pointer;user-select:none;" title="클릭: 오름차순 → 내림차순 → 입고순">사번<span style="font-size:10px;color:' + (zoneSortDir ? '#4A90D9' : '#bbb') + '">' + sArrow + '</span></th><th>제품명</th><th>LOT</th>';
+        h += '<th>No</th><th onclick="toggleZoneSort()" style="cursor:pointer;user-select:none;" title="클릭: 오름차순 → 내림차순 → 입고순">사번<span style="font-size:10px;color:' + (zoneSortDir ? '#243bb2' : '#bbb') + '">' + sArrow + '</span></th><th>제품명</th><th>LOT</th>';
         h += '<th style="text-align:right;">수량</th><th>상태</th><th>입고일</th><th>처리</th>';
         h += '</tr></thead><tbody>';
 
