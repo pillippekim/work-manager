@@ -330,7 +330,7 @@
       var tabs = kids.filter(function (k) { return !k.hidden && k.allowed; });
       if (tabs.length > 1) {
         var nav = document.createElement('nav'); nav.className = 'ph-tabs'; nav.setAttribute('aria-label', parent.label);
-        nav.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label.replace(/^금형 /, '')) + '</a>'; }).join('');
+        nav.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label.indexOf(parent.label + ' ') === 0 ? k.label.slice(parent.label.length + 1) : k.label) + '</a>'; }).join('');   // 2026-12-17: '금형 상세관리'→'상세관리', '공정검사 조회'→'조회'
         row.insertBefore(nav, after.nextSibling); after = nav;
       }
     }

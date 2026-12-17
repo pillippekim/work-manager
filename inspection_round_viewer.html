@@ -12,61 +12,19 @@
 <script src="menu.js?v=20261216c"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
 <script src="vendor/xlsx-0.18.5.full.min.js"></script>
 <style>
-  .iv-container { max-width: 100%; margin: 0; padding: 16px 20px; }
-
-  .filter-card {
-    background: #fff; border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06); display: flex; gap: 10px;
-    align-items: center; flex-wrap: wrap;
-  }
-  .filter-card label { font-size: 12px; font-weight: 600; color: #475569; white-space: nowrap; }
-  .filter-card input, .filter-card select {
-    padding: 7px 10px; border: 1.5px solid #ddd; border-radius: 6px; font-size: 13px; outline: none;
-  }
-  .filter-card input:focus, .filter-card select:focus { border-color: #4A90D9; }
-  .btn-search {
-    background: #4A90D9; color: #fff; border: none; padding: 7px 18px;
-    border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
-  }
-  .btn-search:hover { background: #3a7bc8; }
-  .btn-period {
-    padding: 6px 12px; border: 1.5px solid #ddd; background: #fff; color: #555;
-    border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
-  }
-  .btn-period:hover { border-color: #4A90D9; color: #4A90D9; }
-  .btn-period.active { background: #eef2ff; color: #4A90D9; border-color: #4A90D9; }
-
-  .stat-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-  .stat-card {
-    background: #fff; border-radius: 8px; padding: 12px 18px; min-width: 100px;
-    text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    border-left: 4px solid #4A90D9;
-  }
-  .stat-card .num { font-size: 22px; font-weight: 700; }
-  .stat-card .label { font-size: 11px; color: #888; margin-top: 2px; }
-  .stat-card.press { border-left-color: #1d4ed8; }
-  .stat-card.inj { border-left-color: #92400e; }
-  .stat-card.defect { border-left-color: #dc2626; }
-
-  .data-card {
-    background: #fff; border-radius: 10px; overflow: hidden;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-  }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th {
-    padding: 9px 8px; background: #f5f5f5; text-align: left; font-weight: 600;
-    color: #555; font-size: 12px; border-bottom: 2px solid #ddd; white-space: nowrap;
-    position: sticky; top: 0; z-index: 5;
-  }
+  /* 2026-12-17 2차 ④: 필터·통계·표·버튼은 common.css 공통 모양(테두리형) — 페이지 고유 스타일만 남김 */
+  .iv-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }
+  .filter-card { padding: 12px 16px; }
   th[data-sort] { cursor: pointer; user-select: none; }
-  th[data-sort]:hover { background: #e8eeff; color: #4A90D9; }
-  th .sort-icon { font-size: 10px; margin-left: 4px; color: #ccc; vertical-align: middle; }
-  th.sorted-asc { background: #e8eeff !important; color: #4A90D9; }
-  th.sorted-asc .sort-icon { color: #4A90D9; }
-  th.sorted-desc { background: #e8eeff !important; color: #4A90D9; }
-  th.sorted-desc .sort-icon { color: #4A90D9; }
-  td { padding: 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-  tr:hover td { background: #f9f9f9; }
+  th[data-sort]:hover { background: #eef2ff; color: #243bb2; }
+  th .sort-icon { font-size: 10px; margin-left: 4px; color: #cbd5e1; vertical-align: middle; }
+  th.sorted-asc, th.sorted-desc { background: #eef2ff !important; color: #243bb2; }
+  th.sorted-asc .sort-icon, th.sorted-desc .sort-icon { color: #243bb2; }
+  /* 조회 조건 요약 칩 (어떤 조건으로 몇 건인지 — 품번 검색 누락 재발 방지) */
+  .cond-line { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: -6px 0 12px; font-size: 12px; color: #64748b; }
+  .cond-line .chip { background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 3px 10px; color: #334155; white-space: nowrap; }
+  .cond-line .chip b { color: #243bb2; }
+  .cond-line .chip.n { background: #eef2ff; border-color: #c7d2fe; color: #243bb2; font-weight: 700; }
 
   .badge { padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; }
   .badge-press { background: #dbeafe; color: #1d4ed8; }
@@ -74,47 +32,15 @@
   .defect-tags { display: flex; gap: 3px; flex-wrap: wrap; }
   .defect-tag { background: #fef2f2; color: #dc2626; font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 500; }
 
-  .btn-row { padding: 4px 10px; border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600; margin-right: 3px; }
-  .btn-row-view { background: #4A90D9; color: #fff; }
-  .btn-row-edit { background: #d97706; color: #fff; }
-  .btn-row-del { background: #dc2626; color: #fff; }
-  .btn-row:hover { opacity: 0.85; }
-
-  .header-actions { display: flex; gap: 8px; }
-  .header-actions a, .header-actions button {
-    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
-    cursor: pointer; border: none; text-decoration: none; display: inline-flex; align-items: center;
-  }
-  .btn-new { background: #27AE60; color: #fff; }
-  .btn-new:hover { background: #219a52; }
-  .btn-excel { background: #7c3aed; color: #fff; }
-  .btn-excel:hover { background: #6d28d9; }
-
-  .empty-msg { text-align: center; padding: 40px; color: #aaa; font-size: 14px; }
-
-  /* 모달 */
-  .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; }
-  .modal-overlay.show { display: flex; }
-  .modal-content {
-    background: #fff; border-radius: 12px; padding: 24px; max-width: 600px; width: 92%;
-    max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-  }
-  .modal-content h3 { font-size: 17px; color: #4A90D9; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
-  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #aaa; }
-  .detail-row { display: flex; padding: 6px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
-  .detail-label { width: 120px; font-weight: 600; color: #888; flex-shrink: 0; }
-  .detail-value { flex: 1; color: #1a1a2e; }
-  .detail-section { font-size: 13px; font-weight: 700; color: #4A90D9; margin: 12px 0 6px; }
-
-  .toast { position: fixed; top: 70px; right: 16px; padding: 12px 20px; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 600; z-index: 99999; opacity: 0; transform: translateY(-10px); transition: all 0.3s; }
-  .toast.show { opacity: 1; transform: translateY(0); }
-  .toast-success { background: #27AE60; }
-  .toast-error { background: #E74C3C; }
+  /* 모달 (제목만 고유 — 나머지는 common.css) */
+  .modal-overlay { z-index: 9999; }
+  .modal-content h3 { font-size: 17px; color: #243bb2; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .toast { z-index: 99999; }
 
   @media (max-width: 768px) {
     .iv-container { padding: 10px 12px; }
-    .filter-card { flex-direction: column; }
-    table { font-size: 11px; }
+    .filter-card { flex-direction: column; align-items: stretch; }
+    .filter-card input[type=text] { width: 100% !important; }   /* 2026-12-17: 모바일에서 100px 고정 입력칸 → 한 줄 폭 */
     th, td { padding: 6px 4px; }
   }
 </style>
@@ -123,7 +49,7 @@
 
 <!-- 권한 체크 -->
 <div id="authCheckOverlay" style="position:fixed;inset:0;background:#f5f5f5;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
-  <div style="width:36px;height:36px;border:3px solid #e5e5e5;border-top-color:#4A90D9;border-radius:50%;animation:authSpin 0.8s linear infinite"></div>
+  <div style="width:36px;height:36px;border:3px solid #e5e5e5;border-top-color:#243bb2;border-radius:50%;animation:authSpin 0.8s linear infinite"></div>
   <div style="font-size:13px;color:#888;">권한 확인 중...</div>
   <style>@keyframes authSpin { to { transform: rotate(360deg); } }</style>
 </div>
@@ -131,15 +57,17 @@
 <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
 <div class="main">
-  <div class="page-header">
-    <h1 class="page-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      공정검사 조회
-      <span class="header-actions">
-        <a href="https://pillippekim.github.io/project-moon/inspection_round.html" class="btn-new">+ 신규 작성</a>
-        <button class="btn-excel" onclick="downloadExcel()">&#128229; 엑셀</button>
-      </span>
-    </h1>
-    <p class="page-desc">공정 공정검사 이력 조회 및 추출</p>
+  <div class="page-header"><!-- 2026-12-17 2차 ④: 공통 머리 구조 (경로 '품질관리 › 공정검사' + 작성·조회·리포트 탭은 topnav.js 가 넣음) -->
+    <div class="header-row">
+      <div>
+        <h1>공정검사 조회</h1>
+        <div class="sub">현장 공정 순회검사 기록 · 기간/설비/작성자/사번 검색 · 상세·수정·엑셀</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-excel" onclick="downloadExcel()">📥 엑셀</button>
+        <a href="https://pillippekim.github.io/project-moon/inspection_round.html" class="btn-primary">+ 신규 작성 ↗</a>
+      </div>
+    </div>
   </div>
 
   <div class="iv-container">
@@ -162,8 +90,10 @@
       <button class="btn-search" onclick="loadData()">조회</button>
     </div>
 
+    <div class="cond-line" id="condLine"></div>
+
     <div class="stat-row">
-      <div class="stat-card"><div class="num" id="statTotal" style="color:#4A90D9;">-</div><div class="label">전체</div></div>
+      <div class="stat-card"><div class="num" id="statTotal" style="color:#243bb2;">-</div><div class="label">전체</div></div>
       <div class="stat-card press"><div class="num" id="statPress" style="color:#1d4ed8;">-</div><div class="label">Press</div></div>
       <div class="stat-card inj"><div class="num" id="statInj" style="color:#92400e;">-</div><div class="label">Injection</div></div>
       <div class="stat-card defect"><div class="num" id="statDefect" style="color:#dc2626;">-</div><div class="label">불량건수</div></div>
@@ -195,7 +125,7 @@
 <!-- 상세 모달 -->
 <div class="modal-overlay" id="detailModal">
   <div class="modal-content">
-    <h3><span>&#128203; 검사 상세</span><button class="modal-close" onclick="closeDetailModal()">&#10005;</button></h3>
+    <h3><span>검사 상세</span><button class="modal-close" onclick="closeDetailModal()">&#10005;</button></h3>
     <div id="detailContent"></div>
   </div>
 </div>
@@ -337,7 +267,24 @@ function renderStats() {
     document.getElementById('statPress').textContent = press;
     document.getElementById('statInj').textContent = inj;
     document.getElementById('statDefect').textContent = defectCount;
+    renderCondLine(total);
 }
+
+// 2026-12-17 2차 ④: 어떤 조건으로 몇 건을 받았는지 칩으로 (REDESIGN.md 4절 — 품번 검색 누락 재발 방지)
+function renderCondLine(total) {
+    var el = document.getElementById('condLine'); if (!el) return;
+    var s = document.getElementById('startDate').value, e = document.getElementById('endDate').value;
+    var chips = [];
+    chips.push('<span class="chip">기간 <b>' + (s || '처음') + ' ~ ' + (e || '오늘') + '</b></span>');
+    var fE = document.getElementById('filterEquip').value.trim(), fI = document.getElementById('filterInsp').value.trim(), fS = document.getElementById('filterSabun').value.trim();
+    if (fE) chips.push('<span class="chip">설비 <b>' + escHtml(fE) + '</b></span>');
+    if (fI) chips.push('<span class="chip">작성자 <b>' + escHtml(fI) + '</b></span>');
+    if (fS) chips.push('<span class="chip">사번 <b>' + escHtml(fS) + '</b></span>');
+    if (myInfo && myInfo.user_type === 'worker') chips.push('<span class="chip">내 기록만</span>');
+    chips.push('<span class="chip n">' + total.toLocaleString() + '건</span>');
+    el.innerHTML = chips.join('');
+}
+function escHtml(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
 function renderTable() {
     if (!allData.length) {

@@ -13,12 +13,11 @@
 <script src="menu.js?v=20261216c"></script><!-- 2026-12-16 리디자인 1차: 메뉴 정의 한 벌 -->
 <style>
 /* ── docs_manager 고유 스타일 ── */
-.app { max-width: 100%; margin: 0; padding: 24px 24px 0; }
+.app { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; }   /* 2026-12-17 2차 ④: 다른 페이지와 같은 폭 */
 
-/* 업로드 토글 */
-.upload-toggle { display: flex; justify-content: flex-start; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 1rem; }
-.upload-toggle-title { font-size: 14px; color: #888; }
-.btn-toggle-upload { font-size: 13px; padding: 8px 18px; border-radius: 8px; background: #243bb2; color: white; border: none; cursor: pointer; font-family: inherit; font-weight: 500; }
+/* 파일명 규칙 안내 줄 (업로드 버튼은 페이지 머리로) */
+.upload-toggle { display: flex; justify-content: flex-start; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.upload-toggle-title { font-size: 13px; color: #64748b; }
 .upload-area { display: none; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 10px; padding: 1.25rem; margin-bottom: 1rem; }
 .upload-area.open { display: block; }
 
@@ -128,21 +127,24 @@ tr.inactive-row td { background: #fcfcfc !important; opacity: 0.72; }
 
 <div class="main">
 
-<div class="page-header">
+<div class="page-header"><!-- 2026-12-17 2차 ④: 공통 머리 구조 (경로 '품질관리 ›' 는 topnav.js 가 넣음) · 업로드 버튼을 머리로 · 현장 문서 조회 링크 -->
     <div class="header-row">
       <div>
-        <h1>📄 문서 관리</h1>
-        <div class="sub">검사기준서, 작업표준서 PDF 업로드 및 이력 관리</div>
+        <h1>문서 관리</h1>
+        <div class="sub">검사기준서·작업표준서·검사협정서·관리계획서 PDF 등록 · 버전/비활성 이력 · 현장 태블릿 '문서 조회'에 표시</div>
+      </div>
+      <div class="header-actions">
+        <a href="https://pillippekim.github.io/project-moon/docs_viewer.html">현장 문서 조회 ↗</a>
+        <button class="btn-primary" id="btnToggleUpload" onclick="toggleUpload()">+ 문서 업로드</button>
       </div>
     </div>
   </div>
 
 <div class="app">
 
-  <!-- 업로드 토글 -->
+  <!-- 파일명 규칙 안내 -->
   <div class="upload-toggle">
-    <button class="btn-toggle-upload" onclick="toggleUpload()">+ 문서 업로드</button>
-    <span class="upload-toggle-title">📌 파일명 규칙: <strong>[문서유형]_[사번].pdf</strong> &nbsp;예) 검사기준서_502284.pdf</span>
+    <span class="upload-toggle-title">📌 파일명 규칙: <strong>[문서유형]_[사번].pdf</strong> &nbsp;예) 검사기준서_502284.pdf &nbsp;— 규칙대로 저장하면 업로드 때 정보가 자동 입력됩니다</span>
   </div>
 
   <!-- 업로드 영역 -->

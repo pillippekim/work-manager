@@ -9,16 +9,15 @@
   <link rel="stylesheet" href="common.css">
   <style>
     /* 2026-11-16 LOT 추적 1단계: 역추적(성형 LOT → 재료) · 정추적(배치/입고 LOT → 제품) */
-    .lt-container { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
-    .lt-sticky { position: sticky; top: 59px; z-index: 40; box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); }   /* 2026-11-24 스크롤해도 검색창 고정 */
+    .lt-container { max-width: 1400px; margin: 0 auto; padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 14px; }   /* 2026-12-17 2차 ④: 다른 페이지와 같은 폭 */
+    .lt-sticky { position: sticky; top: var(--tn-h, 56px); z-index: 40; box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); }   /* 2026-11-24 스크롤해도 검색창 고정 (2026-12-17: 상단바 56px 기준) */
     .lt-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .lt-nav .btn-secondary { padding: 7px 12px; font-size: 12.5px; }
-    .lt-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px 18px; }
+    .lt-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; }   /* 2026-12-17: 공통 카드와 같은 모서리·선 */
     .lt-search { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     /* 2026-11-25 컴팩트 검색줄: 입력칸은 LOT 번호 길이만큼, 나머지 공간은 본문에 */
     .lt-search input { flex: 0 1 280px; min-width: 160px; padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-family: inherit; font-weight: 700; letter-spacing: .03em; }
-    .btn-primary { padding: 8px 16px; border: none; border-radius: 8px; background: #243bb2; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
-    .btn-secondary { padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #374151; font-weight: 600; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+    .lt-search .btn-primary { font-weight: 700; }   /* 2026-12-17: 버튼은 common.css 공통(.btn-primary/.btn-secondary) */
     .lt-hint { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #6b7280; margin-top: 6px; }
     .lt-sticky.lt-card { padding: 10px 14px; }
     .lt-sumline { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 12.5px; }
@@ -38,8 +37,8 @@
     .lt-hint b { color: #243bb2; }
     .lt-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 900px) { .lt-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .lt-sum .c { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; }
-    .lt-sum .l { font-size: 11px; color: #6b7280; } .lt-sum .n { font-size: 18px; font-weight: 700; letter-spacing: .02em; }
+    .lt-sum .c { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; }
+    .lt-sum .l { font-size: 12px; color: #64748b; font-weight: 600; } .lt-sum .n { font-size: 24px; font-weight: 800; letter-spacing: .02em; line-height: 1.1; }
     .lt-sum .c.hl { border-color: #fde68a; background: #fffbeb; } .lt-sum .c.hl .n, .lt-sum .c.hl .l { color: #92400e; }
     .lbl { font-size: 11px; color: #6b7280; } .val { font-size: 13.5px; font-weight: 500; }
     .kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; }
@@ -79,9 +78,17 @@
   <header id="topnav"></header><!-- 2026-12-16 리디자인 1차: 상단 메뉴 (menu.js+topnav.js). 되돌리기: localStorage.hkht_menu_legacy=1 -->
 
   <div class="main">
-    <div class="page-header">
-      <h1 class="page-title">LOT 추적</h1>
-      <p class="page-desc">제품 ↔ 재료 LOT 정·역추적 — 작업일보 + 기존 MES 발행내역(업로드) 기준</p>
+    <div class="page-header"><!-- 2026-12-17 2차 ④: 공통 머리 구조 (경로 '품질관리 ›' 는 topnav.js 가 넣음) -->
+      <div class="header-row">
+        <div>
+          <h1>LOT 추적</h1>
+          <div class="sub">제품 ↔ 재료 LOT 정·역추적 — 작업일보 + MES 발행내역(업로드) 기준</div>
+        </div>
+        <div class="header-actions no-print">
+          <a href="lot_upload.html">MES 자료 업로드</a>
+          <a href="inventory_viewer.html">재고 조회</a>
+        </div>
+      </div>
     </div>
 
     <div class="lt-container">
@@ -90,8 +97,7 @@
           <label for="q" style="font-size:13px;font-weight:700;white-space:nowrap;">LOT 검색</label>
           <input id="q" type="text" placeholder="C… / M… / I… / 사번" autocomplete="off">
           <button type="submit" class="btn-primary">추적</button>
-          <span class="lt-nav no-print" id="navBar" style="display:none;"></span>
-          <a href="lot_upload.html" class="btn-secondary no-print" style="text-decoration:none;margin-left:auto;">MES 자료 업로드</a>
+          <span class="lt-nav no-print" id="navBar" style="display:none;"></span><!-- 2026-12-17: 'MES 자료 업로드' 링크는 페이지 머리로 -->
         </form>
         <div class="lt-hint" id="hintBar">
           <span><b>C…</b> 성형 LOT → 역추적 (재료까지 거슬러 올라감)</span>

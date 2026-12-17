@@ -26,9 +26,10 @@
           { id: 'molding_condition', label: '성형조건 조회', href: 'molding_condition.html', icon: '🌡️' },
           { id: 'pm_link', label: '현장 작업일지 프로그램 ↗', href: PM + 'index.html', repo: 'pm', external: true, icon: '📝' } ] },
       { id: 'qa', label: '품질관리', items: [
-          { id: 'inspection_round',        label: '공정검사 작성 ↗', href: PM + 'inspection_round.html', repo: 'pm', external: true, icon: '📋' },
-          { id: 'inspection_round_viewer', label: '공정검사 조회',   href: 'inspection_round_viewer.html', icon: '📂' },
-          { id: 'inspection_report',       label: '공정검사 리포트', href: 'inspection_report.html', icon: '📑' },
+          { id: 'insp', label: '공정검사', icon: '📋', children: [   // 2026-12-17 2차 ④: 금형처럼 하위 묶음 → 페이지 머리에 작성·조회·리포트 형제 탭
+              { id: 'inspection_round',        label: '공정검사 작성 ↗', href: PM + 'inspection_round.html', repo: 'pm', external: true, icon: '📝' },
+              { id: 'inspection_round_viewer', label: '공정검사 조회',   href: 'inspection_round_viewer.html', icon: '📂' },
+              { id: 'inspection_report',       label: '공정검사 리포트', href: 'inspection_report.html', icon: '📑' } ] },
           { id: 'lot_trace',               label: 'LOT 추적',        href: 'lot_trace.html', icon: '🔎' },
           { id: 'docs_manager',            label: '문서 관리',       href: 'docs_manager.html', icon: '📄' } ] },   // 12/16 사장님: 경영지원 → 품질관리 (개선 업무 진행 예정)
       { id: 'logi', label: '물류관리', items: [
