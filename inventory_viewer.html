@@ -62,23 +62,33 @@
     }
 
     /* 데이터 테이블 */
-    .data-table-wrap { overflow-x: auto; margin-bottom: 20px; }
+    /* 2026-12-17 사장님: 표를 흰 카드에 담고 줄 사이 선·줄무늬로 행 구분 (바탕과 같은 색이라 밑 칸과 구분이 안 되던 것) */
+    .data-table-wrap { overflow-x: auto; margin-bottom: 20px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; }
     .data-table {
       width: 100%; border-collapse: collapse; font-size: 13px; table-layout: auto;
     }
     .data-table th {
-      background: #f5f5f5; padding: 10px 8px; text-align: left;
-      font-weight: 600; color: #555; border-bottom: 2px solid #ddd;
+      background: #f8fafc; padding: 10px 8px; text-align: left;
+      font-weight: 600; color: #475569; border-bottom: 2px solid #e2e8f0;
       white-space: nowrap; cursor: pointer; position: relative; user-select: none;
     }
-    .data-table th:hover { background: #eee; }
+    .data-table th:hover { background: #eef2ff; }
+    .data-table tbody tr:nth-child(even) td { background: #fafbfe; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
     .data-table th .sort-icon { font-size:10px; margin-left:3px; color:#bbb; }
     .data-table th .sort-icon.asc { color:#243bb2; }
     .data-table th .sort-icon.desc { color:#243bb2; }
     .data-table td {
-      padding: 8px; border-bottom: 1px solid #eee; vertical-align: middle;
+      padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: middle;
     }
-    .data-table tr:hover { background: #f9f9f9; }
+    .data-table tbody tr:hover td { background: #eef2ff; }
+    /* LOT 칸: 개수 버튼 → 펼치면 목록 */
+    .lot-toggle { padding: 3px 10px; border: 1px solid #c7d2fe; border-radius: 999px; background: #eef2ff; color: #243bb2; font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .lot-toggle:hover { background: #e0e7ff; }
+    .lot-row td { background: #f8fafc !important; padding: 8px 12px 10px 12px; }
+    .lot-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .lot-chips-lbl { font-size: 11px; font-weight: 700; color: #64748b; margin-right: 4px; }
+    .lot-chip { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fff; border: 1px solid #e2e8f0; font-size: 11.5px; color: #334155; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
     .data-table .qty-cell { text-align: right; font-weight: 600; }
     /* 컬럼 너비 유틸 */
     .col-w80 { width:80px; }
@@ -340,6 +350,26 @@
       }
       return out;
     }
+    // 2026-12-17 사장님: LOT 칸은 'LOT n개 ▾' 버튼, 누르면 전체 목록(슬롯마다 콤마로 이어진 LOT 를 풀어서 중복 없이)
+    function renderLotCell(p) {
+      var all = [];
+      for (var i = 0; i < p.lots.length; i++) { String(p.lots[i]).split(',').forEach(function (x) { x = x.trim(); if (x && all.indexOf(x) === -1) all.push(x); }); }
+      if (!all.length) return '-';
+      var txt = all.join(', ').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      // .lot-list 는 엑셀용(화면엔 안 보임). 펼치면 아래에 전체 폭 줄을 끼워 칩으로 보여준다
+      return '<button type="button" class="lot-toggle" data-n="' + all.length + '" onclick="toggleLots(this)">LOT ' + all.length + '개 ▾</button><span class="lot-list" style="display:none">' + txt + '</span>';
+    }
+    function toggleLots(btn) {
+      var tr = btn.closest('tr'); if (!tr) return;
+      var next = tr.nextElementSibling;
+      if (next && next.classList.contains('lot-row')) { next.parentNode.removeChild(next); btn.textContent = 'LOT ' + btn.getAttribute('data-n') + '개 ▾'; return; }
+      var list = btn.nextElementSibling; var lots = list ? list.textContent.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [];
+      var row = document.createElement('tr'); row.className = 'lot-row';
+      var cols = tr.children.length;
+      row.innerHTML = '<td colspan="' + cols + '"><div class="lot-chips"><span class="lot-chips-lbl">LOT ' + lots.length + '개</span>' + lots.map(function (x) { return '<span class="lot-chip">' + x.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>'; }).join('') + '</div></td>';
+      tr.parentNode.insertBefore(row, tr.nextSibling);
+      btn.textContent = '접기 ▴';
+    }
     function toggleLocs(btn) {
       var more = btn.previousElementSibling;
       if (!more || !more.classList.contains('loc-more')) return;
@@ -431,7 +461,7 @@
         h += '<td>' + p.slotCount + '개' + ((p.zoneCount || 0) > 0 ? ' <span style="color:#7c3aed;font-size:11px">+대차' + p.zoneCount + '</span>' : '') + '</td>';
         h += '<td>' + (safety > 0 ? safety.toLocaleString() : '-') + '</td>';
         h += '<td style="font-size:12px;max-width:300px;word-break:break-all">' + renderLocCell(p) + '</td>'; // 2026-11-02 동별 칩 + 펼치기
-        h += '<td style="font-size:12px">' + (p.lots.length > 0 ? p.lots.slice(0, 3).join(', ') : '-') + '</td>';
+        h += '<td style="font-size:12px">' + renderLotCell(p) + '</td>';   // 2026-12-17: 개수 버튼 → 펼치면 LOT 목록 (칸이 길어지지 않게)
         h += '</tr>';
       }
       h += '</tbody></table></div>';
@@ -440,6 +470,7 @@
 
     function filterProductTable() {
       var keyword = document.getElementById('prodSearch').value.trim().toUpperCase();
+      closeLotRows(document.getElementById('productTable'));
       var rows = document.querySelectorAll('#productTable tbody tr');
       var shown = 0;
       for (var i = 0; i < rows.length; i++) {
@@ -461,6 +492,8 @@
       // 2026-11-02 펼치기 버튼은 제외, 접혀 있던 위치는 전부 포함
       var tg = clone.querySelectorAll('.loc-toggle'); for (var ti = 0; ti < tg.length; ti++) tg[ti].parentNode.removeChild(tg[ti]);
       var mo = clone.querySelectorAll('.loc-more'); for (var mi = 0; mi < mo.length; mi++) mo[mi].style.display = '';
+      var lt = clone.querySelectorAll('.lot-toggle'); for (var lti = 0; lti < lt.length; lti++) lt[lti].parentNode.removeChild(lt[lti]);   // 2026-12-17 엑셀엔 LOT 전부
+      var ll = clone.querySelectorAll('.lot-list'); for (var lli = 0; lli < ll.length; lli++) ll[lli].style.display = '';
       var links = clone.querySelectorAll('a');
       for (var li = 0; li < links.length; li++) {
         links[li].parentNode.replaceChild(document.createTextNode(links[li].textContent), links[li]);
@@ -839,9 +872,15 @@
     // ═══════════════════════════════════════════
     var sortState = {};
 
+    function closeLotRows(table) {   // 2026-12-17: 정렬·검색 전에 펼친 LOT 줄은 접는다 (정렬에 섞이지 않게)
+      if (!table) return;
+      var rows = table.querySelectorAll('tr.lot-row'); for (var i = 0; i < rows.length; i++) rows[i].parentNode.removeChild(rows[i]);
+      var btns = table.querySelectorAll('.lot-toggle'); for (var b = 0; b < btns.length; b++) btns[b].textContent = 'LOT ' + btns[b].getAttribute('data-n') + '개 ▾';
+    }
     function sortDataTable(tableId, colIdx) {
       var table = document.getElementById(tableId);
       if (!table) return;
+      closeLotRows(table);
 
       var key = tableId + '_' + colIdx;
       var dir = (sortState[key] === 'asc') ? 'desc' : 'asc';
