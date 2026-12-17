@@ -403,7 +403,20 @@ async function addUser() {
     if (currentUserType === 'worker' && document.getElementById('add_use_unified').checked) {
       await db.from('users').update({ use_unified: true }).eq('emp_code', empCode);
     }
-    showToast(name + ' 계정 생성 완료! 초기 비번: ' + empCode);
+    // 2026-12-17 사장님: 작업자(공정 선택)로 등록하면 작업자 기준정보(workers)에도 바로 올린다 — 수정 저장 때와 같은 동기화
+    var wsync = '';
+    if (currentUserType === 'worker' && payload.process) {
+      try {
+        var ex = await db.from('workers').select('id').eq('name', name).eq('process', payload.process).maybeSingle();
+        if (ex.error) throw ex.error;
+        if (!ex.data) {
+          var ins = await db.from('workers').insert({ name: name, process: payload.process, active: true }).select('id');
+          if (ins.error) throw ins.error;
+          wsync = ' · 작업자 기준정보(' + payload.process + ')에도 등록';
+        } else { wsync = ' · 작업자 기준정보에 이미 있음'; }
+      } catch (e) { console.warn('workers 동기화 실패:', e); wsync = ' · 작업자 기준정보 등록 실패(기준정보에서 직접 추가해 주세요)'; }
+    }
+    showToast(name + ' 계정 생성 완료! 초기 비번: ' + empCode + wsync);
     resetAddForm();
     switchTab('list');
     loadUsers();
