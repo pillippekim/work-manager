@@ -36,6 +36,9 @@
     .io-stat.orange .is-value { color: #b45309; }
     .io-stat.red .is-value { color: #b91c1c; }
     .io-stat.purple .is-value { color: #6d28d9; }
+    .io-stat.clickable { cursor: pointer; } .io-stat.clickable:hover { border-color: #c4b5fd; }
+    .reg-summary { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12.5px; color: #334155; line-height: 1.7; }
+    .reg-summary b { color: #243bb2; } .reg-summary .skip { color: #b45309; } .reg-summary .err { color: #b91c1c; }
 
     /* 섹션 구분 */
     .section-box {
@@ -384,9 +387,12 @@
       var totalQty = 0;
       for (var i = 0; i < waitingLots.length; i++) { totalQty += waitingLots[i].quantity || 0; }
 
+      var retPend = waitingLots.filter(isReturnPending);   // 2026-12-17 2차 ⑨-2: 반품-검사대기 건을 상단 요약에
+      var retQty = 0; for (var r2 = 0; r2 < retPend.length; r2++) retQty += retPend[r2].quantity || 0;
       h += '<div class="io-stats">';
       h += '<div class="io-stat orange"><div class="is-label">입고대기</div><div class="is-value">' + totalWaiting + '건</div></div>';
       h += '<div class="io-stat"><div class="is-label">대기 수량</div><div class="is-value">' + totalQty.toLocaleString() + '</div></div>';
+      h += '<div class="io-stat purple' + (retPend.length ? ' clickable' : '') + '"' + (retPend.length ? ' onclick="wlShowReturns()" title="누르면 반품 건만 보기"' : '') + '><div class="is-label">반품-검사대기</div><div class="is-value">' + retPend.length + '건' + (retPend.length ? ' <span style="font-size:13px;font-weight:600;color:#6d28d9">· ' + retQty.toLocaleString() + '개</span>' : '') + '</div></div>';
       h += '<div class="io-stat green"><div class="is-label">빈 슬롯</div><div class="is-value">' + countEmptySlots() + '</div></div>';
       h += '</div>';
 
@@ -443,6 +449,7 @@
       h += '<div class="upload-text">입고 목록 엑셀 파일 업로드</div>';
       h += '<div class="upload-sub">사번, LOT, 수량 컬럼이 포함된 파일 (.xlsx/.csv)</div>';
       h += '</div>';
+      if (lastRegSummary) h += '<div class="reg-summary" id="regSummary">' + lastRegSummary + '</div>';   // 2026-12-17 2차 ⑨-2: 마지막 업로드 결과
       h += '</div>';
 
       document.getElementById('tabContent').innerHTML = h;
@@ -478,6 +485,13 @@
       var q = document.getElementById('wlQ'), s = document.getElementById('wlSrc');
       wlFilter.q = q ? q.value : ''; wlFilter.src = s ? s.value : '';
       renderWaitingTable();
+    }
+    function wlShowReturns() {   // 2026-12-17: 반품-검사대기 칸 → 출처 '고객 반품' 필터
+      wlFilter.src = 'return'; wlFilter.q = '';
+      var q = document.getElementById('wlQ'), s = document.getElementById('wlSrc');
+      if (q) q.value = ''; if (s) s.value = 'return';
+      renderWaitingTable();
+      var box = document.getElementById('wlTableBox'); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function wlReset() {
       wlFilter = { q: '', src: '' }; wlSort = { key: 'created_at', dir: 'asc' };
@@ -849,9 +863,11 @@
     }
 
     // ── 엑셀 일괄등록 ──
+    var lastRegSummary = '';   // 2026-12-17 2차 ⑨-2: 엑셀 일괄 등록 결과 요약(등록·건너뜀·중복)
     function handleRegFile(e) {
       if (e.target.files.length === 0) return;
       var file = e.target.files[0];
+      var regFileName = file.name;
       showLoading('파일 읽는 중...');
 
       var reader = new FileReader();
@@ -864,14 +880,15 @@
 
           if (rows.length === 0) { hideLoading(); showToast('데이터가 없습니다'); return; }
 
-          var inserts = [];
+          var inserts = [], skipNoCode = 0, skipNoQty = 0;
           for (var i = 0; i < rows.length; i++) {
             var r = rows[i];
             var pc = String(r['사번'] || r['product_code'] || r['사번번호'] || '').trim();
             var pn = String(r['제품명'] || r['product_name'] || r['품목명'] || '').trim();
             var ln = String(r['LOT'] || r['lot_no'] || r['LOT번호'] || '').trim();
             var q = parseInt(r['수량'] || r['quantity'] || r['입고수량'] || 0);
-            if (!pc || q <= 0) continue;
+            if (!pc) { skipNoCode++; continue; }   // 2026-12-17: 건너뛴 이유를 센다
+            if (!(q > 0)) { skipNoQty++; continue; }
 
             inserts.push({
               product_code: pc,
@@ -885,13 +902,17 @@
             });
           }
 
-          if (inserts.length === 0) { hideLoading(); showToast('유효한 데이터가 없습니다'); return; }
+          var skipped = skipNoCode + skipNoQty;
+          function skipText() { return skipped ? ' · <span class="skip">건너뜀 ' + skipped + '건</span>(' + (skipNoCode ? '사번 없음 ' + skipNoCode : '') + (skipNoCode && skipNoQty ? ', ' : '') + (skipNoQty ? '수량 없음/0 ' + skipNoQty : '') + ')' : ''; }
+          if (inserts.length === 0) { hideLoading(); lastRegSummary = '📄 ' + escAttr(regFileName) + ' — 읽은 행 ' + rows.length + '건 · <span class="err">등록 0건</span>' + skipText(); renderInbound(); showToast('유효한 데이터가 없습니다'); return; }
 
           confirmNotDuplicate(inserts).then(function(go) {   // 2026-11-10 중복 안내
-            if (!go) { hideLoading(); showToast('등록을 취소했습니다'); return; }
+            if (!go) { hideLoading(); lastRegSummary = '📄 ' + escAttr(regFileName) + ' — 읽은 행 ' + rows.length + '건 · 중복 안내 후 <span class="skip">등록 취소</span>' + skipText(); renderInbound(); showToast('등록을 취소했습니다'); return; }
             return supabase.from('inventory_lots').insert(inserts).then(function(res) {
               hideLoading();
-              if (res.error) { showToast('등록 오류: ' + res.error.message); return; }
+              if (res.error) { lastRegSummary = '📄 ' + escAttr(regFileName) + ' — <span class="err">등록 오류: ' + escAttr(res.error.message) + '</span>'; renderInbound(); showToast('등록 오류: ' + res.error.message); return; }
+              var tq = 0; for (var t = 0; t < inserts.length; t++) tq += inserts[t].quantity;
+              lastRegSummary = '📄 ' + escAttr(regFileName) + ' — 읽은 행 ' + rows.length + '건 · <b>등록 ' + inserts.length + '건 · ' + tq.toLocaleString() + '개</b>' + skipText() + ' · ' + fmtKst(new Date().toISOString(), true);
               showToast(inserts.length + '건 입고대기 등록 완료!');
               loadInitialData();
             });
@@ -907,7 +928,7 @@
     // ══════════════════════════════════════
     // TAB 2: 출고처리
     // ══════════════════════════════════════
-    function renderOutbound() {
+    function renderOutbound(openPicker) {   // 2026-12-17: openPicker=true 면 바로 파일 선택창
       var h = '';
       h += '<div class="section-box">';
       h += '<div class="section-title"><span class="title-icon">&#128230;</span>이카운트 출하 엑셀 업로드</div>';
@@ -928,6 +949,7 @@
         e.preventDefault(); area.classList.remove('dragover');
         if (e.dataTransfer.files.length > 0) processOutFile(e.dataTransfer.files[0]);
       });
+      if (openPicker === true) { var fi = document.getElementById('outFileInput'); if (fi) { try { fi.click(); } catch (e2) {} } }
     }
 
     function handleOutFile(e) {
@@ -1378,7 +1400,8 @@
           var h = '<div class="complete-area"><div class="complete-icon">' + (okAll ? '&#10004;' : '&#9888;') + '</div>';
           h += '<div class="complete-title">' + (okAll ? '출고 처리 완료!' : '출고 처리 일부 실패') + '</div>';
           h += '<div class="complete-sub">출하 ID: #' + shipId + ' · 슬롯 차감 ' + slotApplied + '/' + slotPlanCount + '건 반영' + (returnRows.length ? ' · 반입 ' + returnRows.length + '건 기록 · 입고대기 등록 ' + retApplied + '/' + retPlan + '건' : '') + (errList.length ? ' · 실패 ' + errList.length + '건(콘솔 확인)' : '') + '</div></div>';
-          h += '<div class="action-bar"><button class="action-btn primary" onclick="renderOutbound()">새 출고</button>';
+          h += '<div class="action-bar"><button class="action-btn primary" onclick="renderOutbound(true)">다음 전표 업로드 →</button>';   // 2026-12-17 2차 ⑨-2
+          if (retApplied) h += '<button class="action-btn secondary" onclick="switchTab(\'inbound\'); setTimeout(wlShowReturns, 300)">입고대기(반품 ' + retApplied + '건) 보기</button>';
           h += '<button class="action-btn secondary" onclick="switchTab(\'history\')">처리이력</button></div>';
           document.getElementById('tabContent').innerHTML = h;
           loadInitialData();
