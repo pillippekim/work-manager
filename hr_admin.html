@@ -126,8 +126,8 @@
         <div class="hint">부서팀장·부문장은 아래 담당 범위가 있어야 결재선에 들어갑니다</div></div>
       <div class="fg"><label>참조 — 볼 수 있는 양식 (결재 버튼 없음)</label>
         <div class="chk"><label><input type="checkbox" name="cck" value="leave"> 휴가</label><label><input type="checkbox" name="cck" value="expense"> 지출결의</label><label><input type="checkbox" name="cck" value="purchase"> 구매신청</label><label><input type="checkbox" name="cck" value="certificate"> 증명서</label></div>
-        <div class="chk" style="margin-top:6px"><label><input type="radio" name="ccs" value="all" checked> 범위: 전체</label><label><input type="radio" name="ccs" value="scope"> 담당 부서·공정만</label></div>
-        <div class="hint">'담당 부서·공정만'은 아래 담당 범위에 든 사람의 신청만 참조</div></div>
+        <div class="chk" id="ccScopeRow" style="margin-top:6px"><label><input type="radio" name="ccs" value="all"> 범위: 전체</label><label><input type="radio" name="ccs" value="scope"> 담당 부서·공정만</label></div>
+        <div class="hint" id="ccHint">양식을 하나도 안 고르면 참조가 아닙니다 · 고르면 범위를 정하세요('담당 부서·공정만'은 아래 담당 범위에 든 사람의 신청만)</div></div>
     </div>
     <div class="fg" id="fgScope"><label>담당 부서 (사무실)</label><div class="chk" id="fDepts"></div></div>
     <div class="fg" id="fgProcs"><label>담당 공정 (현장)</label><div class="chk" id="fProcs"></div><div class="hint">현장 작업자의 1단계(부서팀장 역할)와 2단계(부문장) 모두 '담당 공정'으로 찾습니다</div></div>
@@ -231,7 +231,8 @@ function openMo(code) {
   document.getElementById('moSub').textContent = editing.emp_code + ' · ' + (editing.department || editing.process || '-') + (editing.job_position ? ' · ' + editing.job_position : '');
   document.getElementById('fRole').value = editing.role_title || '';
   document.querySelectorAll('input[name=cck]').forEach(function (i) { i.checked = (editing.cc_kinds || []).indexOf(i.value) !== -1; });
-  document.querySelectorAll('input[name=ccs]').forEach(function (i) { i.checked = (i.value === (editing.cc_scope || 'all')); });
+  document.querySelectorAll('input[name=ccs]').forEach(function (i) { i.checked = (editing.cc_kinds || []).length > 0 && (i.value === (editing.cc_scope || 'all')); });
+  syncCcScope();
   document.getElementById('fDepts').innerHTML = chkHtml('dept', DEPTS, editing.scope_depts);
   document.getElementById('fProcs').innerHTML = chkHtml('proc', PROCS, editing.scope_procs) + '<label><input type="checkbox" onchange="document.querySelectorAll(\'input[name=proc]\').forEach(function(i){i.checked=this.checked}.bind(this))"> 전 공정</label>';
   var dsel = document.getElementById('fDeputy'); dsel.innerHTML = '<option value="">(없음)</option>' + users.filter(function (u) { return u.active && u.emp_code !== code && u.user_type !== 'worker'; }).map(function (u) { return '<option value="' + esc(u.emp_code) + '"' + (editing.deputy_emp_code === u.emp_code ? ' selected' : '') + '>' + esc(u.name) + ' (' + esc(u.department || u.process || '') + ')</option>'; }).join('');
@@ -241,6 +242,15 @@ function openMo(code) {
   onRoleChange();
   document.getElementById('mo').classList.add('show');
 }
+// 참조 양식을 하나도 안 고르면 범위 선택은 비활성(참조 아님) — 12/17 사장님: 범위 라디오가 켜져 있어 '참조가 걸린' 것처럼 보이던 것
+function syncCcScope() {
+  var any = document.querySelectorAll('input[name=cck]:checked').length > 0;
+  var row = document.getElementById('ccScopeRow');
+  row.style.opacity = any ? 1 : .4;
+  document.querySelectorAll('input[name=ccs]').forEach(function (i) { i.disabled = !any; if (!any) i.checked = false; });
+  if (any && !document.querySelector('input[name=ccs]:checked')) document.querySelector('input[name=ccs][value=all]').checked = true;
+}
+document.addEventListener('change', function (e) { if (e.target && e.target.name === 'cck') syncCcScope(); });
 function onRoleChange() {
   var r = document.getElementById('fRole').value, needScope = (r === '부서팀장' || r === '부문장' || r === '경영지원팀장');
   document.getElementById('fgScope').style.opacity = needScope ? 1 : .45; document.getElementById('fgProcs').style.opacity = needScope ? 1 : .45;
