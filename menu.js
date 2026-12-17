@@ -13,8 +13,8 @@
     groups: [
       { id: 'work', label: '업무관리', items: [
           { id: 'home',     label: '내 업무 (홈)', href: 'index.html',    icon: '🏠' },
-          { id: 'calendar', label: '일정관리',     href: 'calendar.html', icon: '📅' }   // 12/16 2차: 달력 전체 화면
-          // 다음: 결재·보고함 · 정기 업무 설정
+          { id: 'calendar', label: '일정관리',     href: 'calendar.html', icon: '📅' },  // 12/16 2차: 달력 전체 화면
+          { id: 'my_requests', label: '내 신청', href: 'my_requests.html', icon: '🗂️' }   // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청 (결재·보고함은 P1-c)
         ] },
       { id: 'prod', label: '생산관리', items: [
           { id: 'mold', label: '금형', icon: '🔧', children: [

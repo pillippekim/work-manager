@@ -99,6 +99,7 @@ window.canShowMenuLink = function (u, perms, href) {
         href = String(href || '');
         var pageName = href.split('/').pop().split('?')[0].split('#')[0];
         if (pageName === 'calendar.html') return true;   // 12/16 2차: 일정관리는 홈처럼 전 직원(회사 일정 공통). 쓰기 권한은 DB RLS 가 가름
+        if (pageName === 'my_requests.html') return true;   // 12/17 셀프서비스 P1-b: 내 신청은 전 직원(본인 것만 — DB RLS·함수가 가름)
 
         // ── 권한 레코드가 있으면: page_permissions 기반 ──
         if (perms && (perms.categories || perms.pages)) {
