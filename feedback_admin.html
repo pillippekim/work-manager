@@ -63,6 +63,7 @@ table.fb { min-width:760px; }   /* 좁은 화면에서는 가로 스크롤 (내�
 .btn-new { font-size:13px; padding:8px 14px; border-radius:8px; background:#fff; color:#243bb2; border:1px solid #c7d2fe; cursor:pointer; font-family:inherit; font-weight:700; }
 .act-box { margin-top:10px; padding:8px 10px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; font-size:12px; color:#166534; }
 .act-box a { color:#166534; font-weight:700; }
+.act-badge { display:inline-block; margin-left:3px; font-size:11px; color:#166534; cursor:help; }
 .empty { padding:40px; text-align:center; color:#999; font-size:13px; }
 .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#111; color:#fff; padding:10px 18px; border-radius:8px; font-size:13px; opacity:0; transition:.2s; z-index:9999; pointer-events:none; }
 .toast.show { opacity:1; }
@@ -205,6 +206,11 @@ function filtered(){
   });
 }
 
+function actBadge(id){   // 조치(change_log) 배지: 건수 + 최근 배포 시각 (목록용)
+  var ch = changesByFb[id] || []; if (!ch.length) return '';
+  var dep = ch.map(function(c){ return c.deployed_at || ''; }).sort().pop();
+  return ' <span class="act-badge" title="조치 '+ch.length+'건'+(dep ? ' · 최근 배포 '+fmtDt(dep) : '')+'">🛠️'+(ch.length>1 ? ch.length : '')+'</span>';
+}
 function render(){
   var list = filtered(), h = '';
   if (!list.length) h = '<tr><td colspan="8" class="empty">' + (tab === 'mine' ? '아직 보낸 요청이 없어요. 오른쪽 위 🎧 문의·요청 으로 보낼 수 있어요.' : '해당하는 요청이 없습니다') + '</td></tr>';
@@ -217,7 +223,7 @@ function render(){
       + '<td><span class="cat cat-'+esc(x.category)+'">'+esc(x.category)+'</span></td>'
       + '<td>'+esc((x.content||'').slice(0,80))+((x.content||'').length>80?'…':'')+(n?' <span class="src">💬'+n+'</span>':'')+'</td>'
       + '<td>'+esc(x.reporter_name||'-')+'<div class="src">'+esc(x.reporter_dept||'')+'</div></td>'
-      + '<td><span class="st" style="color:'+s.c+';background:'+s.bg+'">'+esc(x.status)+'</span></td></tr>';
+      + '<td><span class="st" style="color:'+s.c+';background:'+s.bg+'">'+esc(x.status)+'</span>'+actBadge(x.id)+'</td></tr>';
   });
   document.getElementById('fbBody').innerHTML = h;
 }
@@ -240,7 +246,7 @@ function showDetail(id){
   });
   h += '</div>';
   var ch = changesByFb[id] || [];
-  if (ch.length) h += '<div class="act-box">🛠️ 조치: ' + ch.map(function(c){ return esc(c.title) + ' <span class="st" style="color:'+(ST[c.status]||ST['접수']).c+';background:'+(ST[c.status]||ST['접수']).bg+'">'+esc(c.status)+'</span>' + (c.deployed_at ? ' 배포 '+fmtDt(c.deployed_at).slice(5) : '') + (c.commit_url ? ' · <a href="'+esc(c.commit_url)+'" target="_blank" rel="noopener">바뀐 줄 보기 ↗</a>' : '') + (isAdmin ? ' · <a href="change_master.html">수정 관리</a>' : ''); }).join('<br>') + '</div>';
+  if (ch.length) h += '<div class="act-box">🛠️ 조치: ' + ch.map(function(c){ return esc(c.title) + ' <span class="st" style="color:'+(ST[c.status]||ST['접수']).c+';background:'+(ST[c.status]||ST['접수']).bg+'">'+esc(c.status)+'</span>' + (c.deployed_at ? ' 배포 '+fmtDt(c.deployed_at).slice(5) : '') + (c.commit_url ? ' · <a href="'+esc(c.commit_url)+'" target="_blank" rel="noopener">바뀐 줄 보기 ↗</a>' : '') + (isAdmin ? ' · <a href="change_master.html?id='+c.id+'">수정 관리에서 보기</a>' : ''); }).join('<br>') + '</div>';
   h += '</div>';
   // 하단: 답글 (+ 관리자 상태)
   h += '<div class="fb-foot">';
@@ -299,7 +305,7 @@ async function delItem(id){
 }
 
 function exportXlsx(){
-  var data = filtered().map(function(x){ return { 'ID':x.id, '접수일':fmtDt(x.created_at), '출처':x.source==='field'?'현장':'포털', '화면':x.page_title||'', '파일':x.page||'', '유형':x.category, '내용':x.content, '요청자':x.reporter_name||'', '부서/공정':x.reporter_dept||'', '상태':x.status, '대화':(msgsByFb[x.id]||[]).map(function(m){ return '['+(WHO[m.author_type]||m.author_type)+' '+fmtDt(m.created_at)+'] '+m.body; }).join('\n'), '마지막 답변일':fmtDt(x.replied_at), '스크린샷':x.screenshot?shotUrl(x.screenshot):'' }; });
+  var data = filtered().map(function(x){ return { 'ID':x.id, '접수일':fmtDt(x.created_at), '출처':x.source==='field'?'현장':'포털', '화면':x.page_title||'', '파일':x.page||'', '유형':x.category, '내용':x.content, '요청자':x.reporter_name||'', '부서/공정':x.reporter_dept||'', '상태':x.status, '대화':(msgsByFb[x.id]||[]).map(function(m){ return '['+(WHO[m.author_type]||m.author_type)+' '+fmtDt(m.created_at)+'] '+m.body; }).join('\n'), '마지막 답변일':fmtDt(x.replied_at), '조치':(changesByFb[x.id]||[]).map(function(c){ return c.title+' ['+c.status+(c.deployed_at?' '+fmtDt(c.deployed_at):'')+']'+(c.commit_url?' '+c.commit_url:''); }).join('\n'), '스크린샷':x.screenshot?shotUrl(x.screenshot):'' }; });
   if (!data.length) { showToast('내보낼 건이 없어요'); return; }
   var ws = XLSX.utils.json_to_sheet(data); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '개선요청');
   XLSX.writeFile(wb, '개선요청_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.xlsx');

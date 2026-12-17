@@ -128,6 +128,7 @@ function fmtHours(h){ if (h == null) return '-'; if (h < 1) return Math.round(h 
   db = (typeof agClient === 'function') ? agClient() : window.supabase.createClient(SU, SK);
   ['fStatus','fSource','fRepo','fDays'].forEach(function(id){ document.getElementById(id).addEventListener('change', render); });
   document.getElementById('fQ').addEventListener('input', render);
+  var want = new URLSearchParams(location.search).get('id'); if (want && !isNaN(Number(want))) selId = Number(want);
   loadAll();
 })();
 
@@ -220,7 +221,7 @@ function showDetail(id){
   ];
   var h = '<h3>' + esc(x.title) + ' <span class="st" style="color:' + s.c + ';background:' + s.bg + ';vertical-align:middle">' + esc(x.status) + '</span></h3>';
   h += '<div class="timeline">' + steps.map(function(p){ return '<span class="' + (p.on ? 'on' : '') + '" title="' + esc(p.t ? fmtDt(p.t) : '') + '">' + (p.on ? '✓ ' : '') + p.l + (p.on && p.t ? ' ' + esc(fmtDt(p.t).slice(5)) : '') + '</span>'; }).join('') + '</div>';
-  h += '<div class="cm-meta">출처: <b>' + esc(SRC_KO[x.source_type] || x.source_type) + '</b>' + (f ? ' · 문의 #' + f.id + ' · ' + esc(f.reporter_name || '') + (f.reporter_dept ? '(' + esc(f.reporter_dept) + ')' : '') + ' · ' + esc(f.page_title || f.page || '') : '') + '<br>'
+  h += '<div class="cm-meta">출처: <b>' + esc(SRC_KO[x.source_type] || x.source_type) + '</b>' + (f ? ' · <a class="link" href="feedback_admin.html?id=' + f.id + '">문의 #' + f.id + ' ↗</a> · ' + esc(f.reporter_name || '') + (f.reporter_dept ? '(' + esc(f.reporter_dept) + ')' : '') + ' · ' + esc(f.page_title || f.page || '') : '') + '<br>'
      + '저장소: ' + esc(x.repo || '-') + (x.commit_url ? ' · <a class="link" href="' + esc(x.commit_url) + '" target="_blank" rel="noopener">바뀐 줄 보기 (GitHub) ↗</a>' : '') + '<br>'
      + '처리: ' + esc(x.handled_by || '-') + (f && x.deployed_at ? ' · 접수→배포 ' + fmtHours(hoursBetween(f.created_at, x.deployed_at)) : '') + '</div>';
   if (f) {
