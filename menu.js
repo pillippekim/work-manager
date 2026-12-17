@@ -14,7 +14,8 @@
       { id: 'work', label: '업무관리', items: [
           { id: 'home',     label: '내 업무 (홈)', href: 'index.html',    icon: '🏠' },
           { id: 'calendar', label: '일정관리',     href: 'calendar.html', icon: '📅' },  // 12/16 2차: 달력 전체 화면
-          { id: 'my_requests', label: '내 신청', href: 'my_requests.html', icon: '🗂️' }   // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청 (결재·보고함은 P1-c)
+          { id: 'my_requests', label: '내 신청', href: 'my_requests.html', icon: '🗂️' },  // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청
+          { id: 'approvals',   label: '결재·보고함', href: 'approvals.html', icon: '✅' }    // 12/17 셀프서비스 P1-c: 결재 역할·참조 지정자만 (auth_guard)
         ] },
       { id: 'prod', label: '생산관리', items: [
           { id: 'mold', label: '금형', icon: '🔧', children: [
