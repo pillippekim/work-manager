@@ -390,7 +390,8 @@
     return wk.length ? '관리자 · ' + wk.join('·') : '관리자';
   }
   function curProcess() { var page = pageName(), it = fieldItems().procs.filter(function (x) { return x.href === page; })[0]; return it ? it.process : null; }
-  function tabLink(it, label, extraCls) { var page = pageName(), href = window.hkhtHref(it); return '<a class="tn-tab' + (extraCls || '') + (page === window.hkhtPageName(href) && !/^https?:/.test(it.href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '" title="' + esc(it.label) + '">' + label + '</a>'; }
+  function fieldHref(it) { return window.hkhtHref({ href: it.href, repo: it.repo || 'pm' }); }   // 12/18 사장님 발견: 현장 항목은 repo 기본값이 'pm' — hkhtHref 의 기본값('wm')을 그대로 쓰면 전자결재 탭이 포털로 갔음
+  function tabLink(it, label, extraCls) { var page = pageName(), href = fieldHref(it); return '<a class="tn-tab' + (extraCls || '') + (page === window.hkhtPageName(href) && !/^https?:/.test(it.href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '" title="' + esc(it.label) + '">' + label + '</a>'; }
   function renderFieldTabs() {
     var nav = qs('#tn-tabs', header); if (!nav) return;
     var I = fieldItems(), page = pageName(), cp = curProcess(), h = '';
@@ -482,7 +483,7 @@
   // 현장 서랍(≤1023): 탭 1~6 과 같은 순서
   function renderFieldDrawerBody() {
     var I = fieldItems(), page = pageName(), h = '';
-    function di(it, label) { var href = window.hkhtHref(it); return '<a class="tn-di' + (page === window.hkhtPageName(href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '">' + esc(label || it.label) + '</a>'; }
+    function di(it, label) { var href = fieldHref(it); return '<a class="tn-di' + (page === window.hkhtPageName(href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '">' + esc(label || it.label) + '</a>'; }
     if (favList().length) {
       h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ 즐겨찾기<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
       favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(f.label) + '</a>'; });
@@ -499,7 +500,7 @@
       (I.view.children || []).forEach(function (c) { h += di(c); });
       h += '</div></div>';
     }
-    if (I.req) h += '<a class="tn-dg" href="' + esc(window.hkhtHref(I.req)) + '">' + esc(I.req.label) + '</a>';
+    if (I.req) h += '<a class="tn-dg" href="' + esc(fieldHref(I.req)) + '">' + esc(I.req.label) + '</a>';
     return h;
   }
   function openDrawer() { renderDrawer(); document.body.classList.add('tn-drawer-open'); }
