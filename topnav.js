@@ -264,16 +264,17 @@
     var dd = qs('#tn-favdd', header); if (!dd) return;
     var list = favList();
     var allow = state.user ? allowedItemMap() : {};
-    var h = '';
+    var h = '', curId = window.hkhtCurrent().id;
+    if (isField) h += '<div class="tn-ph">★ 즐겨찾기<span>기기 공통 저장</span></div>';   // 12/18 패널 일원화
     if (!state.favs) h += '<div class="tn-favempty">불러오는 중…</div>';
-    else if (!list.length) h += '<div class="tn-favempty">아직 즐겨찾기가 없어요.<br>페이지 제목 옆 ★ 을 누르면 여기에 담겨요.</div>';
+    else if (!list.length) h += '<div class="tn-favempty">' + (isField ? '★ 를 눌러 자주 쓰는 화면을 넣어 보세요' : '아직 즐겨찾기가 없어요.<br>페이지 제목 옆 ★ 을 누르면 여기에 담겨요.') + '</div>';
     list.forEach(function (f, i) {
-      var off = allow[f.id] === false;
+      var off = allow[f.id] === false, cur = f.id === curId;
       h += '<div class="tn-favrow"><button type="button" class="tn-favmv" data-act="favup" data-i="' + i + '" title="위로">▲</button><button type="button" class="tn-favmv" data-act="favdn" data-i="' + i + '" title="아래로">▼</button>'
-        + '<a class="' + (off ? 'off' : '') + '" href="' + esc(f.href) + '"' + (/^https?:/.test(f.href) && REPO === 'wm' && /project-moon/.test(f.href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(f.label) + '</a>'
+        + '<a class="' + (off ? 'off' : '') + (cur ? ' on' : '') + '" href="' + esc(f.href) + '"' + (/^https?:/.test(f.href) && REPO === 'wm' && /project-moon/.test(f.href) ? ' target="_blank" rel="noopener"' : '') + '>' + (isField ? '<span class="tn-cstar' + (cur ? ' cur' : '') + '">★</span>' : '') + esc(f.label) + (off ? '<span class="tn-ar">권한 없음</span>' : '') + '</a>'
         + '<button type="button" class="tn-favx" data-act="favdel" data-id="' + esc(f.id) + '" title="빼기">✕</button></div>';
     });
-    h += '<div class="tn-favfoot"><span class="tn-favhint">' + (state.favEditing ? '▲▼ 순서 · ✕ 빼기' : '기기 공통 저장') + '</span><span><button type="button" data-act="favaddtoggle">' + (state.favAdding ? '추가 닫기' : '＋ 추가') + '</button><button type="button" data-act="favedit">' + (state.favEditing ? '완료' : '편집') + '</button></span></div>';
+    h += '<div class="tn-favfoot"><span class="tn-favhint">' + (state.favEditing ? '▲▼ 순서 · ✕ 빼기' : (isField ? '화면 제목 옆 ★ 로 넣고 빼요' : '기기 공통 저장')) + '</span><span><button type="button" data-act="favaddtoggle">' + (state.favAdding ? '추가 닫기' : '＋ 추가') + '</button><button type="button" data-act="favedit">' + (state.favEditing ? '완료' : '편집') + '</button></span></div>';
     // ＋ 추가: 허용된 메뉴 중 아직 없는 것 (묶음별)
     if (state.favAdding) {
       var items = window.hkhtAllItems().filter(function (it) { return it.id !== 'home' && allow[it.id] !== false; });
@@ -399,8 +400,10 @@
     h += '<div class="tn-item tn-fitem tn-favitem" id="tn-favitem"><button type="button" class="tn-tab tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + '즐겨찾기 <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
     h += '<span class="tn-tabsep" aria-hidden="true"></span>';
     // 2 공정 ▾ (현재 공정을 탭 글자에 작게)
+    var mineP = effectiveProcs(false);
     h += '<div class="tn-item tn-fitem tn-procitem' + (cp ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">공정 <span class="tn-caret">▾</span>' + (cp ? '<span class="tn-tabcur">' + esc(cp) + '</span>' : '') + '</button><div class="tn-dd tn-procdd">';
-    I.procs.forEach(function (it) { var ok = fieldAllowed(it); h += '<a class="' + (page === it.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(it.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(it.label) + ' 공정은 권한이 없어요 (관리자에게 요청)"') + '>' + esc(it.label) + '</a>'; });
+    h += '<div class="tn-ph">공정 작업일지<span>공정 흐름 순 · ★ 나의 공정</span></div>';   // 12/18 패널 일원화(플랜 D 5절)
+    I.procs.forEach(function (it) { var ok = fieldAllowed(it), mine = mineP.indexOf(it.process) !== -1; h += '<a class="' + (page === it.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(it.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(it.label) + ' 공정은 권한이 없어요 (관리자에게 요청)"') + '>' + (mine ? '<span class="tn-cstar">★</span>' : '') + esc(it.label) + (ok ? '' : '<span class="tn-ar">권한 없음</span>') + '</a>'; });
     h += '</div></div>';
     // 3 통합일지 · 4 공정검사
     if (I.unified) h += tabLink(I.unified, esc(I.unified.short || I.unified.label));
@@ -410,7 +413,8 @@
     if (I.view) {
       var vOn = (I.view.children || []).some(function (c) { return c.href === page; });
       h += '<div class="tn-item tn-fitem tn-viewitem' + (vOn ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">조회 <span class="tn-caret">▾</span></button><div class="tn-dd tn-viewdd">';
-      (I.view.children || []).forEach(function (c) { var ok = fieldAllowed(c), hint = viewHint(c); h += '<a class="' + (page === c.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(c.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(c.label) + '는 ' + esc(hint || '관리자') + '만 볼 수 있어요"') + '>' + esc(c.label) + (hint ? '<span class="tn-ar">' + esc(hint) + '</span>' : '') + '</a>'; });
+      h += '<div class="tn-ph">조회<span>보기 전용</span></div>';
+      (I.view.children || []).forEach(function (c) { var ok = fieldAllowed(c), ph = viewHint(c), hint = ph || c.hint || ''; h += '<a class="' + (page === c.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(c.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(c.label) + '는 ' + esc(ph || '관리자') + '만 볼 수 있어요"') + '>' + esc(c.label) + (hint ? '<span class="tn-ar">' + esc(hint) + '</span>' : '') + '</a>'; });
       h += '</div></div>';
     }
     // 6 전자결재 (대기 N)

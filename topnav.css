@@ -184,19 +184,35 @@ body.tn-drawer-open .tn-drawer{display:flex;}
 .tn-tabcur{font-size:12px;font-weight:800;color:#fff;background:var(--tn-navy);border-radius:6px;padding:2px 7px;margin-left:4px;line-height:1.3;}   /* 공정 ▾ 뒤 현재 공정 */
 .tn-tabn{font-size:11px;font-weight:800;color:#fff;background:#ea580c;border-radius:999px;padding:1px 7px;margin-left:4px;line-height:1.5;}   /* 전자결재 대기 N */
 .tn-tab.on .tn-tabn{background:#fff;color:#ea580c;}
-.tn-fitem>.tn-dd{top:calc(var(--tn-h) + 1px);left:0;}
-.tn-fitem>.tn-dd a{height:44px;font-size:14px;}
-.tn-dd.tn-procdd{min-width:620px;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:10px;}
+/* 2026-12-18 패널 일원화 (플랜 D 5절, 사장님 확정 panels_unified.png): 세 패널 한 문법 — 모서리 12px · 테두리 1px · 머리말 · 44px 테두리 칸 · 상태 색 한 벌 */
+.tn-fitem>.tn-dd{top:calc(var(--tn-h) + 1px);left:0;border:1px solid #cbd5e1;border-top:1px solid #cbd5e1;border-radius:12px;padding:10px;gap:6px;}
+.tn-fitem>.tn-dd .tn-ph{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:#64748b;padding:2px 4px 6px;white-space:nowrap;}
+.tn-fitem>.tn-dd .tn-ph span{font-weight:600;color:#94a3b8;}
+.tn-fitem>.tn-dd a{height:44px;font-size:14px;font-weight:600;padding:0 12px;border:1px solid #e2e8f0;border-radius:8px;color:#1e293b;justify-content:flex-start;}
+.tn-fitem>.tn-dd a:hover,.tn-fitem>.tn-dd a:active{background:var(--tn-navy-bg);color:var(--tn-navy);border-color:#c7d2fe;}
+.tn-fitem>.tn-dd a.on,.tn-fitem>.tn-dd a.on:hover{background:var(--tn-navy);color:#fff;border-color:var(--tn-navy);}
+.tn-fitem>.tn-dd a.off{opacity:.45;pointer-events:auto;}   /* 권한 없는 칸: 흐리게, 올려도 그대로, 누르면 안내(toast) */
+.tn-fitem>.tn-dd a.off:hover,.tn-fitem>.tn-dd a.off:active{background:#fff;color:#1e293b;border-color:#e2e8f0;}
+.tn-fitem>.tn-dd a .tn-ar{font-size:11px;color:#94a3b8;margin-left:auto;padding-left:8px;}
+.tn-fitem>.tn-dd a.on .tn-ar{color:rgba(255,255,255,.75);}
+.tn-fitem>.tn-dd .tn-cstar{color:var(--tn-star);margin-right:6px;font-size:13px;} .tn-fitem>.tn-dd a.on .tn-cstar{color:#fde68a;} .tn-fitem>.tn-dd .tn-cstar.cur{color:#fde68a;}
+.tn-dd.tn-procdd{min-width:620px;display:none;grid-template-columns:repeat(4,minmax(0,1fr));}
 .tn-fitem.open>.tn-dd.tn-procdd{display:grid;}
-.tn-dd.tn-procdd a{justify-content:center;font-weight:600;border:1px solid var(--tn-line);border-radius:10px;}
-.tn-dd.tn-procdd a.on{background:var(--tn-navy);color:#fff;border-color:var(--tn-navy);}
-.tn-dd.tn-viewdd{min-width:520px;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:10px;}
+.tn-dd.tn-viewdd{min-width:520px;display:none;grid-template-columns:repeat(2,minmax(0,1fr));}
 .tn-viewitem>.tn-dd{left:auto;right:0;}   /* 1024 에서 오른쪽 밖으로 나가지 않게 탭 오른쪽에 맞춤 */
 .tn-fitem.open>.tn-dd.tn-viewdd{display:grid;}
-.tn-dd.tn-viewdd a .tn-ar{font-size:11px;}
-.tn-fitem>.tn-dd.tn-favdd{min-width:360px;}
-.tn-dd.tn-procdd a.off,.tn-dd.tn-viewdd a.off{pointer-events:auto;opacity:.4;}   /* 권한 없는 항목: 흐리게 두되 누르면 안내(toast) */
-@media (pointer:coarse){ .tn-fitem>.tn-dd.tn-favdd{min-width:360px;grid-template-columns:1fr;} .tn-fitem.open>.tn-dd.tn-favdd{display:block;} }
+.tn-fitem>.tn-dd.tn-favdd{min-width:360px;display:none;grid-template-columns:1fr;}
+.tn-fitem.open>.tn-dd.tn-favdd{display:grid;}
+.tn-fitem>.tn-favdd .tn-favrow{display:flex;align-items:center;gap:4px;}
+.tn-fitem>.tn-favdd .tn-favrow a{flex:1;}
+#topnav .tn-fitem>.tn-favdd .tn-favrow .tn-favx,#topnav .tn-fitem>.tn-favdd .tn-favrow .tn-favmv{width:28px;height:28px;border:1px solid #e2e8f0;border-radius:6px;color:#64748b;}   /* #topnav button{border:0} 보다 세게 */
+.tn-fitem>.tn-favdd .tn-favrow .tn-favx:hover{background:#fee2e2;color:#dc2626;border-color:#fecaca;}
+.tn-fitem>.tn-favdd .tn-favempty{padding:14px 12px;}
+.tn-fitem>.tn-favdd .tn-favfoot{margin-top:2px;padding:8px 2px 0;}
+#topnav .tn-fitem>.tn-favdd .tn-favfoot button{height:36px;padding:0 12px;border:1px solid var(--tn-line);border-radius:8px;font-size:13px;font-weight:700;color:#334155;margin-left:6px;}
+#topnav .tn-fitem>.tn-favdd .tn-favfoot button:hover{background:var(--tn-navy-bg);color:var(--tn-navy);border-color:#c7d2fe;}
+.tn-fitem>.tn-favdd .tn-favadd{grid-column:1/-1;}
+@media (pointer:coarse){ .tn-fitem>.tn-dd.tn-favdd{min-width:360px;grid-template-columns:1fr;} .tn-fitem.open>.tn-dd.tn-favdd{display:grid;} }
 /* 현장 페이지 자체 상단띠(.top-bar)는 상단바 아래에서 흐르게 (sticky 겹침 방지) */
 body.tn-field .container>.top-bar{position:static;}
 /* 현장 홈(index/pm_index)의 자체 상단띠(로고·사용자·로그아웃)는 상단바가 대신한다 */
@@ -229,6 +245,7 @@ body.tn-field #topBar{display:none !important;}
   .tn-fb{padding:0 10px;}
   .tn-tabs{height:44px;}
 }
+@media (max-width:1180px){ body.tn-field .tn-tab{padding:0 10px;font-size:14px;} body.tn-field .tn-bar{padding:0 12px;} body.tn-field .tn-logo{margin-right:6px;} body.tn-field .tn-tabn{padding:1px 6px;} }   /* 12/18: 1024~1180 — 탭 6개 + 전자결재 배지 + 현재 공정 칩이 한 줄에 */
 @media (max-width:1023px){ body.tn-field .tn-tabs{display:none;} }   /* 12/18 플랜 D: 현장 ≤1023 도 ☰ 서랍(탭 1~6 순서) — 예전 탭 줄 바꿈(≤1100) 대신 */
 
 /* 인쇄 */

@@ -74,8 +74,9 @@
       // 플랜 D (사장님 12/18 확정, FIELD_TOPNAV_PLAN_D.md): 탭 6개 고정 — ★즐겨찾기▾ · 공정▾(위 8개) · 통합일지 · 공정검사 · 조회▾ · 전자결재. 더보기 없음.
       { id: 'unified',    label: '통합 작업일지', short: '통합일지', href: 'unified.html', pin: true, icon: '🗒️' },
       { id: 'inspection_round', label: '공정검사 CHECK SHEET', short: '공정검사', href: 'inspection_round.html', pin: true, icon: '📋' },   // 12/16 사장님: 자주 써서 탭 줄 고정
-      { id: 'view', label: '조회', more: true, icon: '🔎', children: [
-          { id: 'pm_docs_viewer',   label: '문서 조회',      href: 'docs_viewer.html' },
+      { id: 'view', label: '조회', more: true, icon: '🔎', children: [   // hint: 패널 칸 오른쪽 작은 글자(권한 힌트는 topnav 가 PAGE_PERMISSIONS 로 덧붙임)
+          { id: 'pm_my_work',       label: '내 작업 기록',   href: 'my_work.html', hint: '모든 공정 · 날짜별' },   // 12/18 모드리치 배포(401c413) — 모든 사용자
+          { id: 'pm_docs_viewer',   label: '문서 조회',      href: 'docs_viewer.html', hint: '검사기준서 · 작업표준서' },
           { id: 'pm_safety_viewer', label: '설비점검 조회',  href: 'safety_viewer.html' },
           { id: 'pm_data_viewer',   label: '데이터 조회',    href: 'data_viewer.html' },
           { id: 'pm_round_viewer',  label: '공정검사 조회',  href: 'inspection_round_viewer.html' } ] },
@@ -206,7 +207,7 @@
     }
     // 12/18 플랜 D: 현장 프로그램에서는 현장 탭 항목(공정 일지·조회 등)도 현재 페이지로 — 제목 옆 ★ 즐겨찾기용
     if (window.HKHT_REPO === 'pm') {
-      for (var j = 0; j < all.length; j++) { var f = all[j]; if (f.group === 'field' && /project-moon/.test(f.href) && window.hkhtPageName(f.href) === page) return { group: 'field', id: f.id }; }
+      for (var j = 0; j < all.length; j++) { var f = all[j]; if (f.group === 'field' && !/work-manager/.test(f.href) && window.hkhtPageName(f.href) === page) return { group: 'field', id: f.id }; }   // 현장에서는 현장 항목 href 가 상대 주소
     }
     return { group: null, id: null };
   };
