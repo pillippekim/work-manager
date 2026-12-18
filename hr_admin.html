@@ -109,6 +109,7 @@
 .sync { background:#f8fafc; border:1px dashed var(--c-line); border-radius:10px; padding:8px 12px; font-size:12px; color:#64748b; margin-top:6px; }
 .fg select { width:100%; min-width:0; }
 .acct-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortable:hover { background:#eef1fb; } th.sortable .sort-ind { font-size:10px; margin-left:4px; color:#c2c7d0; } th.sortable.sorted { color:var(--c-navy); } th.sortable.sorted .sort-ind { color:var(--c-navy); }
 @media(max-width:768px){ .flowline, .row2 { grid-template-columns:1fr; } .pm-body { grid-template-columns:1fr; } .pm-nav { display:flex; overflow-x:auto; } }
 </style>
 </head>
@@ -156,7 +157,7 @@
         <button type="button" class="btn-excel" onclick="exportPeople()">📥 엑셀</button>
       </div>
       <div class="data-card"><div style="overflow-x:auto"><table>
-        <thead><tr><th>입사코드</th><th>이름</th><th>구분</th><th>부서 / 공정</th><th>국적</th><th>비자 · 체류 만기</th><th>입사일</th><th>결재 역할 · 참조</th><th>계정</th><th></th></tr></thead>
+        <thead><tr><th class="sortable" data-k="emp_code" onclick="pSort('emp_code')">입사코드<span class="sort-ind"></span></th><th class="sortable" data-k="name" onclick="pSort('name')">이름<span class="sort-ind"></span></th><th class="sortable" data-k="user_type" onclick="pSort('user_type')">구분<span class="sort-ind"></span></th><th class="sortable" data-k="org" onclick="pSort('org')">부서 / 공정<span class="sort-ind"></span></th><th class="sortable" data-k="nationality" onclick="pSort('nationality')">국적<span class="sort-ind"></span></th><th class="sortable" data-k="visa_expiry" onclick="pSort('visa_expiry')">비자 · 체류 만기<span class="sort-ind"></span></th><th class="sortable" data-k="hire_date" onclick="pSort('hire_date')">입사일<span class="sort-ind"></span></th><th class="sortable" data-k="role_title" onclick="pSort('role_title')">결재 역할 · 참조<span class="sort-ind"></span></th><th class="sortable" data-k="active" onclick="pSort('active')">계정<span class="sort-ind"></span></th><th></th></tr></thead>
         <tbody id="pTb"><tr><td colspan="10" class="empty-msg">불러오는 중…</td></tr></tbody>
       </table></div></div>
     </div>
@@ -196,7 +197,7 @@
       </div>
       <div class="faint" style="margin-bottom:10px">부여 규칙(확정 F·G): 1/1 일괄 — 근속 1년↑ 15일 + 3년차부터 2년마다 1일(최대 25) · 입사 첫 해는 남은 달 비례 · 이월 없음 · 연말 수당 인정은 부여의 20%까지(연차사용촉진제), 나머지는 소멸 · 사용은 승인된 연차·반차가 자동 가산 · 엑셀 올리기: 열 이름 <b>입사코드 · 부여 · 조정 · 메모</b></div>
       <div class="data-card"><div style="overflow-x:auto"><table>
-        <thead><tr><th>입사코드</th><th>이름</th><th>부서 / 공정</th><th>국적 · 비자 · 체류 만기</th><th>입사일</th><th style="text-align:right">부여</th><th style="text-align:right">조정</th><th style="text-align:right">사용</th><th style="text-align:right">잔여</th><th style="text-align:right">수당 인정(20%)</th><th style="text-align:right">소멸 예정</th><th>메모</th><th></th></tr></thead>
+        <thead><tr><th class="sortable" data-k="emp_code" onclick="bSort('emp_code')">입사코드<span class="sort-ind"></span></th><th class="sortable" data-k="name" onclick="bSort('name')">이름<span class="sort-ind"></span></th><th class="sortable" data-k="org" onclick="bSort('org')">부서 / 공정<span class="sort-ind"></span></th><th class="sortable" data-k="visa_expiry" onclick="bSort('visa_expiry')">국적 · 비자 · 체류 만기<span class="sort-ind"></span></th><th class="sortable" data-k="hire_date" onclick="bSort('hire_date')">입사일<span class="sort-ind"></span></th><th class="sortable" data-k="granted" style="text-align:right" onclick="bSort('granted')">부여<span class="sort-ind"></span></th><th class="sortable" data-k="adjusted" style="text-align:right" onclick="bSort('adjusted')">조정<span class="sort-ind"></span></th><th class="sortable" data-k="used" style="text-align:right" onclick="bSort('used')">사용<span class="sort-ind"></span></th><th class="sortable" data-k="remain" style="text-align:right" onclick="bSort('remain')">잔여<span class="sort-ind"></span></th><th style="text-align:right">수당 인정(20%)</th><th style="text-align:right">소멸 예정</th><th>메모</th><th></th></tr></thead>
         <tbody id="bTb"><tr><td colspan="12" class="empty-msg">불러오는 중…</td></tr></tbody>
       </table></div></div>
     </div>
@@ -502,16 +503,20 @@ function renderBalanceSum() {
   document.getElementById('bSum').innerHTML = [['장부 있음', c.n + '<small> 명</small>' + (c.miss ? ' <small style="color:#b45309">· 없음 ' + c.miss + '</small>' : ''), ''], ['부여 합', c.g + '<small> 일</small>', ''], ['사용 합', c.u + '<small> 일</small>', ''], ['잔여 합', (Math.round(c.r * 10) / 10) + '<small> 일</small>', 'color:#243bb2'], ['연말 수당 인정(20% 한도)', (Math.round(c.cap * 10) / 10) + '<small> 일</small>', 'color:#15803d'], ['체류 만기 60일 안', vis + '<small> 명</small>', 'color:#b45309']]
     .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
 }
+function bSort(k) { if (bSortK === k) bSortD = -bSortD; else { bSortK = k; bSortD = 1; } renderBalance(); }
+function bVal(u, k) { var b = bals[u.emp_code], p = peopleMap[u.emp_code]; if (k === 'org') return u.department || u.process || ''; if (k === 'visa_expiry') return p ? (p.visa_expiry || '') : ''; if (k === 'granted' || k === 'adjusted' || k === 'used') return b ? Number(b[k]) : null; if (k === 'remain') return b ? remainOf(b) : null; return u[k]; }
 function renderBalance() {
+  sortInd('#panelBalance', bSortK, bSortD);
   var q = (document.getElementById('bQ').value || '').trim().toLowerCase(), only = document.getElementById('bOnlyMissing').checked;
   var onlyF = document.getElementById('bOnlyForeign').checked;
-  var rows = bRows().filter(function (u) { if (only && bals[u.emp_code]) return false; if (onlyF && !isForeign(peopleMap[u.emp_code])) return false; if (q && [u.name, u.emp_code, u.department, u.process].join(' ').toLowerCase().indexOf(q) === -1) return false; return true; });
+  var rows = bRows().filter(function (u) { if (only && bals[u.emp_code]) return false; if (onlyF && !isForeign(peopleMap[u.emp_code] || u)) return false; if (q && [u.name, u.emp_code, u.department, u.process].join(' ').toLowerCase().indexOf(q) === -1) return false; return true; })
+    .sort(function (a, b) { return cmpVal(bVal(a, bSortK), bVal(b, bSortK), bSortD) || String(a.emp_code).localeCompare(String(b.emp_code)); });
   var tb = document.getElementById('bTb');
   if (!rows.length) { tb.innerHTML = '<tr><td colspan="13" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
   tb.innerHTML = rows.map(function (u) { var b = bals[u.emp_code];
-    if (!b) return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + visaCell(peopleMap[u.emp_code]) + '</td><td>' + esc(u.hire_date || '') + '</td><td colspan="7" class="faint">' + bYearV + '년 장부 없음 — 일괄 부여 또는 [부여]</td><td>' + (canEdit ? '<button type="button" class="mini go" onclick="openBmo(\'' + esc(u.emp_code) + '\')">부여</button>' : '') + '</td></tr>';
+    if (!b) return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + visaCell(peopleMap[u.emp_code] || u) + '</td><td>' + esc(u.hire_date || '') + '</td><td colspan="7" class="faint">' + bYearV + '년 장부 없음 — 일괄 부여 또는 [부여]</td><td>' + (canEdit ? '<button type="button" class="mini go" onclick="openBmo(\'' + esc(u.emp_code) + '\')">부여</button>' : '') + '</td></tr>';
     var rem = remainOf(b), cap = Number(b.payable_cap), pay = Math.max(0, Math.min(rem, cap)), lapse = Math.max(0, Math.round((rem - pay) * 10) / 10);
-    return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + visaCell(peopleMap[u.emp_code]) + '</td><td>' + esc(u.hire_date || '') + '</td><td style="text-align:right">' + esc(b.granted) + '</td><td style="text-align:right">' + (Number(b.adjusted) ? esc(b.adjusted) : '') + '</td><td style="text-align:right">' + esc(b.used) + '</td><td style="text-align:right;font-weight:700' + (rem < 0 ? ';color:#b91c1c' : '') + '">' + rem + '</td><td style="text-align:right">' + pay + ' <span class="faint">/ ' + cap + '</span></td><td style="text-align:right">' + (lapse ? lapse : '') + '</td><td class="sm">' + esc(b.memo || '') + (b.updated_by ? ' <span class="faint">' + esc(b.updated_by) + ' ' + esc(mdShort(localYmd(b.updated_at))) + '</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openBmo(\'' + esc(u.emp_code) + '\')">조정</button>' : '') + '</td></tr>'; }).join('');
+    return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + visaCell(peopleMap[u.emp_code] || u) + '</td><td>' + esc(u.hire_date || '') + '</td><td style="text-align:right">' + esc(b.granted) + '</td><td style="text-align:right">' + (Number(b.adjusted) ? esc(b.adjusted) : '') + '</td><td style="text-align:right">' + esc(b.used) + '</td><td style="text-align:right;font-weight:700' + (rem < 0 ? ';color:#b91c1c' : '') + '">' + rem + '</td><td style="text-align:right">' + pay + ' <span class="faint">/ ' + cap + '</span></td><td style="text-align:right">' + (lapse ? lapse : '') + '</td><td class="sm">' + esc(b.memo || '') + (b.updated_by ? ' <span class="faint">' + esc(b.updated_by) + ' ' + esc(mdShort(localYmd(b.updated_at))) + '</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openBmo(\'' + esc(u.emp_code) + '\')">조정</button>' : '') + '</td></tr>'; }).join('');
 }
 function openBmo(code) {
   var u = userOf(code); if (!u) return; var b = bals[code]; bEditing = code;
@@ -709,12 +714,14 @@ document.addEventListener('keydown', function (e) {
 var SU = 'https://vpaixxlhzkwtgcllimvn.supabase.co', FUNCTIONS_URL = SU + '/functions/v1/user-admin';   // users.html 과 같은 Edge Function (계정 생성·비밀번호 초기화)
 var people = [], peopleMap = {}, pmEditing = null, busyP = false, peopleFallback = false;
 var TYPE_KO = { worker: '현장', portal: '사무실', admin: '관리자', super: '슈퍼' };
-function isForeign(p) { return !!(p && ((p.nationality && p.nationality !== '한국') || p.visa_type)); }
+function isKoreanName(n) { return /^[가-힣\s·]+$/.test(String(n || '').trim()); }
+function natOf(p) { return p ? (p.nationality || (isKoreanName(p.name) ? '한국' : null)) : null; }   // 12/18 사장님: 한글 이름은 국적 '한국' 자동(미입력이면)
+function isForeign(p) { return !!(p && ((natOf(p) && natOf(p) !== '한국') || p.visa_type)); }
 function visaDays(p) { if (!p || !p.visa_expiry) return null; var d = parseYmd(p.visa_expiry); if (!d) return null; var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 86400000); }
 function visaCell(p, noNat) {
   if (!p) return '<span class="faint">-</span>';
-  if (!isForeign(p)) return p.nationality ? '<span class="chip kr">내국인</span>' : '<span class="faint">국적 미입력</span>';
-  var h = (p.nationality && !noNat ? esc(p.nationality) + ' ' : '') + (p.visa_type ? '<span class="chip n">' + esc(p.visa_type.split(' ')[0]) + '</span> ' : '');
+  if (!isForeign(p)) return natOf(p) ? '<span class="chip kr">내국인</span>' : '<span class="faint">국적 미입력</span>';
+  var h = (natOf(p) && !noNat ? esc(natOf(p)) + ' ' : '') + (p.visa_type ? '<span class="chip n">' + esc(p.visa_type.split(' ')[0]) + '</span> ' : '');
   var dd = visaDays(p);
   if (dd !== null) h += esc(p.visa_expiry) + ' <span class="chip ' + (dd < 0 ? 'bad' : dd <= 30 ? 'bad' : dd <= 60 ? 'warn' : 'ok') + '">' + (dd < 0 ? '만료' : 'D-' + dd) + '</span>';
   else h += '<span class="faint">만기 미입력</span>';
@@ -739,21 +746,27 @@ async function loadPeople(quiet) {
   renderPeopleSum(); renderPeople();
 }
 function renderPeopleSum() {
-  var act = people.filter(function (p) { return p.active; }), f = act.filter(isForeign), nats = {}; f.forEach(function (p) { if (p.nationality) nats[p.nationality] = 1; });
+  var act = people.filter(function (p) { return p.active; }), f = act.filter(isForeign), nats = {}; f.forEach(function (p) { if (natOf(p)) nats[natOf(p)] = 1; });
   var v60 = act.filter(function (p) { var d = visaDays(p); return d !== null && d <= 60; }), v30 = act.filter(function (p) { var d = visaDays(p); return d !== null && d <= 30; });
-  var noAcct = peopleFallback ? 0 : act.filter(function (p) { return !p.auth_user_id; }).length, noNat = act.filter(function (p) { return !p.nationality; }).length;
+  var noAcct = peopleFallback ? 0 : act.filter(function (p) { return !p.auth_user_id; }).length, noNat = act.filter(function (p) { return !natOf(p); }).length;
   document.getElementById('pSum').innerHTML = [['재직 인원', act.length + '<small> 명</small>', ''], ['외국인', f.length + '<small> 명' + (Object.keys(nats).length ? ' · ' + Object.keys(nats).length + '개국' : '') + '</small>', ''], ['체류 만기 60일 안', v60.length + '<small> 명</small>', 'color:#b45309'], ['체류 만기 30일 안', v30.length + '<small> 명' + (v30.length ? ' · ' + esc(v30.slice(0, 2).map(function (p) { return p.name + ' ' + mdShort(p.visa_expiry); }).join(' · ')) : '') + '</small>', 'color:#b91c1c'], ['국적 미입력', noNat + '<small> 명</small>' + (noAcct ? ' <small>· 계정 없음 ' + noAcct + '</small>' : ''), '']]
     .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
 }
+var pSortK = 'emp_code', pSortD = 1, bSortK = 'emp_code', bSortD = 1;   // 12/18 사장님: 머리 정렬, 기본 입사코드
+function sortInd(tableSel, k, d) { document.querySelectorAll(tableSel + ' th.sortable').forEach(function (th) { var on = th.getAttribute('data-k') === k; th.classList.toggle('sorted', on); th.querySelector('.sort-ind').textContent = on ? (d > 0 ? '▲' : '▼') : '⇅'; }); }
+function cmpVal(a, b, d) { if (a == null || a === '') return (b == null || b === '') ? 0 : 1; if (b == null || b === '') return -1; if (typeof a === 'number' && typeof b === 'number') return (a - b) * d; return String(a).localeCompare(String(b), 'ko') * d; }
+function pSort(k) { if (pSortK === k) pSortD = -pSortD; else { pSortK = k; pSortD = 1; } renderPeople(); }
+function pVal(p, k) { if (k === 'org') return p.department || p.process || ''; if (k === 'active') return p.active ? 1 : 0; if (k === 'nationality') return natOf(p) || ''; if (k === 'role_title') return (p.role_title || '') + ((p.cc_kinds || []).length ? ' 참조' : ''); if (k === 'visa_expiry') return p.visa_expiry || ''; return p[k]; }
 function renderPeople() {
+  sortInd('#panelPeople', pSortK, pSortD);
   var q = (document.getElementById('pQ').value || '').trim().toLowerCase(), ty = document.getElementById('pType').value, dp = document.getElementById('pDept').value, nat = document.getElementById('pNat').value, onlyA = document.getElementById('pActive').checked, onlyV = document.getElementById('pVisa').checked;
   var rows = people.filter(function (p) {
     if (onlyA && !p.active) return false; if (ty && p.user_type !== ty) return false; if (dp && (p.department || p.process) !== dp) return false;
-    if (nat === 'foreign' && !isForeign(p)) return false; if (nat === 'kr' && (isForeign(p) || !p.nationality)) return false; if (nat === 'none' && p.nationality) return false;
+    if (nat === 'foreign' && !isForeign(p)) return false; if (nat === 'kr' && (isForeign(p) || !natOf(p))) return false; if (nat === 'none' && natOf(p)) return false;
     if (onlyV) { var d = visaDays(p); if (d === null || d > 60) return false; }
-    if (q && [p.name, p.emp_code, p.department, p.process, p.nationality, p.worker_name_local].join(' ').toLowerCase().indexOf(q) === -1) return false;
+    if (q && [p.name, p.emp_code, p.department, p.process, natOf(p), p.worker_name_local].join(' ').toLowerCase().indexOf(q) === -1) return false;
     return true;
-  });
+  }).sort(function (a, b) { return cmpVal(pVal(a, pSortK), pVal(b, pSortK), pSortD) || String(a.emp_code).localeCompare(String(b.emp_code)); });
   var tb = document.getElementById('pTb');
   if (!rows.length) { tb.innerHTML = '<tr><td colspan="10" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
   tb.innerHTML = rows.map(function (p) {
@@ -762,7 +775,7 @@ function renderPeople() {
     var acct = (!peopleFallback && !p.auth_user_id) ? '<span class="chip n">계정 없음</span>' : p.active ? '<span class="chip ok">활성</span>' : '<span class="chip bad">비활성</span>';
     if (!peopleFallback && p.auth_user_id && !p.password_changed) acct += ' <span class="faint">초기 비번</span>';
     return '<tr' + (p.active ? '' : ' style="opacity:.55"') + '><td>' + esc(p.emp_code) + '</td><td><strong>' + esc(p.name) + '</strong>' + (p.worker_name_local ? ' <span class="faint">' + esc(p.worker_name_local) + '</span>' : '') + '</td><td>' + esc(TYPE_KO[p.user_type] || p.user_type) + '</td><td>' + esc(p.department || p.process || '-') + (p.job_position ? ' <span class="scope">' + esc(p.job_position) + '</span>' : '') + (p.worker_process && p.worker_process !== p.process ? ' <span class="faint">일지 ' + esc(p.worker_process) + '</span>' : '') + '</td>'
-      + '<td>' + (p.nationality ? esc(p.nationality) : '<span class="faint">-</span>') + '</td><td>' + visaCell(p, true) + '</td><td>' + esc(p.hire_date || '') + '</td><td>' + role + '</td><td>' + acct + '</td><td><button type="button" class="mini go" onclick="openPmo(\'' + esc(p.emp_code) + '\')">열기</button></td></tr>';
+      + '<td>' + (natOf(p) ? esc(natOf(p)) + (p.nationality ? '' : ' <span class="faint" title="한글 이름이라 자동">자동</span>') : '<span class="faint">-</span>') + '</td><td>' + visaCell(p, true) + '</td><td>' + esc(p.hire_date || '') + '</td><td>' + role + '</td><td>' + acct + '</td><td><button type="button" class="mini go" onclick="openPmo(\'' + esc(p.emp_code) + '\')">수정</button></td></tr>';
   }).join('');
 }
 function exportPeople() {
@@ -784,8 +797,8 @@ function openPmo(code, sec) {
   document.getElementById('pmWLocal').value = p.worker_name_local || '';
   document.getElementById('pmWSync').textContent = p.worker_id ? '작업일지 작업자 연결됨 (workers #' + p.worker_id + ' · ' + (p.worker_process || '') + (p.worker_active === false ? ' · 비활성' : '') + ')' : (p.user_type === 'worker' ? '작업일지 작업자 행이 아직 없어요 — 저장하면 위 공정으로 만들어집니다' : '사무실 직원은 작업자 목록에 올리지 않습니다 (필요하면 위 공정 선택)');
   document.getElementById('pmHire').value = p.hire_date || ''; document.getElementById('pmHire').classList.remove('bad');
-  var natSel = document.getElementById('pmNat'), natEtc = document.getElementById('pmNatEtc'); var known = Array.prototype.some.call(natSel.options, function (o) { return o.value === (p.nationality || ''); });
-  natSel.value = known ? (p.nationality || '') : '__etc'; natEtc.style.display = natSel.value === '__etc' ? '' : 'none'; natEtc.value = known ? '' : (p.nationality || '');
+  var natSel = document.getElementById('pmNat'), natEtc = document.getElementById('pmNatEtc'), natV = natOf(p) || ''; var known = Array.prototype.some.call(natSel.options, function (o) { return o.value === natV; });
+  natSel.value = known ? natV : '__etc'; natEtc.style.display = natSel.value === '__etc' ? '' : 'none'; natEtc.value = known ? '' : natV;
   var vs = document.getElementById('pmVisa'); var vk = Array.prototype.some.call(vs.options, function (o) { return o.value === (p.visa_type || ''); }); vs.value = vk ? (p.visa_type || '') : '기타';
   document.getElementById('pmVisaExp').value = p.visa_expiry || ''; document.getElementById('pmVisaExp').classList.remove('bad');
   document.getElementById('pmFid').value = p.foreign_id_tail || ''; document.getElementById('pmPhone').value = p.phone || ''; document.getElementById('pmEmg').value = p.emergency_contact || ''; document.getElementById('pmMemo').value = p.hr_memo || '';
