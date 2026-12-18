@@ -86,7 +86,30 @@
 .fg textarea { height:64px; padding:8px 12px; }
 .mo-act .go.danger { background:#b91c1c; border-color:#b91c1c; }
 .up { display:inline-block; } .up input[type=file] { display:none; }
-@media(max-width:768px){ .flowline, .row2 { grid-template-columns:1fr; } }
+/* 플랜 B 인원 탭 (12/18) */
+.chip { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+.chip.ok { background:#dcfce7; color:#15803d; } .chip.warn { background:#fef3c7; color:#92400e; } .chip.bad { background:#fee2e2; color:#b91c1c; } .chip.n { background:#f1f5f9; color:#475569; } .chip.kr { background:#eef2ff; color:#243bb2; }
+.mo-box.person { width:860px; padding:0; overflow:hidden; display:flex; flex-direction:column; max-height:92vh; }
+.pm-head { padding:16px 22px 12px; border-bottom:1px solid var(--c-line); display:flex; align-items:center; gap:12px; flex:0 0 auto; }
+.pm-head .av { width:44px; height:44px; border-radius:50%; background:var(--c-navy); color:#fff; font-weight:800; display:inline-flex; align-items:center; justify-content:center; font-size:16px; flex:0 0 auto; }
+.pm-head h3 { margin:0; } .pm-head .sub { margin:2px 0 0; }
+.pm-body { display:grid; grid-template-columns:180px 1fr; flex:1 1 auto; min-height:0; overflow:hidden; }
+.pm-nav { background:#f8fafc; border-right:1px solid var(--c-line); padding:10px; }
+.pm-nav div { padding:10px 12px; border-radius:9px; font-size:13.5px; font-weight:600; color:#475569; cursor:pointer; margin-bottom:2px; border:1px solid transparent; }
+.pm-nav div.on { background:#fff; color:var(--c-navy); border-color:var(--c-line); }
+.pm-nav div small { display:block; font-size:11px; color:#94a3b8; font-weight:500; margin-top:2px; }
+.pm-sec { padding:16px 22px; overflow-y:auto; display:none; } .pm-sec.on { display:block; }
+.pm-sec h4 { font-size:13px; color:var(--c-ink); margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+.pm-foot { padding:12px 22px; border-top:1px solid var(--c-line); display:flex; justify-content:space-between; align-items:center; gap:8px; flex:0 0 auto; }
+.pm-foot .r { display:flex; gap:8px; }
+.pm-foot button { height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155; }
+.pm-foot .go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; } .pm-foot button:disabled { opacity:.6; cursor:wait; }
+.pm-foot .key { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:800; background:rgba(0,0,0,.08); vertical-align:1px; } .pm-foot .go .key { background:rgba(255,255,255,.25); }
+.note { background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:12px; }
+.sync { background:#f8fafc; border:1px dashed var(--c-line); border-radius:10px; padding:8px 12px; font-size:12px; color:#64748b; margin-top:6px; }
+.fg select { width:100%; min-width:0; }
+.acct-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+@media(max-width:768px){ .flowline, .row2 { grid-template-columns:1fr; } .pm-body { grid-template-columns:1fr; } .pm-nav { display:flex; overflow-x:auto; } }
 </style>
 </head>
 <body>
@@ -98,7 +121,7 @@
   <div class="header-row">
     <div>
       <h1>인사관리</h1>
-      <div class="sub">휴가 신청 전체 · 연차 관리(부여·조정·연말 집계) · 증명서 발급 · 조직·결재 역할 — 경영지원·대표</div>
+      <div class="sub">인원(계정·소속·인사·역할 한 화면) · 휴가 신청 전체 · 연차 관리 · 증명서 발급 · 조직·결재 역할 — 경영지원·대표</div>
     </div>
     <div class="header-actions"><a href="finance_admin.html">회계지원</a><a href="approvals.html">결재·보고함</a><a href="users.html">사용자 관리</a></div>
   </div>
@@ -109,14 +132,37 @@
 
   <div id="app" class="hidden">
     <div class="tabs">
-      <div class="tab active" data-t="leave" onclick="setTab('leave')">휴가 신청 전체</div>
+      <div class="tab active" data-t="people" onclick="setTab('people')">인원<span class="soon" style="color:#243bb2">NEW</span></div>
+      <div class="tab" data-t="leave" onclick="setTab('leave')">휴가 신청 전체</div>
       <div class="tab" data-t="balance" onclick="setTab('balance')">연차 관리</div>
       <div class="tab" data-t="cert" onclick="setTab('cert')">증명서 발급<span class="soon" id="nCert"></span></div>
       <div class="tab" data-t="roles" onclick="setTab('roles')">조직·결재 역할</div>
     </div>
 
+    <!-- 인원 (플랜 B 묶음 ①, 12/18) -->
+    <div class="panel" id="panelPeople">
+      <div class="sum" id="pSum"></div>
+      <div class="note">여기서 저장하면 로그인 계정(users)·작업일지 작업자(workers)·인사 정보(hr_profiles)가 한 번에 맞춰집니다. 비자·체류 정보는 경영지원·대표만 봅니다. 사용자 관리·작업자 기준정보 페이지는 다음 묶음에서 이 탭으로 합쳐집니다.</div>
+      <div class="tools">
+        <input type="text" id="pQ" placeholder="이름 · 입사코드 · 부서/공정 · 국적" oninput="renderPeople()">
+        <select id="pType" onchange="renderPeople()"><option value="">구분 전체</option><option value="worker">현장</option><option value="portal">사무실</option><option value="admin">관리자</option></select>
+        <select id="pDept" onchange="renderPeople()"><option value="">부서/공정 전체</option></select>
+        <select id="pNat" onchange="renderPeople()"><option value="">국적 전체</option><option value="foreign">외국인만</option><option value="kr">내국인만</option><option value="none">국적 미입력</option></select>
+        <label><input type="checkbox" id="pActive" checked onchange="renderPeople()"> 재직만</label>
+        <label><input type="checkbox" id="pVisa" onchange="renderPeople()"> 체류 만기 60일 안만</label>
+        <span style="flex:1"></span>
+        <button type="button" class="btn-secondary" id="btnNewPerson" onclick="openNewPerson()">＋ 인원 등록</button>
+        <a class="btn-secondary" href="users.html" style="text-decoration:none">📤 엑셀 일괄 등록</a>
+        <button type="button" class="btn-excel" onclick="exportPeople()">📥 엑셀</button>
+      </div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th>입사코드</th><th>이름</th><th>구분</th><th>부서 / 공정</th><th>국적</th><th>비자 · 체류 만기</th><th>입사일</th><th>결재 역할 · 참조</th><th>계정</th><th></th></tr></thead>
+        <tbody id="pTb"><tr><td colspan="10" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+
     <!-- 휴가 신청 전체 (P1-d) -->
-    <div class="panel" id="panelLeave">
+    <div class="panel" id="panelLeave" style="display:none">
       <div class="sum" id="lvSum"></div>
       <div class="tools">
         <span class="datef"><input type="text" id="lvFrom" maxlength="10" placeholder="연도-월-일" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1"></span><span style="color:#aaa">~</span>
@@ -142,6 +188,7 @@
         <select id="bYear" onchange="loadBalance()"></select>
         <input type="text" id="bQ" placeholder="이름 · 입사코드 · 부서/공정" oninput="renderBalance()">
         <label><input type="checkbox" id="bOnlyMissing" onchange="renderBalance()"> 장부 없는 사람만</label>
+        <label><input type="checkbox" id="bOnlyForeign" onchange="renderBalance()"> 외국인만</label>
         <span style="flex:1"></span>
         <button type="button" class="btn-secondary" id="btnGrant" onclick="grantAll()">1/1 일괄 부여</button>
         <span class="up"><label class="btn-secondary" for="bUpload" style="cursor:pointer">📤 엑셀 올리기(초기값)</label><input type="file" id="bUpload" accept=".xlsx,.xls,.csv" onchange="uploadBalance(this)"></span>
@@ -149,7 +196,7 @@
       </div>
       <div class="faint" style="margin-bottom:10px">부여 규칙(확정 F·G): 1/1 일괄 — 근속 1년↑ 15일 + 3년차부터 2년마다 1일(최대 25) · 입사 첫 해는 남은 달 비례 · 이월 없음 · 연말 수당 인정은 부여의 20%까지(연차사용촉진제), 나머지는 소멸 · 사용은 승인된 연차·반차가 자동 가산 · 엑셀 올리기: 열 이름 <b>입사코드 · 부여 · 조정 · 메모</b></div>
       <div class="data-card"><div style="overflow-x:auto"><table>
-        <thead><tr><th>입사코드</th><th>이름</th><th>부서 / 공정</th><th>입사일</th><th style="text-align:right">부여</th><th style="text-align:right">조정</th><th style="text-align:right">사용</th><th style="text-align:right">잔여</th><th style="text-align:right">수당 인정(20%)</th><th style="text-align:right">소멸 예정</th><th>메모</th><th></th></tr></thead>
+        <thead><tr><th>입사코드</th><th>이름</th><th>부서 / 공정</th><th>국적 · 비자 · 체류 만기</th><th>입사일</th><th style="text-align:right">부여</th><th style="text-align:right">조정</th><th style="text-align:right">사용</th><th style="text-align:right">잔여</th><th style="text-align:right">수당 인정(20%)</th><th style="text-align:right">소멸 예정</th><th>메모</th><th></th></tr></thead>
         <tbody id="bTb"><tr><td colspan="12" class="empty-msg">불러오는 중…</td></tr></tbody>
       </table></div></div>
     </div>
@@ -243,6 +290,92 @@
     <div class="mo-act"><div class="faint">승인된 휴가를 취소하면 사용 연차가 되돌아옵니다</div><div class="r"><button type="button" onclick="closeCmo()">닫기 <span class="key">Esc</span></button><button type="button" class="go danger" id="btnCancel" onclick="doCancel()">취소 처리 <span class="key">F8</span></button></div></div>
   </div>
 </div>
+<!-- 사람 상세 (플랜 B) -->
+<div class="mo" id="pmo">
+  <div class="mo-box person">
+    <div class="pm-head"><span class="av" id="pmAv">?</span><div><h3 id="pmName">-</h3><div class="sub" id="pmSub"></div></div><span style="margin-left:auto" id="pmBadge"></span></div>
+    <div class="pm-body">
+      <div class="pm-nav">
+        <div class="on" data-s="acct" onclick="pmSec('acct')">① 계정<small>유형 · 상태 · 비밀번호</small></div>
+        <div data-s="org" onclick="pmSec('org')">② 소속<small>부서/공정 · 작업일지 공정</small></div>
+        <div data-s="hr" onclick="pmSec('hr')">③ 인사<small>입사일 · 국적 · 비자 · 연락처</small></div>
+        <div data-s="role" onclick="pmSec('role')">④ 결재 역할<small>역할 · 담당 범위 · 참조</small></div>
+        <div onclick="closePmo();setTab('balance')">연차 장부 →<small>연차 관리 탭으로</small></div>
+      </div>
+      <div class="pm-sec on" data-s="acct">
+        <h4>① 계정 <span class="chip n">로그인 계정</span></h4>
+        <div class="row2">
+          <div class="fg"><label>구분(유형)</label><select id="pmType" disabled><option value="worker">현장(작업자)</option><option value="portal">사무실</option><option value="admin">관리자</option><option value="super">슈퍼관리자</option></select><div class="hint">유형 변경은 사용자 관리에서(다음 묶음에 옮김)</div></div>
+          <div class="fg"><label>재직 상태</label><select id="pmActive"><option value="true">재직 (계정 활성)</option><option value="false">퇴직·비활성 (로그인 차단, 작업자 목록에서도 숨김)</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>통합 작업일지 사용</label><select id="pmUnified"><option value="false">아니오</option><option value="true">예</option></select></div>
+          <div class="fg"><label>비밀번호</label><div class="acct-row"><span class="sm" id="pmPwd"></span><button type="button" class="mini" onclick="resetPwd()">비밀번호 초기화 (입사코드로)</button></div></div>
+        </div>
+        <div class="faint" id="pmCreated"></div>
+      </div>
+      <div class="pm-sec" data-s="org">
+        <h4>② 소속</h4>
+        <div class="row2">
+          <div class="fg"><label>이름</label><input type="text" id="pmNameIn"></div>
+          <div class="fg"><label>직책</label><input type="text" id="pmPos" placeholder="예: 팀장 · 반장"></div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>부서 (사무실)</label><select id="pmDept"><option value="">(없음)</option></select></div>
+          <div class="fg"><label>공정 (현장)</label><select id="pmProc"><option value="">(없음)</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>작업일지 작업자 — 공정</label><select id="pmWProc"><option value="">(작업자 목록에 안 올림)</option></select><div class="hint">현장 작업자는 공정과 같게 두면 됩니다 · 작업일지 드롭다운에 이 공정으로 나옵니다</div></div>
+          <div class="fg"><label>한국어명 (외국인 작업자)</label><input type="text" id="pmWLocal" placeholder="예: 제이마"></div>
+        </div>
+        <div class="sync" id="pmWSync"></div>
+      </div>
+      <div class="pm-sec" data-s="hr">
+        <h4>③ 인사 <span class="chip n">경영지원·대표만 보고 고칩니다</span></h4>
+        <div class="row2">
+          <div class="fg"><label>입사일 (연차 부여 계산)</label><div class="datef"><input type="text" id="pmHire" inputmode="numeric" maxlength="10" placeholder="연도-월-일 (숫자 8자리)" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1" min="1980-01-01" max="2099-12-31"></div></div>
+          <div class="fg"><label>국적</label><select id="pmNat"><option value="">(미입력)</option><option>한국</option><option>필리핀</option><option>베트남</option><option>인도네시아</option><option>방글라데시</option><option>네팔</option><option>캄보디아</option><option>스리랑카</option><option>미얀마</option><option>우즈베키스탄</option><option>태국</option><option>중국</option><option value="__etc">기타(직접 입력)</option></select><input type="text" id="pmNatEtc" placeholder="국적 입력" style="display:none;margin-top:6px"></div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>비자 종류</label><select id="pmVisa"><option value="">(내국인 · 해당 없음)</option><option>E-9 (비전문취업)</option><option>E-7-4 (숙련기능)</option><option>E-7</option><option>F-2</option><option>F-4</option><option>F-5</option><option>F-6</option><option>H-2</option><option>D-2</option><option>기타</option></select></div>
+          <div class="fg"><label>체류 만기일</label><div class="datef"><input type="text" id="pmVisaExp" inputmode="numeric" maxlength="10" placeholder="연도-월-일 (숫자 8자리)" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1" min="2000-01-01" max="2099-12-31"></div><div class="hint">60일 전 노랑 · 30일 전 빨강 · 홈 "지금 처리할 것"에 경영지원·대표만 알림</div></div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>외국인등록번호 뒷자리 (선택)</label><input type="text" id="pmFid" maxlength="7" placeholder="7자리"></div>
+          <div class="fg"><label>연락처</label><input type="text" id="pmPhone" placeholder="010-0000-0000"></div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>비상연락처 (본국·국내)</label><input type="text" id="pmEmg" placeholder="이름 · 전화"></div>
+          <div class="fg"><label>기숙사 · 메모</label><input type="text" id="pmMemo"></div>
+        </div>
+        <div class="faint" id="pmHrUpd"></div>
+      </div>
+      <div class="pm-sec" data-s="role">
+        <h4>④ 결재 역할</h4>
+        <div id="pmRoleSum" class="preview" style="margin:0 0 10px"></div>
+        <button type="button" class="btn-secondary" onclick="var c=pmEditing;closePmo();openMo(c)">역할 지정 창 열기</button>
+        <button type="button" class="btn-secondary" onclick="showLineOf(pmEditing)">결재선 보기</button>
+      </div>
+    </div>
+    <div class="pm-foot"><span class="faint" id="pmFootNote"></span><div class="r"><button type="button" onclick="closePmo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnPmSave" onclick="savePerson()">저장 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
+<!-- 인원 등록 (계정 생성 — users.html 과 같은 Edge Function) -->
+<div class="mo" id="nmo">
+  <div class="mo-box" style="width:520px">
+    <h3>인원 등록</h3>
+    <div class="sub">로그인 계정을 만듭니다 — 초기 비밀번호는 입사코드, 첫 로그인 때 변경. 만든 뒤 상세 창에서 소속·인사 정보를 채웁니다.</div>
+    <div class="row2">
+      <div class="fg"><label>입사코드 *</label><input type="text" id="nCode" inputmode="numeric" maxlength="8" placeholder="숫자 8자리 (YYMMDD+01~)"></div>
+      <div class="fg"><label>이름 *</label><input type="text" id="nName" placeholder="여권·주민등록 기준"></div>
+    </div>
+    <div class="row2">
+      <div class="fg"><label>구분</label><select id="nType" onchange="nTypeChange()"><option value="worker">현장(작업자)</option><option value="admin">사무실·관리자</option></select></div>
+      <div class="fg"><label id="nOrgLbl">공정</label><select id="nOrg"></select></div>
+    </div>
+    <div class="mo-act"><div class="faint">비자·국적 등은 등록 뒤 ③인사에서</div><div class="r"><button type="button" onclick="closeNmo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnNSave" onclick="createPerson()">계정 생성 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -270,7 +403,8 @@ function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function
   var t0 = new Date(); document.getElementById('lvFrom').value = ymd(new Date(t0.getFullYear(), t0.getMonth() - 1, 1)); document.getElementById('lvTo').value = ymd(new Date(t0.getFullYear(), t0.getMonth() + 2, 0));
   var ys = document.getElementById('bYear'); for (var y = t0.getFullYear() + 1; y >= t0.getFullYear() - 2; y--) ys.innerHTML += '<option value="' + y + '"' + (y === t0.getFullYear() ? ' selected' : '') + '>' + y + '년</option>';
   await load();            // 사용자·역할 목록(모든 탭이 씀)
-  loaded.leave = true; await loadLeave(); loadCert();
+  if (canEdit) { loaded.people = true; await loadPeople(); } else { setTab('leave'); }   // 참조자(보기만)는 인원 탭 대신 휴가 전체부터
+  loadCert();
 })();
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -354,6 +488,7 @@ var bals = {}, bYearV = null, bEditing = null, busyB = false;
 function remainOf(b) { return Math.round((Number(b.granted) + Number(b.carried) + Number(b.adjusted) - Number(b.used)) * 10) / 10; }
 async function loadBalance() {
   bYearV = Number(document.getElementById('bYear').value);
+  if (canEdit && !Object.keys(peopleMap).length) await loadPeople(true);
   var r = await db.from('leave_balances').select('*').eq('year', bYearV).limit(2000);
   if (r.error) { showToast('연차 장부 조회 오류: ' + r.error.message, 'error'); return; }
   bals = {}; (r.data || []).forEach(function (b) { bals[b.emp_code] = b; });
@@ -363,18 +498,20 @@ function bRows() { return users.filter(function (u) { return u.active && u.user_
 function renderBalanceSum() {
   var c = { n: 0, g: 0, u: 0, r: 0, cap: 0, miss: 0 };
   bRows().forEach(function (u) { var b = bals[u.emp_code]; if (!b) { c.miss++; return; } c.n++; c.g += Number(b.granted); c.u += Number(b.used); var rem = remainOf(b); c.r += rem; c.cap += Math.max(0, Math.min(rem, Number(b.payable_cap))); });
-  document.getElementById('bSum').innerHTML = [['장부 있음', c.n + '<small> 명</small>' + (c.miss ? ' <small style="color:#b45309">· 없음 ' + c.miss + '</small>' : ''), ''], ['부여 합', c.g + '<small> 일</small>', ''], ['사용 합', c.u + '<small> 일</small>', ''], ['잔여 합', (Math.round(c.r * 10) / 10) + '<small> 일</small>', 'color:#243bb2'], ['연말 수당 인정(20% 한도)', (Math.round(c.cap * 10) / 10) + '<small> 일</small>', 'color:#15803d']]
+  var vis = Object.keys(peopleMap).filter(function (k) { var p = peopleMap[k]; return p.active && visaDays(p) !== null && visaDays(p) <= 60; }).length;
+  document.getElementById('bSum').innerHTML = [['장부 있음', c.n + '<small> 명</small>' + (c.miss ? ' <small style="color:#b45309">· 없음 ' + c.miss + '</small>' : ''), ''], ['부여 합', c.g + '<small> 일</small>', ''], ['사용 합', c.u + '<small> 일</small>', ''], ['잔여 합', (Math.round(c.r * 10) / 10) + '<small> 일</small>', 'color:#243bb2'], ['연말 수당 인정(20% 한도)', (Math.round(c.cap * 10) / 10) + '<small> 일</small>', 'color:#15803d'], ['체류 만기 60일 안', vis + '<small> 명</small>', 'color:#b45309']]
     .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
 }
 function renderBalance() {
   var q = (document.getElementById('bQ').value || '').trim().toLowerCase(), only = document.getElementById('bOnlyMissing').checked;
-  var rows = bRows().filter(function (u) { if (only && bals[u.emp_code]) return false; if (q && [u.name, u.emp_code, u.department, u.process].join(' ').toLowerCase().indexOf(q) === -1) return false; return true; });
+  var onlyF = document.getElementById('bOnlyForeign').checked;
+  var rows = bRows().filter(function (u) { if (only && bals[u.emp_code]) return false; if (onlyF && !isForeign(peopleMap[u.emp_code])) return false; if (q && [u.name, u.emp_code, u.department, u.process].join(' ').toLowerCase().indexOf(q) === -1) return false; return true; });
   var tb = document.getElementById('bTb');
-  if (!rows.length) { tb.innerHTML = '<tr><td colspan="12" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="13" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
   tb.innerHTML = rows.map(function (u) { var b = bals[u.emp_code];
-    if (!b) return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + esc(u.hire_date || '') + '</td><td colspan="7" class="faint">' + bYearV + '년 장부 없음 — 일괄 부여 또는 [부여]</td><td>' + (canEdit ? '<button type="button" class="mini go" onclick="openBmo(\'' + esc(u.emp_code) + '\')">부여</button>' : '') + '</td></tr>';
+    if (!b) return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + visaCell(peopleMap[u.emp_code]) + '</td><td>' + esc(u.hire_date || '') + '</td><td colspan="7" class="faint">' + bYearV + '년 장부 없음 — 일괄 부여 또는 [부여]</td><td>' + (canEdit ? '<button type="button" class="mini go" onclick="openBmo(\'' + esc(u.emp_code) + '\')">부여</button>' : '') + '</td></tr>';
     var rem = remainOf(b), cap = Number(b.payable_cap), pay = Math.max(0, Math.min(rem, cap)), lapse = Math.max(0, Math.round((rem - pay) * 10) / 10);
-    return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + esc(u.hire_date || '') + '</td><td style="text-align:right">' + esc(b.granted) + '</td><td style="text-align:right">' + (Number(b.adjusted) ? esc(b.adjusted) : '') + '</td><td style="text-align:right">' + esc(b.used) + '</td><td style="text-align:right;font-weight:700' + (rem < 0 ? ';color:#b91c1c' : '') + '">' + rem + '</td><td style="text-align:right">' + pay + ' <span class="faint">/ ' + cap + '</span></td><td style="text-align:right">' + (lapse ? lapse : '') + '</td><td class="sm">' + esc(b.memo || '') + (b.updated_by ? ' <span class="faint">' + esc(b.updated_by) + ' ' + esc(mdShort(localYmd(b.updated_at))) + '</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openBmo(\'' + esc(u.emp_code) + '\')">조정</button>' : '') + '</td></tr>'; }).join('');
+    return '<tr><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong></td><td>' + esc(u.department || u.process || '-') + '</td><td>' + visaCell(peopleMap[u.emp_code]) + '</td><td>' + esc(u.hire_date || '') + '</td><td style="text-align:right">' + esc(b.granted) + '</td><td style="text-align:right">' + (Number(b.adjusted) ? esc(b.adjusted) : '') + '</td><td style="text-align:right">' + esc(b.used) + '</td><td style="text-align:right;font-weight:700' + (rem < 0 ? ';color:#b91c1c' : '') + '">' + rem + '</td><td style="text-align:right">' + pay + ' <span class="faint">/ ' + cap + '</span></td><td style="text-align:right">' + (lapse ? lapse : '') + '</td><td class="sm">' + esc(b.memo || '') + (b.updated_by ? ' <span class="faint">' + esc(b.updated_by) + ' ' + esc(mdShort(localYmd(b.updated_at))) + '</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openBmo(\'' + esc(u.emp_code) + '\')">조정</button>' : '') + '</td></tr>'; }).join('');
 }
 function openBmo(code) {
   var u = userOf(code); if (!u) return; var b = bals[code]; bEditing = code;
@@ -460,13 +597,13 @@ async function load() {
   renderSum(); render();
 }
 
-var curTab = 'leave', loaded = {};
+var curTab = 'people', loaded = {};
 function setTab(t) {
   curTab = t;
   document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-t') === t); });
-  ['panelLeave','panelBalance','panelCert','panelRoles'].forEach(function (id) { document.getElementById(id).style.display = 'none'; });
-  document.getElementById({ leave: 'panelLeave', balance: 'panelBalance', cert: 'panelCert', roles: 'panelRoles' }[t]).style.display = '';
-  if (!loaded[t]) { loaded[t] = true; if (t === 'leave') loadLeave(); else if (t === 'balance') loadBalance(); else if (t === 'cert') loadCert(); }
+  ['panelPeople','panelLeave','panelBalance','panelCert','panelRoles'].forEach(function (id) { document.getElementById(id).style.display = 'none'; });
+  document.getElementById({ people: 'panelPeople', leave: 'panelLeave', balance: 'panelBalance', cert: 'panelCert', roles: 'panelRoles' }[t]).style.display = '';
+  if (!loaded[t]) { loaded[t] = true; if (t === 'people') loadPeople(); else if (t === 'leave') loadLeave(); else if (t === 'balance') loadBalance(); else if (t === 'cert') loadCert(); }
 }
 
 function scopeText(u) {
@@ -564,7 +701,148 @@ document.addEventListener('keydown', function (e) {
   if (document.getElementById('mo').classList.contains('show')) { if (isGo) { e.preventDefault(); if (!document.getElementById('btnSave').disabled) saveRole(); } else if (e.key === 'Escape') { e.preventDefault(); closeMo(); } return; }
   if (document.getElementById('bmo').classList.contains('show')) { if (isGo) { e.preventDefault(); saveBalance(); } else if (e.key === 'Escape') { e.preventDefault(); closeBmo(); } return; }
   if (document.getElementById('cmo').classList.contains('show')) { if (isGo) { e.preventDefault(); doCancel(); } else if (e.key === 'Escape') { e.preventDefault(); closeCmo(); } return; }
+  if (document.getElementById('nmo').classList.contains('show')) { if (isGo) { e.preventDefault(); createPerson(); } else if (e.key === 'Escape') { e.preventDefault(); closeNmo(); } return; }
+  if (document.getElementById('pmo').classList.contains('show')) { if (isGo) { e.preventDefault(); savePerson(); } else if (e.key === 'Escape') { e.preventDefault(); closePmo(); } return; }
 });
+
+/* ── 인원 탭 (플랜 B 묶음 ①, 12/18) ── */
+var SU = 'https://vpaixxlhzkwtgcllimvn.supabase.co', FUNCTIONS_URL = SU + '/functions/v1/user-admin';   // users.html 과 같은 Edge Function (계정 생성·비밀번호 초기화)
+var people = [], peopleMap = {}, pmEditing = null, busyP = false;
+var TYPE_KO = { worker: '현장', portal: '사무실', admin: '관리자', super: '슈퍼' };
+function isForeign(p) { return !!(p && ((p.nationality && p.nationality !== '한국') || p.visa_type)); }
+function visaDays(p) { if (!p || !p.visa_expiry) return null; var d = parseYmd(p.visa_expiry); if (!d) return null; var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 86400000); }
+function visaCell(p, noNat) {
+  if (!p) return '<span class="faint">-</span>';
+  if (!isForeign(p)) return p.nationality ? '<span class="chip kr">내국인</span>' : '<span class="faint">국적 미입력</span>';
+  var h = (p.nationality && !noNat ? esc(p.nationality) + ' ' : '') + (p.visa_type ? '<span class="chip n">' + esc(p.visa_type.split(' ')[0]) + '</span> ' : '');
+  var dd = visaDays(p);
+  if (dd !== null) h += esc(p.visa_expiry) + ' <span class="chip ' + (dd < 0 ? 'bad' : dd <= 30 ? 'bad' : dd <= 60 ? 'warn' : 'ok') + '">' + (dd < 0 ? '만료' : 'D-' + dd) + '</span>';
+  else h += '<span class="faint">만기 미입력</span>';
+  return h;
+}
+async function loadPeople(quiet) {
+  var r = await db.rpc('hkht_people_json');
+  if (r.error) {
+    var notYet = /hkht_people_json|does not exist|404|schema cache/i.test(r.error.message || '');   // DB 007 적용 전(금요일 12시 이후 DDL 금지 → 월요일 적용)
+    if (!quiet) { document.getElementById('pTb').innerHTML = '<tr><td colspan="10" class="empty-msg">' + (notYet ? '인원 탭은 DB 적용(마이그레이션 007) 뒤 열립니다 — 적용 전까지는 사용자 관리·조직·결재 역할 탭을 쓰세요' : esc(r.error.message)) + '</td></tr>'; document.getElementById('pSum').innerHTML = ''; if (!notYet) showToast('인원 조회 오류: ' + r.error.message, 'error'); }
+    return;
+  }
+  people = Array.isArray(r.data) ? r.data : []; peopleMap = {}; people.forEach(function (p) { peopleMap[p.emp_code] = p; });
+  var depts = {}; people.forEach(function (p) { var d = p.department || p.process; if (d) depts[d] = 1; });
+  var sel = document.getElementById('pDept'), cur = sel.value; sel.innerHTML = '<option value="">부서/공정 전체</option>' + Object.keys(depts).sort().map(function (d) { return '<option>' + esc(d) + '</option>'; }).join(''); sel.value = cur;
+  renderPeopleSum(); renderPeople();
+}
+function renderPeopleSum() {
+  var act = people.filter(function (p) { return p.active; }), f = act.filter(isForeign), nats = {}; f.forEach(function (p) { if (p.nationality) nats[p.nationality] = 1; });
+  var v60 = act.filter(function (p) { var d = visaDays(p); return d !== null && d <= 60; }), v30 = act.filter(function (p) { var d = visaDays(p); return d !== null && d <= 30; });
+  var noAcct = act.filter(function (p) { return !p.auth_user_id; }).length, noNat = act.filter(function (p) { return !p.nationality; }).length;
+  document.getElementById('pSum').innerHTML = [['재직 인원', act.length + '<small> 명</small>', ''], ['외국인', f.length + '<small> 명' + (Object.keys(nats).length ? ' · ' + Object.keys(nats).length + '개국' : '') + '</small>', ''], ['체류 만기 60일 안', v60.length + '<small> 명</small>', 'color:#b45309'], ['체류 만기 30일 안', v30.length + '<small> 명' + (v30.length ? ' · ' + esc(v30.slice(0, 2).map(function (p) { return p.name + ' ' + mdShort(p.visa_expiry); }).join(' · ')) : '') + '</small>', 'color:#b91c1c'], ['국적 미입력', noNat + '<small> 명</small>' + (noAcct ? ' <small>· 계정 없음 ' + noAcct + '</small>' : ''), '']]
+    .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
+}
+function renderPeople() {
+  var q = (document.getElementById('pQ').value || '').trim().toLowerCase(), ty = document.getElementById('pType').value, dp = document.getElementById('pDept').value, nat = document.getElementById('pNat').value, onlyA = document.getElementById('pActive').checked, onlyV = document.getElementById('pVisa').checked;
+  var rows = people.filter(function (p) {
+    if (onlyA && !p.active) return false; if (ty && p.user_type !== ty) return false; if (dp && (p.department || p.process) !== dp) return false;
+    if (nat === 'foreign' && !isForeign(p)) return false; if (nat === 'kr' && (isForeign(p) || !p.nationality)) return false; if (nat === 'none' && p.nationality) return false;
+    if (onlyV) { var d = visaDays(p); if (d === null || d > 60) return false; }
+    if (q && [p.name, p.emp_code, p.department, p.process, p.nationality, p.worker_name_local].join(' ').toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  var tb = document.getElementById('pTb');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="10" class="empty-msg">해당하는 사람이 없어요</td></tr>'; return; }
+  tb.innerHTML = rows.map(function (p) {
+    var role = p.role_title ? '<span class="rolepill ' + (ROLE_CLS[p.role_title] || '') + '">' + esc(p.role_title) + '</span>' : '';
+    if ((p.cc_kinds || []).length) role += ' <span class="rolepill rp-cc">참조 · ' + esc(ccText(p)) + '</span>';
+    var acct = !p.auth_user_id ? '<span class="chip n">계정 없음</span>' : p.active ? '<span class="chip ok">활성</span>' : '<span class="chip bad">비활성</span>';
+    if (p.auth_user_id && !p.password_changed) acct += ' <span class="faint">초기 비번</span>';
+    return '<tr' + (p.active ? '' : ' style="opacity:.55"') + '><td>' + esc(p.emp_code) + '</td><td><strong>' + esc(p.name) + '</strong>' + (p.worker_name_local ? ' <span class="faint">' + esc(p.worker_name_local) + '</span>' : '') + '</td><td>' + esc(TYPE_KO[p.user_type] || p.user_type) + '</td><td>' + esc(p.department || p.process || '-') + (p.job_position ? ' <span class="scope">' + esc(p.job_position) + '</span>' : '') + (p.worker_process && p.worker_process !== p.process ? ' <span class="faint">일지 ' + esc(p.worker_process) + '</span>' : '') + '</td>'
+      + '<td>' + (p.nationality ? esc(p.nationality) : '<span class="faint">-</span>') + '</td><td>' + visaCell(p, true) + '</td><td>' + esc(p.hire_date || '') + '</td><td>' + role + '</td><td>' + acct + '</td><td><button type="button" class="mini go" onclick="openPmo(\'' + esc(p.emp_code) + '\')">열기</button></td></tr>';
+  }).join('');
+}
+function exportPeople() {
+  var out = people.map(function (p) { return { '입사코드': p.emp_code, '이름': p.name, '한국어명': p.worker_name_local || '', '구분': TYPE_KO[p.user_type] || p.user_type, '부서': p.department || '', '공정': p.process || '', '직책': p.job_position || '', '재직': p.active ? '재직' : '비활성', '입사일': p.hire_date || '', '국적': p.nationality || '', '비자': p.visa_type || '', '체류만기': p.visa_expiry || '', '연락처': p.phone || '', '비상연락처': p.emergency_contact || '', '메모': p.hr_memo || '', '결재역할': p.role_title || '', '작업일지공정': p.worker_process || '' }; });
+  var ws = XLSX.utils.json_to_sheet(out), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '인원'); XLSX.writeFile(wb, '인원_' + ymd(new Date()).replace(/-/g, '') + '.xlsx');
+}
+function pmSec(s) { document.querySelectorAll('.pm-nav div[data-s]').forEach(function (d) { d.classList.toggle('on', d.getAttribute('data-s') === s); }); document.querySelectorAll('.pm-sec').forEach(function (d) { d.classList.toggle('on', d.getAttribute('data-s') === s); }); }
+function selOpts(id, list, cur, blank) { var el = document.getElementById(id); el.innerHTML = '<option value="">' + blank + '</option>' + list.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join(''); }
+function openPmo(code, sec) {
+  var p = peopleMap[code]; if (!p) return; pmEditing = code;
+  document.getElementById('pmAv').textContent = (p.name || '?').charAt(0); document.getElementById('pmName').innerHTML = esc(p.name) + (p.worker_name_local ? ' <span class="faint" style="font-weight:600">' + esc(p.worker_name_local) + '</span>' : '');
+  document.getElementById('pmSub').textContent = p.emp_code + ' · ' + (TYPE_KO[p.user_type] || '') + ' · ' + (p.department || p.process || '-') + (p.nationality ? ' · ' + p.nationality : '') + (p.hire_date ? ' · 입사 ' + p.hire_date : '');
+  var dd = visaDays(p); document.getElementById('pmBadge').innerHTML = dd === null ? '' : '<span class="chip ' + (dd <= 30 ? 'bad' : dd <= 60 ? 'warn' : 'ok') + '">체류 만기 ' + (dd < 0 ? '만료' : 'D-' + dd) + '</span>';
+  document.getElementById('pmType').value = p.user_type; document.getElementById('pmActive').value = String(!!p.active); document.getElementById('pmUnified').value = String(!!p.use_unified);
+  document.getElementById('pmPwd').textContent = !p.auth_user_id ? '로그인 계정 없음' : (p.password_changed ? '본인이 변경함' : '초기 비밀번호(입사코드) 상태');
+  document.getElementById('pmCreated').textContent = p.created_at ? '등록 ' + String(p.created_at).slice(0, 10) : '';
+  document.getElementById('pmNameIn').value = p.name || ''; document.getElementById('pmPos').value = p.job_position || '';
+  selOpts('pmDept', DEPTS, p.department, '(없음)'); selOpts('pmProc', PROCS, p.process, '(없음)'); selOpts('pmWProc', PROCS, p.worker_process || (p.user_type === 'worker' ? p.process : ''), '(작업자 목록에 안 올림)');
+  document.getElementById('pmWLocal').value = p.worker_name_local || '';
+  document.getElementById('pmWSync').textContent = p.worker_id ? '작업일지 작업자 연결됨 (workers #' + p.worker_id + ' · ' + (p.worker_process || '') + (p.worker_active === false ? ' · 비활성' : '') + ')' : (p.user_type === 'worker' ? '작업일지 작업자 행이 아직 없어요 — 저장하면 위 공정으로 만들어집니다' : '사무실 직원은 작업자 목록에 올리지 않습니다 (필요하면 위 공정 선택)');
+  document.getElementById('pmHire').value = p.hire_date || ''; document.getElementById('pmHire').classList.remove('bad');
+  var natSel = document.getElementById('pmNat'), natEtc = document.getElementById('pmNatEtc'); var known = Array.prototype.some.call(natSel.options, function (o) { return o.value === (p.nationality || ''); });
+  natSel.value = known ? (p.nationality || '') : '__etc'; natEtc.style.display = natSel.value === '__etc' ? '' : 'none'; natEtc.value = known ? '' : (p.nationality || '');
+  var vs = document.getElementById('pmVisa'); var vk = Array.prototype.some.call(vs.options, function (o) { return o.value === (p.visa_type || ''); }); vs.value = vk ? (p.visa_type || '') : '기타';
+  document.getElementById('pmVisaExp').value = p.visa_expiry || ''; document.getElementById('pmVisaExp').classList.remove('bad');
+  document.getElementById('pmFid').value = p.foreign_id_tail || ''; document.getElementById('pmPhone').value = p.phone || ''; document.getElementById('pmEmg').value = p.emergency_contact || ''; document.getElementById('pmMemo').value = p.hr_memo || '';
+  document.getElementById('pmHrUpd').textContent = p.hr_updated_at ? '인사 정보 마지막 수정 ' + (p.hr_updated_by || '') + ' · ' + String(p.hr_updated_at).slice(0, 16).replace('T', ' ') : '인사 정보 아직 없음';
+  var u = userOf(code) || p; document.getElementById('pmRoleSum').innerHTML = (u.role_title ? '<b>' + esc(u.role_title) + '</b>' + (scopeText(u) ? ' · ' + esc(scopeText(u)) : '') : '결재 역할 없음') + ((u.cc_kinds || []).length ? '<br>참조: ' + esc(ccText(u)) : '') + (u.deputy_emp_code ? '<br>대결자: ' + esc((userOf(u.deputy_emp_code) || {}).name || u.deputy_emp_code) + (u.absent_until ? ' (부재 ~' + esc(u.absent_until) + ')' : '') : '');
+  document.getElementById('pmFootNote').textContent = '저장하면 계정 · 작업일지 작업자 · 인사 정보가 한 번에 맞춰집니다';
+  var btn = document.getElementById('btnPmSave'); btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>';
+  pmSec(sec || (isForeign(p) || !p.nationality ? 'hr' : 'acct'));
+  document.getElementById('pmo').classList.add('show');
+}
+document.getElementById('pmNat').addEventListener('change', function () { var e = document.getElementById('pmNatEtc'); e.style.display = this.value === '__etc' ? '' : 'none'; if (this.value === '__etc') e.focus(); });
+function closePmo() { if (busyP) return; document.getElementById('pmo').classList.remove('show'); pmEditing = null; }
+async function savePerson() {
+  if (!pmEditing || busyP) return; var p = peopleMap[pmEditing]; if (!p) return;
+  var hire, vexp; try { hire = dateVal('pmHire'); vexp = dateVal('pmVisaExp'); } catch (e) { showToast(e.message, 'error'); pmSec('hr'); return; }
+  var natSel = document.getElementById('pmNat').value, nat = natSel === '__etc' ? document.getElementById('pmNatEtc').value.trim() : natSel;
+  var name = document.getElementById('pmNameIn').value.trim(); if (!name) { showToast('이름을 적어 주세요', 'error'); pmSec('org'); return; }
+  var patch = {
+    name: name, position: document.getElementById('pmPos').value.trim() || null, department: document.getElementById('pmDept').value || null, process: document.getElementById('pmProc').value || null,
+    active: document.getElementById('pmActive').value === 'true', use_unified: document.getElementById('pmUnified').value === 'true', hire_date: hire,
+    nationality: nat || null, visa_type: document.getElementById('pmVisa').value || null, visa_expiry: vexp, foreign_id_tail: document.getElementById('pmFid').value.trim() || null,
+    phone: document.getElementById('pmPhone').value.trim() || null, emergency_contact: document.getElementById('pmEmg').value.trim() || null, hr_memo: document.getElementById('pmMemo').value.trim() || null
+  };
+  var wp = document.getElementById('pmWProc').value; if (wp) { patch.worker_process = wp; patch.worker_name_local = document.getElementById('pmWLocal').value.trim() || null; patch.worker_active = patch.active; }
+  if (patch.visa_type && !patch.visa_expiry && !confirm('비자 종류는 있는데 체류 만기일이 비어 있어요. 그대로 저장할까요?')) { pmSec('hr'); return; }
+  busyP = true; var btn = document.getElementById('btnPmSave'); btn.disabled = true; btn.textContent = '저장 중…';
+  var r = await db.rpc('hkht_save_person', { p_emp_code: pmEditing, p_patch: patch });
+  busyP = false; btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>';
+  if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
+  var ch = (r.data && r.data.changed) || [];
+  document.getElementById('pmo').classList.remove('show'); pmEditing = null;
+  showToast(name + ' 저장 ✓ — ' + ch.map(function (c) { return { users: '계정', workers: '작업자', hr_profiles: '인사' }[c] || c; }).join('·') + ' 반영');
+  await Promise.all([load(), loadPeople()]); if (loaded.balance) renderBalance();
+}
+async function callFunction(payload) {
+  var s = await db.auth.getSession(); var session = s.data && s.data.session; if (!session) { showToast('세션이 만료됐어요', 'error'); return null; }
+  var res = await fetch(FUNCTIONS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token }, body: JSON.stringify(payload) });
+  var text = await res.text(), data; try { data = JSON.parse(text); } catch (e) { showToast('서버 응답 오류', 'error'); return null; }
+  if (!res.ok) { showToast(data.error || '오류가 발생했어요', 'error'); return null; }
+  return data;
+}
+async function resetPwd() {
+  var p = peopleMap[pmEditing]; if (!p) return; if (!p.auth_user_id) { showToast('로그인 계정이 없는 사람이에요', 'error'); return; }
+  if (!confirm(p.name + '의 비밀번호를 입사코드(' + p.emp_code + ')로 초기화할까요? 첫 로그인 때 변경이 강제됩니다.')) return;
+  var r = await callFunction({ action: 'reset_password', user_id: p.auth_user_id, emp_code: p.emp_code });
+  if (r && r.success) { showToast('비밀번호를 초기화했어요'); await loadPeople(true); document.getElementById('pmPwd').textContent = '초기 비밀번호(입사코드) 상태'; }
+}
+function nTypeChange() { var t = document.getElementById('nType').value; document.getElementById('nOrgLbl').textContent = t === 'worker' ? '공정' : '부서'; selOpts('nOrg', t === 'worker' ? PROCS : DEPTS, '', '(선택)'); }
+function openNewPerson() { document.getElementById('nCode').value = ''; document.getElementById('nName').value = ''; document.getElementById('nType').value = 'worker'; nTypeChange(); document.getElementById('nmo').classList.add('show'); setTimeout(function () { document.getElementById('nCode').focus(); }, 50); }
+function closeNmo() { document.getElementById('nmo').classList.remove('show'); }
+async function createPerson() {
+  var code = document.getElementById('nCode').value.trim(), name = document.getElementById('nName').value.trim(), t = document.getElementById('nType').value, org = document.getElementById('nOrg').value;
+  if (!/^\d{8}$/.test(code)) { showToast('입사코드는 숫자 8자리여야 해요', 'error'); return; } if (!name) { showToast('이름을 적어 주세요', 'error'); return; }
+  if (peopleMap[code]) { showToast('이미 있는 입사코드예요 — 목록에서 [열기]', 'error'); return; }
+  var payload = { action: 'create', emp_code: code, name: name, user_type: t }; if (t === 'worker') payload.process = org; else payload.department = org;   // Edge Function 은 users.html 과 같이 worker/admin 만
+  var btn = document.getElementById('btnNSave'); btn.disabled = true; btn.textContent = '생성 중…';
+  var r = await callFunction(payload); btn.disabled = false; btn.innerHTML = '계정 생성 <span class="key">F8</span>';
+  if (!(r && r.success)) return;
+  closeNmo(); showToast(name + ' 계정 생성 — 초기 비번 ' + code + ' · 이제 소속·인사 정보를 채워 주세요');
+  await Promise.all([load(), loadPeople()]);
+  if (t === 'worker' && org) await db.rpc('hkht_save_person', { p_emp_code: code, p_patch: { worker_process: org } });   // 작업일지 작업자도 바로
+  await loadPeople(true); openPmo(code, 'hr');
+}
 
 async function saveRole() {
   if (!editing) return;

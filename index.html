@@ -432,6 +432,11 @@ async function loadTodo(){
       var st={}; (rq.data||[]).forEach(function(q){st[q.id]=q.current_step;}); var n=ap.data.filter(function(x){return st[x.target_id]===x.step;}).length;
       if(n) items.push({cls:'r',tag:'결재',text:'<b>내가 결재할 신청 '+n+'건</b> — 휴가·지출결의·구매신청',href:'approvals.html',go:'결재함 →'}); }
   }catch(e){}
+  try{   // 12/18 플랜 B: 체류 만기 임박 외국인 (경영지원·대표만 — 함수가 그 외엔 빈 배열)
+    var va=await SB.rpc('hkht_visa_alerts',{p_days:60});
+    if(!va.error&&Array.isArray(va.data)&&va.data.length){ var urgent=va.data.filter(function(x){return x.days<=30;}).length, exp=va.data.filter(function(x){return x.days<0;}).length;
+      items.push({cls:urgent?'r':'y',tag:'체류',text:'<b>체류 만기 60일 안 외국인 '+va.data.length+'명</b>'+(urgent?' — 30일 안 '+urgent+(exp?' · 만료 '+exp:''):'')+' · '+esc(va.data.slice(0,3).map(function(x){return x.name+' '+String(x.visa_expiry).slice(5).replace('-','/');}).join(' · ')),href:'hr_admin.html',go:'인사관리 →'}); }
+  }catch(e){}
   var el=document.getElementById('todoList'), h='';
   items.forEach(function(it){ h+='<div class="row"><span class="pill '+it.cls+'">'+it.tag+'</span><span style="flex:1">'+it.text+'</span><a class="go" href="'+esc(it.href)+'"'+(it.ext?' target="_blank" rel="noopener"':'')+'>'+it.go+'</a></div>'; });
   el.innerHTML=h||'<div class="empty">지금 처리할 것이 없어요 👍</div>';
