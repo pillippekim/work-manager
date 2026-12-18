@@ -142,7 +142,7 @@
     <!-- 인원 (플랜 B 묶음 ①, 12/18) -->
     <div class="panel" id="panelPeople">
       <div class="sum" id="pSum"></div>
-      <div class="note">여기서 저장하면 로그인 계정(users)·작업일지 작업자(workers)·인사 정보(hr_profiles)가 한 번에 맞춰집니다. 비자·체류 정보는 경영지원·대표만 봅니다. 사용자 관리·작업자 기준정보 페이지는 다음 묶음에서 이 탭으로 합쳐집니다.</div>
+      <div class="note" id="pNote">여기서 저장하면 로그인 계정(users)·작업일지 작업자(workers)·인사 정보(hr_profiles)가 한 번에 맞춰지고, 입사일이 있으면 올해 연차 장부도 규칙대로 자동 생성됩니다(없을 때만). 비자·체류 정보는 경영지원·대표만 봅니다. 사용자 관리·작업자 기준정보 페이지는 다음 묶음에서 이 탭으로 합쳐집니다.</div>
       <div class="tools">
         <input type="text" id="pQ" placeholder="이름 · 입사코드 · 부서/공정 · 국적" oninput="renderPeople()">
         <select id="pType" onchange="renderPeople()"><option value="">구분 전체</option><option value="worker">현장</option><option value="portal">사무실</option><option value="admin">관리자</option></select>
@@ -333,7 +333,7 @@
       <div class="pm-sec" data-s="hr">
         <h4>③ 인사 <span class="chip n">경영지원·대표만 보고 고칩니다</span></h4>
         <div class="row2">
-          <div class="fg"><label>입사일 (연차 부여 계산)</label><div class="datef"><input type="text" id="pmHire" inputmode="numeric" maxlength="10" placeholder="연도-월-일 (숫자 8자리)" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1" min="1980-01-01" max="2099-12-31"></div></div>
+          <div class="fg"><label>입사일 (연차 부여 계산 · 저장 시 올해 장부 자동 생성)</label><div class="datef"><input type="text" id="pmHire" inputmode="numeric" maxlength="10" placeholder="연도-월-일 (숫자 8자리)" autocomplete="off"><button type="button" class="cal">📅</button><input type="date" class="dpick" tabindex="-1" min="1980-01-01" max="2099-12-31"></div></div>
           <div class="fg"><label>국적</label><select id="pmNat"><option value="">(미입력)</option><option>한국</option><option>필리핀</option><option>베트남</option><option>인도네시아</option><option>방글라데시</option><option>네팔</option><option>캄보디아</option><option>스리랑카</option><option>미얀마</option><option>우즈베키스탄</option><option>태국</option><option>중국</option><option value="__etc">기타(직접 입력)</option></select><input type="text" id="pmNatEtc" placeholder="국적 입력" style="display:none;margin-top:6px"></div>
         </div>
         <div class="row2">
@@ -707,7 +707,7 @@ document.addEventListener('keydown', function (e) {
 
 /* ── 인원 탭 (플랜 B 묶음 ①, 12/18) ── */
 var SU = 'https://vpaixxlhzkwtgcllimvn.supabase.co', FUNCTIONS_URL = SU + '/functions/v1/user-admin';   // users.html 과 같은 Edge Function (계정 생성·비밀번호 초기화)
-var people = [], peopleMap = {}, pmEditing = null, busyP = false;
+var people = [], peopleMap = {}, pmEditing = null, busyP = false, peopleFallback = false;
 var TYPE_KO = { worker: '현장', portal: '사무실', admin: '관리자', super: '슈퍼' };
 function isForeign(p) { return !!(p && ((p.nationality && p.nationality !== '한국') || p.visa_type)); }
 function visaDays(p) { if (!p || !p.visa_expiry) return null; var d = parseYmd(p.visa_expiry); if (!d) return null; var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 86400000); }
@@ -724,10 +724,16 @@ async function loadPeople(quiet) {
   var r = await db.rpc('hkht_people_json');
   if (r.error) {
     var notYet = /hkht_people_json|does not exist|404|schema cache/i.test(r.error.message || '');   // DB 007 적용 전(금요일 12시 이후 DDL 금지 → 월요일 적용)
-    if (!quiet) { document.getElementById('pTb').innerHTML = '<tr><td colspan="10" class="empty-msg">' + (notYet ? '인원 탭은 DB 적용(마이그레이션 007) 뒤 열립니다 — 적용 전까지는 사용자 관리·조직·결재 역할 탭을 쓰세요' : esc(r.error.message)) + '</td></tr>'; document.getElementById('pSum').innerHTML = ''; if (!notYet) showToast('인원 조회 오류: ' + r.error.message, 'error'); }
-    return;
+    if (!notYet) { if (!quiet) { showToast('인원 조회 오류: ' + r.error.message, 'error'); document.getElementById('pTb').innerHTML = '<tr><td colspan="10" class="empty-msg">' + esc(r.error.message) + '</td></tr>'; } return; }
+    // 12/18 사장님: DB 적용 전에도 사용자 관리에 있는 인원은 보여 준다 (역할 목록 hkht_hr_users_json 그대로 — 인사·작업자 열만 비어 있음)
+    peopleFallback = true;
+    people = users.map(function (u) { return Object.assign({}, u, { auth_user_id: 'n/a', password_changed: true, created_at: null }); });
+    if (!quiet) { var nt = document.getElementById('pNote'); if (nt) nt.innerHTML = '<b>DB 적용(마이그레이션 007) 전</b> — 사용자 관리의 인원 목록만 보여요. 국적·비자·체류 만기·연락처 입력과 저장은 적용 뒤(월요일) 열립니다. 결재 역할은 ④에서 지금도 지정할 수 있어요.'; }
+  } else {
+    peopleFallback = false;
+    people = Array.isArray(r.data) ? r.data : [];
   }
-  people = Array.isArray(r.data) ? r.data : []; peopleMap = {}; people.forEach(function (p) { peopleMap[p.emp_code] = p; });
+  peopleMap = {}; people.forEach(function (p) { peopleMap[p.emp_code] = p; });
   var depts = {}; people.forEach(function (p) { var d = p.department || p.process; if (d) depts[d] = 1; });
   var sel = document.getElementById('pDept'), cur = sel.value; sel.innerHTML = '<option value="">부서/공정 전체</option>' + Object.keys(depts).sort().map(function (d) { return '<option>' + esc(d) + '</option>'; }).join(''); sel.value = cur;
   renderPeopleSum(); renderPeople();
@@ -735,7 +741,7 @@ async function loadPeople(quiet) {
 function renderPeopleSum() {
   var act = people.filter(function (p) { return p.active; }), f = act.filter(isForeign), nats = {}; f.forEach(function (p) { if (p.nationality) nats[p.nationality] = 1; });
   var v60 = act.filter(function (p) { var d = visaDays(p); return d !== null && d <= 60; }), v30 = act.filter(function (p) { var d = visaDays(p); return d !== null && d <= 30; });
-  var noAcct = act.filter(function (p) { return !p.auth_user_id; }).length, noNat = act.filter(function (p) { return !p.nationality; }).length;
+  var noAcct = peopleFallback ? 0 : act.filter(function (p) { return !p.auth_user_id; }).length, noNat = act.filter(function (p) { return !p.nationality; }).length;
   document.getElementById('pSum').innerHTML = [['재직 인원', act.length + '<small> 명</small>', ''], ['외국인', f.length + '<small> 명' + (Object.keys(nats).length ? ' · ' + Object.keys(nats).length + '개국' : '') + '</small>', ''], ['체류 만기 60일 안', v60.length + '<small> 명</small>', 'color:#b45309'], ['체류 만기 30일 안', v30.length + '<small> 명' + (v30.length ? ' · ' + esc(v30.slice(0, 2).map(function (p) { return p.name + ' ' + mdShort(p.visa_expiry); }).join(' · ')) : '') + '</small>', 'color:#b91c1c'], ['국적 미입력', noNat + '<small> 명</small>' + (noAcct ? ' <small>· 계정 없음 ' + noAcct + '</small>' : ''), '']]
     .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
 }
@@ -753,8 +759,8 @@ function renderPeople() {
   tb.innerHTML = rows.map(function (p) {
     var role = p.role_title ? '<span class="rolepill ' + (ROLE_CLS[p.role_title] || '') + '">' + esc(p.role_title) + '</span>' : '';
     if ((p.cc_kinds || []).length) role += ' <span class="rolepill rp-cc">참조 · ' + esc(ccText(p)) + '</span>';
-    var acct = !p.auth_user_id ? '<span class="chip n">계정 없음</span>' : p.active ? '<span class="chip ok">활성</span>' : '<span class="chip bad">비활성</span>';
-    if (p.auth_user_id && !p.password_changed) acct += ' <span class="faint">초기 비번</span>';
+    var acct = (!peopleFallback && !p.auth_user_id) ? '<span class="chip n">계정 없음</span>' : p.active ? '<span class="chip ok">활성</span>' : '<span class="chip bad">비활성</span>';
+    if (!peopleFallback && p.auth_user_id && !p.password_changed) acct += ' <span class="faint">초기 비번</span>';
     return '<tr' + (p.active ? '' : ' style="opacity:.55"') + '><td>' + esc(p.emp_code) + '</td><td><strong>' + esc(p.name) + '</strong>' + (p.worker_name_local ? ' <span class="faint">' + esc(p.worker_name_local) + '</span>' : '') + '</td><td>' + esc(TYPE_KO[p.user_type] || p.user_type) + '</td><td>' + esc(p.department || p.process || '-') + (p.job_position ? ' <span class="scope">' + esc(p.job_position) + '</span>' : '') + (p.worker_process && p.worker_process !== p.process ? ' <span class="faint">일지 ' + esc(p.worker_process) + '</span>' : '') + '</td>'
       + '<td>' + (p.nationality ? esc(p.nationality) : '<span class="faint">-</span>') + '</td><td>' + visaCell(p, true) + '</td><td>' + esc(p.hire_date || '') + '</td><td>' + role + '</td><td>' + acct + '</td><td><button type="button" class="mini go" onclick="openPmo(\'' + esc(p.emp_code) + '\')">열기</button></td></tr>';
   }).join('');
@@ -771,7 +777,7 @@ function openPmo(code, sec) {
   document.getElementById('pmSub').textContent = p.emp_code + ' · ' + (TYPE_KO[p.user_type] || '') + ' · ' + (p.department || p.process || '-') + (p.nationality ? ' · ' + p.nationality : '') + (p.hire_date ? ' · 입사 ' + p.hire_date : '');
   var dd = visaDays(p); document.getElementById('pmBadge').innerHTML = dd === null ? '' : '<span class="chip ' + (dd <= 30 ? 'bad' : dd <= 60 ? 'warn' : 'ok') + '">체류 만기 ' + (dd < 0 ? '만료' : 'D-' + dd) + '</span>';
   document.getElementById('pmType').value = p.user_type; document.getElementById('pmActive').value = String(!!p.active); document.getElementById('pmUnified').value = String(!!p.use_unified);
-  document.getElementById('pmPwd').textContent = !p.auth_user_id ? '로그인 계정 없음' : (p.password_changed ? '본인이 변경함' : '초기 비밀번호(입사코드) 상태');
+  document.getElementById('pmPwd').textContent = peopleFallback ? '(DB 적용 뒤 표시)' : !p.auth_user_id ? '로그인 계정 없음' : (p.password_changed ? '본인이 변경함' : '초기 비밀번호(입사코드) 상태');
   document.getElementById('pmCreated').textContent = p.created_at ? '등록 ' + String(p.created_at).slice(0, 10) : '';
   document.getElementById('pmNameIn').value = p.name || ''; document.getElementById('pmPos').value = p.job_position || '';
   selOpts('pmDept', DEPTS, p.department, '(없음)'); selOpts('pmProc', PROCS, p.process, '(없음)'); selOpts('pmWProc', PROCS, p.worker_process || (p.user_type === 'worker' ? p.process : ''), '(작업자 목록에 안 올림)');
@@ -794,6 +800,7 @@ document.getElementById('pmNat').addEventListener('change', function () { var e 
 function closePmo() { if (busyP) return; document.getElementById('pmo').classList.remove('show'); pmEditing = null; }
 async function savePerson() {
   if (!pmEditing || busyP) return; var p = peopleMap[pmEditing]; if (!p) return;
+  if (peopleFallback) { showToast('DB 적용(007) 전이라 인원 저장은 아직 안 돼요 — 결재 역할은 ④에서, 계정은 사용자 관리에서', 'error'); return; }
   var hire, vexp; try { hire = dateVal('pmHire'); vexp = dateVal('pmVisaExp'); } catch (e) { showToast(e.message, 'error'); pmSec('hr'); return; }
   var natSel = document.getElementById('pmNat').value, nat = natSel === '__etc' ? document.getElementById('pmNatEtc').value.trim() : natSel;
   var name = document.getElementById('pmNameIn').value.trim(); if (!name) { showToast('이름을 적어 주세요', 'error'); pmSec('org'); return; }
@@ -840,7 +847,7 @@ async function createPerson() {
   if (!(r && r.success)) return;
   closeNmo(); showToast(name + ' 계정 생성 — 초기 비번 ' + code + ' · 이제 소속·인사 정보를 채워 주세요');
   await Promise.all([load(), loadPeople()]);
-  if (t === 'worker' && org) await db.rpc('hkht_save_person', { p_emp_code: code, p_patch: { worker_process: org } });   // 작업일지 작업자도 바로
+  await db.rpc('hkht_save_person', { p_emp_code: code, p_patch: (t === 'worker' && org) ? { worker_process: org } : {} });   // 작업일지 작업자 + 올해 연차 장부 자동 생성
   await loadPeople(true); openPmo(code, 'hr');
 }
 
