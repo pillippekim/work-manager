@@ -79,8 +79,7 @@
           { id: 'pm_safety_viewer', label: '설비점검 조회',  href: 'safety_viewer.html' },
           { id: 'pm_data_viewer',   label: '데이터 조회',    href: 'data_viewer.html' },
           { id: 'pm_round_viewer',  label: '공정검사 조회',  href: 'inspection_round_viewer.html' } ] },
-      // 전자결재: 현장 my_requests.html 은 모드리치가 만드는 중 — 배포 전까지 포털 전자결재(repo 'wm')로. 현장 페이지가 올라오면 repo 를 'pm' 으로 (크로스).
-      { id: 'pm_requests', label: '전자결재', href: 'my_requests.html', repo: 'wm', eapproval: true, icon: '✅' }
+      { id: 'pm_requests', label: '전자결재', href: 'my_requests.html', eapproval: true, icon: '✅' }   // 현장 전자결재(모드리치 12/18 배포, 한·인니·영)
       // cmb.html · cutting.html 은 탭에 넣지 않음(MES 연동 비활성). users/audit/change_password 는 프로필 메뉴
     ],
     common: { notices: 'notices.html', feedback: 'feedback_admin.html' },   // 상단 오른쪽 공통
