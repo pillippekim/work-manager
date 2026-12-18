@@ -14,7 +14,7 @@
       { id: 'work', label: '업무관리', items: [
           { id: 'home',     label: '내 업무 (홈)', href: 'index.html',    icon: '🏠' },
           { id: 'calendar', label: '일정관리',     href: 'calendar.html', icon: '📅' },  // 12/16 2차: 달력 전체 화면
-          { id: 'my_requests', label: '내 신청', href: 'my_requests.html', icon: '🗂️' },  // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청
+          { id: 'my_requests', label: '전자결재', href: 'my_requests.html', icon: '🗂️' },  // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청·증명서 (12/18 사장님: '내 신청' → '전자결재')
           { id: 'approvals',   label: '결재·보고함', href: 'approvals.html', icon: '✅' }    // 12/17 셀프서비스 P1-c: 결재 역할·참조 지정자만 (auth_guard)
         ] },
       { id: 'prod', label: '생산관리', items: [
@@ -71,12 +71,16 @@
       { id: 'assembly',   label: '조립',    href: 'assembly.html',   process: '조립',    icon: '🔩' },
       { id: 'inspection', label: '검사',    href: 'inspection.html', process: '검사',    icon: '🔍' },
       { id: 'packaging',  label: '포장',    href: 'packaging.html',  process: '포장',    icon: '📦' },
-      { id: 'inspection_round', label: '공정검사 CHECK SHEET', short: '공정검사', href: 'inspection_round.html', pin: true, icon: '📋' },   // 12/16 사장님: 자주 써서 탭 줄 고정
+      // 플랜 D (사장님 12/18 확정, FIELD_TOPNAV_PLAN_D.md): 탭 6개 고정 — ★즐겨찾기▾ · 공정▾(위 8개) · 통합일지 · 공정검사 · 조회▾ · 전자결재. 더보기 없음.
       { id: 'unified',    label: '통합 작업일지', short: '통합일지', href: 'unified.html', pin: true, icon: '🗒️' },
+      { id: 'inspection_round', label: '공정검사 CHECK SHEET', short: '공정검사', href: 'inspection_round.html', pin: true, icon: '📋' },   // 12/16 사장님: 자주 써서 탭 줄 고정
       { id: 'view', label: '조회', more: true, icon: '🔎', children: [
+          { id: 'pm_docs_viewer',   label: '문서 조회',      href: 'docs_viewer.html' },
+          { id: 'pm_safety_viewer', label: '설비점검 조회',  href: 'safety_viewer.html' },
           { id: 'pm_data_viewer',   label: '데이터 조회',    href: 'data_viewer.html' },
-          { id: 'pm_safety_viewer', label: '설비 점검 조회', href: 'safety_viewer.html' },
-          { id: 'pm_docs_viewer',   label: '문서 조회',      href: 'docs_viewer.html' } ] }
+          { id: 'pm_round_viewer',  label: '공정검사 조회',  href: 'inspection_round_viewer.html' } ] },
+      // 전자결재: 현장 my_requests.html 은 모드리치가 만드는 중 — 배포 전까지 포털 전자결재(repo 'wm')로. 현장 페이지가 올라오면 repo 를 'pm' 으로 (크로스).
+      { id: 'pm_requests', label: '전자결재', href: 'my_requests.html', repo: 'wm', eapproval: true, icon: '✅' }
       // cmb.html · cutting.html 은 탭에 넣지 않음(MES 연동 비활성). users/audit/change_password 는 프로필 메뉴
     ],
     common: { notices: 'notices.html', feedback: 'feedback_admin.html' },   // 상단 오른쪽 공통
@@ -138,7 +142,7 @@
     // 현장 탭(공정 일지)도 즐겨찾기 후보로
     for (var f = 0; f < window.HKHT_MENU.field.length; f++) {
       var it = window.HKHT_MENU.field[f];
-      if (it.href) out.push({ id: it.id, label: it.label + ' 작업일지', href: window.hkhtHref({ href: it.href, repo: 'pm' }), icon: it.icon || '', group: 'field', groupLabel: '현장' });
+      if (it.href) out.push({ id: it.id, label: it.label + (it.process ? ' 작업일지' : ''), href: window.hkhtHref({ href: it.href, repo: it.repo || 'pm' }), icon: it.icon || '', group: 'field', groupLabel: '현장' });   // 12/18: '작업일지'는 공정 항목에만, repo 지정 가능
       else if (it.children) { for (var c = 0; c < it.children.length; c++) { var ch = it.children[c]; out.push({ id: ch.id, label: ch.label, href: window.hkhtHref({ href: ch.href, repo: 'pm' }), icon: ch.icon || it.icon || '', group: 'field', groupLabel: '현장' }); } }
     }
     return out;
@@ -200,6 +204,10 @@
       var it = all[i];
       if (it.group === 'field') continue;
       if (window.hkhtPageName(it.href) === page && (window.HKHT_REPO === 'wm' ? !/project-moon/.test(it.href) : /project-moon/.test(it.href))) return { group: it.group, id: it.id };
+    }
+    // 12/18 플랜 D: 현장 프로그램에서는 현장 탭 항목(공정 일지·조회 등)도 현재 페이지로 — 제목 옆 ★ 즐겨찾기용
+    if (window.HKHT_REPO === 'pm') {
+      for (var j = 0; j < all.length; j++) { var f = all[j]; if (f.group === 'field' && /project-moon/.test(f.href) && window.hkhtPageName(f.href) === page) return { group: 'field', id: f.id }; }
     }
     return { group: null, id: null };
   };

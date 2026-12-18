@@ -98,9 +98,8 @@
   body.tn-field .tn-fb{padding:0 10px;}
   body.tn-field #fbw-btn .lb{display:none;}
   body.tn-field .tn-chip .tn-urole{display:none;}
-  body.tn-field .tn-tab{padding:0 10px;min-width:0;}
   body.tn-field .tn-right{gap:6px;}
-}
+}   /* 12/18 플랜 D: 탭 6개 고정이라 탭 여백은 줄이지 않음(15px·14px) */
 @media (pointer:coarse){ .tn-dd.tn-favdd{min-width:320px;display:none;grid-template-columns:1fr;} .tn-item.open>.tn-dd.tn-favdd{display:block;} }
 
 /* 페이지 제목 옆 ★ */
@@ -167,7 +166,7 @@ body.tn-drawer-open .tn-drawer{display:flex;}
 
 /* ═══ 현장 프로그램: 공정 탭 줄 ═══ */
 .tn-tabs{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;height:var(--tn-h);}   /* overflow 를 숨기면 더보기 패널이 잘림 — 좁은 화면은 아래 줄로 wrap */
-.tn-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;padding:0 12px;font-size:15px;font-weight:600;color:#475569;border-radius:10px;min-width:56px;white-space:nowrap;flex:0 0 auto;}
+.tn-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;padding:0 14px;font-size:15px;font-weight:600;color:#475569;border-radius:10px;min-width:56px;white-space:nowrap;flex:0 0 auto;}
 .tn-tab:hover{background:#f1f5f9;color:var(--tn-navy);}
 .tn-tab.on{background:var(--tn-navy);color:#fff;}
 .tn-tab.mine{color:var(--tn-star);}
@@ -175,12 +174,29 @@ body.tn-drawer-open .tn-drawer{display:flex;}
 .tn-tab.mine svg{width:14px;height:14px;}
 .tn-tab.off{opacity:.35;pointer-events:none;}
 .tn-tabsep{width:1px;background:var(--tn-line);height:28px;margin:0 4px;flex:0 0 auto;}
-.tn-more{position:relative;height:44px;flex:0 0 auto;}
-.tn-more>.tn-tab{color:#94a3b8;}
-.tn-more>.tn-dd{top:48px;left:auto;right:0;}
-.tn-more.open>.tn-dd{display:block;}
-.tn-more .tn-dd .tn-sub{font-size:12px;font-weight:700;color:var(--tn-muted);height:30px;pointer-events:none;}
-@media (pointer:coarse){ .tn-more>.tn-dd{min-width:260px;grid-template-columns:1fr;} .tn-more.open>.tn-dd{display:block;} }
+/* 2026-12-18 플랜 D (FIELD_TOPNAV_PLAN_D.md): 탭 6개 고정 — ★즐겨찾기▾ · 공정▾ · 통합일지 · 공정검사 · 조회▾ · 전자결재. 패널 탭은 .tn-fitem(.tn-item) 안의 button.tn-tab */
+.tn-fitem{position:relative;height:var(--tn-h);display:flex;align-items:center;flex:0 0 auto;}
+.tn-fitem>.tn-tab{color:#475569;}
+.tn-fitem>.tn-tab.tn-favbtn{color:var(--tn-star);gap:6px;} .tn-fitem>.tn-tab.tn-favbtn svg{width:15px;height:15px;}
+.tn-fitem.open>.tn-tab{background:var(--tn-navy-bg);color:var(--tn-navy);}
+.tn-fitem.on>.tn-tab{color:var(--tn-navy);font-weight:700;}
+.tn-tab .tn-caret{font-size:11px;color:#94a3b8;}
+.tn-tabcur{font-size:12px;font-weight:800;color:#fff;background:var(--tn-navy);border-radius:6px;padding:2px 7px;margin-left:4px;line-height:1.3;}   /* 공정 ▾ 뒤 현재 공정 */
+.tn-tabn{font-size:11px;font-weight:800;color:#fff;background:#ea580c;border-radius:999px;padding:1px 7px;margin-left:4px;line-height:1.5;}   /* 전자결재 대기 N */
+.tn-tab.on .tn-tabn{background:#fff;color:#ea580c;}
+.tn-fitem>.tn-dd{top:calc(var(--tn-h) + 1px);left:0;}
+.tn-fitem>.tn-dd a{height:44px;font-size:14px;}
+.tn-dd.tn-procdd{min-width:620px;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:10px;}
+.tn-fitem.open>.tn-dd.tn-procdd{display:grid;}
+.tn-dd.tn-procdd a{justify-content:center;font-weight:600;border:1px solid var(--tn-line);border-radius:10px;}
+.tn-dd.tn-procdd a.on{background:var(--tn-navy);color:#fff;border-color:var(--tn-navy);}
+.tn-dd.tn-viewdd{min-width:520px;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:10px;}
+.tn-viewitem>.tn-dd{left:auto;right:0;}   /* 1024 에서 오른쪽 밖으로 나가지 않게 탭 오른쪽에 맞춤 */
+.tn-fitem.open>.tn-dd.tn-viewdd{display:grid;}
+.tn-dd.tn-viewdd a .tn-ar{font-size:11px;}
+.tn-fitem>.tn-dd.tn-favdd{min-width:360px;}
+.tn-dd.tn-procdd a.off,.tn-dd.tn-viewdd a.off{pointer-events:auto;opacity:.4;}   /* 권한 없는 항목: 흐리게 두되 누르면 안내(toast) */
+@media (pointer:coarse){ .tn-fitem>.tn-dd.tn-favdd{min-width:360px;grid-template-columns:1fr;} .tn-fitem.open>.tn-dd.tn-favdd{display:block;} }
 /* 현장 페이지 자체 상단띠(.top-bar)는 상단바 아래에서 흐르게 (sticky 겹침 방지) */
 body.tn-field .container>.top-bar{position:static;}
 /* 현장 홈(index/pm_index)의 자체 상단띠(로고·사용자·로그아웃)는 상단바가 대신한다 */
@@ -213,7 +229,7 @@ body.tn-field #topBar{display:none !important;}
   .tn-fb{padding:0 10px;}
   .tn-tabs{height:44px;}
 }
-@media (max-width:1100px){ body.tn-field .tn-bar{flex-wrap:wrap;height:auto;} body.tn-field #topnav{height:auto;} body.tn-field .tn-tabs{order:9;flex:1 0 100%;height:auto;min-height:48px;flex-wrap:wrap;padding-bottom:4px;} body.tn-field .tn-more>.tn-dd{left:0;right:auto;} }
+@media (max-width:1023px){ body.tn-field .tn-tabs{display:none;} }   /* 12/18 플랜 D: 현장 ≤1023 도 ☰ 서랍(탭 1~6 순서) — 예전 탭 줄 바꿈(≤1100) 대신 */
 
 /* 인쇄 */
 @media print{ #topnav,.tn-drawer,.tn-drawer-bg,.tn-pagestar{display:none !important;} .main{margin:0 !important;} }

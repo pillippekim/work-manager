@@ -168,7 +168,7 @@ button{font-family:inherit;cursor:pointer;}
     <!-- ⑤ 결재 및 보고 — 12/17 셀프서비스 P1-c: 내 신청·내가 결재할 것 실데이터 (정기 업무 보고는 2차) -->
     <section class="card" style="gap:6px" id="secAppr">
       <div class="h2row"><h2>결재 및 보고</h2><a class="more" href="approvals.html" id="apprMore" style="margin-left:auto">결재·보고함 →</a></div>
-      <div class="muted" style="font-weight:600">내가 올린 것 <a href="my_requests.html" style="color:#243bb2;font-weight:600;margin-left:6px">내 신청 →</a></div>
+      <div class="muted" style="font-weight:600">내가 올린 것 <a href="my_requests.html" style="color:#243bb2;font-weight:600;margin-left:6px">전자결재 →</a></div>
       <div id="apprMine"><div class="empty">확인하는 중…</div></div>
       <div class="muted" style="font-weight:600;margin-top:4px">내가 확인·결재할 것</div>
       <div id="apprTodo"><div class="empty">확인하는 중…</div></div>
@@ -448,7 +448,7 @@ async function loadApprBox(){
     if(wait.length>3) h+='<div class="muted">외 '+(wait.length-3)+'건 대기</div>';
     var recent=rows.filter(function(q){return q.status!=='대기';}).slice(0,2);
     recent.forEach(function(q){ h+='<div class="row"><span class="pill n">'+esc(q.status)+'</span><span style="flex:1;color:#64748b">'+esc(q.title)+'</span></div>'; });
-    mineEl.innerHTML=h||'<div class="empty">올린 신청이 없어요 — 내 신청에서 휴가·지출결의·구매신청을 올릴 수 있어요</div>';
+    mineEl.innerHTML=h||'<div class="empty">올린 신청이 없어요 — 전자결재에서 휴가·지출결의·구매신청·증명서를 올릴 수 있어요</div>';
   }catch(e){ mineEl.innerHTML='<div class="empty">불러오지 못했어요</div>'; }
   try{
     var ap=await SB.from('approvals').select('id,target_id,step,role_title').eq('target_type','request').eq('approver_emp_code',ME.emp_code).eq('status','대기').order('id').limit(200);

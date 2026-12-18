@@ -138,6 +138,10 @@
       // 비어 있을 때만 한 번: 예전 홈 즐겨찾기 → 없으면 부서별 기본값 (허용된 것만)
       var allow = allowedItemMap();
       var seed = migrateOldFavs();
+      if (!seed.length && isField) {   // 12/18 플랜 D: 현장 즐겨찾기 기본값 = 나의 공정 작업일지 (예전 ★ 나의 공정 탭 역할)
+        var mineP = effectiveProcs(false);
+        seed = normalizeFavs(fieldItems().procs.filter(function (it) { return mineP.indexOf(it.process) !== -1; }).map(function (it) { return { id: it.id }; }));
+      }
       if (!seed.length) seed = normalizeFavs(window.hkhtDefaultFavIds(state.user).map(function (id) { return { id: id }; }));
       seed = seed.filter(function (f) { return allow[f.id] !== false; });
       state.favs = seed;
@@ -185,7 +189,7 @@
     var M = window.HKHT_MENU;
     var fbHref = REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback;
     var h = '<div class="tn-bar">';
-    if (!isField) h += '<button type="button" class="tn-burger" aria-label="메뉴 열기" data-act="drawer">' + BURGER_SVG + '</button>';
+    h += '<button type="button" class="tn-burger" aria-label="메뉴 열기" data-act="drawer">' + BURGER_SVG + '</button>';   // 12/18 플랜 D: 현장도 ≤1023 은 ☰ 서랍
     h += '<a class="tn-logo" href="' + homeHref() + '"><img src="hkht_logo.png" alt="HKHT">' + (isField ? '<span class="tn-field-tag">현장</span>' : '<span class="tn-brand">㈜한국하이테크</span>') + '</a>';
     if (isField) {
       h += '<nav class="tn-tabs" id="tn-tabs" aria-label="공정"></nav>';
@@ -211,7 +215,6 @@
     var name = u.name || '-';
     var h = '<button type="button" class="tn-chip" data-act="user" aria-haspopup="true"><span class="tn-avatar">' + esc(name.charAt(0)) + '</span><span><span class="tn-uname">' + esc(name) + '</span> <span class="tn-urole">' + esc(roleLabel(u)) + '</span></span><span class="tn-caret">▾</span></button>';
     h += '<div class="tn-dd"><div class="tn-uhead">' + esc(name) + ' · ' + esc(roleLabel(u)) + '</div>';
-    if (isField) h += '<button type="button" data-act="procs">★ 나의 공정 설정</button>';
     if (REPO === 'pm') h += '<button type="button" data-act="go" data-href="' + esc(window.HKHT_MENU.WM + 'index.html') + '">업무관리 포털 ↗</button>';
     h += '<button type="button" data-act="go" data-href="' + esc(REPO === 'pm' ? 'change_password.html' : window.HKHT_MENU.PM + 'change_password.html') + '">비밀번호 변경</button>';
     h += '<button type="button" data-act="legacy">' + (legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기') + '</button>';
@@ -276,6 +279,7 @@
       var items = window.hkhtAllItems().filter(function (it) { return it.id !== 'home' && allow[it.id] !== false; });
       var byGroup = {}, order = [];
       items.forEach(function (it) { if (!byGroup[it.groupLabel]) { byGroup[it.groupLabel] = []; order.push(it.groupLabel); } byGroup[it.groupLabel].push(it); });
+      if (isField && order.indexOf('현장') > 0) { order.splice(order.indexOf('현장'), 1); order.unshift('현장'); }   // 12/18: 현장에서는 현장 묶음 먼저
       h += '<div class="tn-favadd">';
       order.forEach(function (g) {
         h += '<div class="tn-sub">' + esc(g) + '</div>';
@@ -341,16 +345,19 @@
   }
 
   // ── 그리기: 현장 공정 탭 줄 ──
+  // 현장 홈(index/pm_index)엔 auth_guard 매트릭스가 없어 조회 4장의 규칙을 여기 한 벌 더 둔다 (auth_guard.js PAGE_PERMISSIONS 와 같게 유지)
+  var FIELD_VIEW_PERMS = { 'docs_viewer.html': { admin: ['all'], worker: ['all'] }, 'safety_viewer.html': { admin: ['all'] }, 'data_viewer.html': { admin: ['all'], worker: [] }, 'inspection_round_viewer.html': { admin: ['all'], worker: ['공정순회'] } };
+  function permOf(href) { var pa = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[href] : null; return pa || FIELD_VIEW_PERMS[href] || null; }
   function fieldAllowed(it) {
     var u = state.user; if (!u) return true;
     if (u.user_type === 'super' || u.user_type === 'admin') {
       if (it.href === 'unified.html') return true;
-      var pa = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[it.href] : null;
+      var pa = permOf(it.href);
       if (pa && u.user_type === 'admin' && !((pa.admin || []).indexOf('all') !== -1 || (pa.admin || []).indexOf(u.department) !== -1)) return false;
       return true;
     }
     if (it.href === 'unified.html') return !!u.use_unified;
-    var perm = (typeof PAGE_PERMISSIONS !== 'undefined') ? PAGE_PERMISSIONS[it.href] : null;
+    var perm = permOf(it.href);
     // 현장 홈(index/pm_index)은 auth_guard 가 없어 매트릭스가 없다 → 공정 탭은 공정 이름으로 판정(일지 페이지의 worker:[공정] 과 동일)
     if (!perm && it.process) return effectiveProcs(true).indexOf(it.process) !== -1;
     if (!perm) return true;
@@ -375,39 +382,54 @@
       if (!r.error && Array.isArray(r.data)) { state.workerProcs = r.data.map(function (w) { return w.process; }); renderFieldTabs(); }
     } catch (e) {}
   }
+  // 2026-12-18 플랜 D (FIELD_TOPNAV_PLAN_D.md, 사장님 확정): 탭 6개 고정 — ★즐겨찾기▾ · 공정▾(현재 공정 표시) · 통합일지 · 공정검사 · 조회▾ · 전자결재(대기 N). 더보기 없음.
+  function fieldItems() { var F = window.HKHT_MENU.field; return { procs: F.filter(function (x) { return x.process && FIELD_PROCS.indexOf(x.process) !== -1; }), unified: F.filter(function (x) { return x.id === 'unified'; })[0], round: F.filter(function (x) { return x.id === 'inspection_round'; })[0], view: F.filter(function (x) { return x.id === 'view'; })[0], req: F.filter(function (x) { return x.eapproval; })[0] }; }
+  function viewHint(it) {   // 조회 패널 오른쪽 작은 글자: 누가 볼 수 있나 (auth_guard PAGE_PERMISSIONS 기준)
+    var perm = permOf(it.href); if (!perm) return '';
+    var wk = perm.worker || []; if (wk.indexOf('all') !== -1) return '';
+    return wk.length ? '관리자 · ' + wk.join('·') : '관리자';
+  }
+  function curProcess() { var page = pageName(), it = fieldItems().procs.filter(function (x) { return x.href === page; })[0]; return it ? it.process : null; }
+  function tabLink(it, label, extraCls) { var page = pageName(), href = window.hkhtHref(it); return '<a class="tn-tab' + (extraCls || '') + (page === window.hkhtPageName(href) && !/^https?:/.test(it.href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '" title="' + esc(it.label) + '">' + label + '</a>'; }
   function renderFieldTabs() {
     var nav = qs('#tn-tabs', header); if (!nav) return;
-    var F = window.HKHT_MENU.field, page = pageName();
-    var mine = effectiveProcs(false).filter(function (p) { return FIELD_PROCS.indexOf(p) !== -1; });
-    var h = '';
-    mine.forEach(function (p) {
-      var it = F.filter(function (x) { return x.process === p; })[0]; if (!it) return;
-      h += '<a class="tn-tab mine' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '">' + STAR_SVG + esc(it.label) + '</a>';
-    });
-    if (mine.length) h += '<span class="tn-tabsep" aria-hidden="true"></span>';
-    F.forEach(function (it) {
-      if (it.more || !it.process) return;
-      h += '<a class="tn-tab' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '">' + esc(it.label) + '</a>';
-    });
-    // 고정 탭 (공정이 아닌 것: 공정검사 CHECK SHEET · 통합 작업일지)
-    var pins = F.filter(function (it) { return it.pin; });
-    if (pins.length) h += '<span class="tn-tabsep" aria-hidden="true"></span>';
-    pins.forEach(function (it) {
-      h += '<a class="tn-tab' + (page === it.href ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '" title="' + esc(it.label) + '">' + esc(it.short || it.label) + '</a>';
-    });
-    // 더보기 ▾
-    h += '<div class="tn-more" id="tn-more"><button type="button" class="tn-tab" data-act="toggle">더보기 <span class="tn-caret">▾</span></button><div class="tn-dd">';
-    F.forEach(function (it) {
-      if (!it.more) return;
-      if (it.children) {
-        h += '<div class="tn-sub">' + esc(it.label) + '</div>';
-        it.children.forEach(function (c) { h += '<a class="' + (page === c.href ? 'on' : '') + (fieldAllowed(c) ? '' : ' off') + '" href="' + esc(c.href) + '">' + esc(c.label) + '</a>'; });
-      } else {
-        h += '<a class="' + (page === it.href ? 'on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(it.href) + '"><span class="tn-ico">' + esc(it.icon || '') + '</span>' + esc(it.label) + '</a>';
-      }
-    });
+    var I = fieldItems(), page = pageName(), cp = curProcess(), h = '';
+    // 1 ★ 즐겨찾기 ▾
+    h += '<div class="tn-item tn-fitem tn-favitem" id="tn-favitem"><button type="button" class="tn-tab tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + '즐겨찾기 <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
+    h += '<span class="tn-tabsep" aria-hidden="true"></span>';
+    // 2 공정 ▾ (현재 공정을 탭 글자에 작게)
+    h += '<div class="tn-item tn-fitem tn-procitem' + (cp ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">공정 <span class="tn-caret">▾</span>' + (cp ? '<span class="tn-tabcur">' + esc(cp) + '</span>' : '') + '</button><div class="tn-dd tn-procdd">';
+    I.procs.forEach(function (it) { var ok = fieldAllowed(it); h += '<a class="' + (page === it.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(it.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(it.label) + ' 공정은 권한이 없어요 (관리자에게 요청)"') + '>' + esc(it.label) + '</a>'; });
     h += '</div></div>';
+    // 3 통합일지 · 4 공정검사
+    if (I.unified) h += tabLink(I.unified, esc(I.unified.short || I.unified.label));
+    if (I.round) h += tabLink(I.round, esc(I.round.short || I.round.label));
+    h += '<span class="tn-tabsep" aria-hidden="true"></span>';
+    // 5 조회 ▾
+    if (I.view) {
+      var vOn = (I.view.children || []).some(function (c) { return c.href === page; });
+      h += '<div class="tn-item tn-fitem tn-viewitem' + (vOn ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">조회 <span class="tn-caret">▾</span></button><div class="tn-dd tn-viewdd">';
+      (I.view.children || []).forEach(function (c) { var ok = fieldAllowed(c), hint = viewHint(c); h += '<a class="' + (page === c.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(c.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(c.label) + '는 ' + esc(hint || '관리자') + '만 볼 수 있어요"') + '>' + esc(c.label) + (hint ? '<span class="tn-ar">' + esc(hint) + '</span>' : '') + '</a>'; });
+      h += '</div></div>';
+    }
+    // 6 전자결재 (대기 N)
+    if (I.req) h += tabLink(I.req, esc(I.req.label) + '<span class="tn-tabn" id="tn-reqn" style="display:none"></span>', ' tn-reqtab');
     nav.innerHTML = h;
+    renderFavs(); renderReqCount();
+  }
+  // 전자결재 탭 "대기 N" — 내 신청 중 status=대기 (requests 본인 행, RLS) · 5분 캐시 · 부팅 뒤 비동기
+  var REQN_KEY = 'hkht_reqn';
+  async function renderReqCount() {
+    var el = qs('#tn-reqn', header), u = state.user; if (!el || !u || !u.emp_code) return;
+    function show(n) { var e2 = qs('#tn-reqn', header); if (!e2) return; e2.textContent = n > 0 ? '대기 ' + n : ''; e2.style.display = n > 0 ? '' : 'none'; }
+    var cached = null; try { cached = JSON.parse(sessionStorage.getItem(REQN_KEY) || 'null'); } catch (e) {}
+    if (cached && cached.emp === u.emp_code && Date.now() - cached.t < 5 * 60 * 1000) { show(cached.n); return; }
+    var c = client(); if (!c) return;
+    try {
+      var r = await c.from('requests').select('id').eq('emp_code', u.emp_code).eq('status', '대기').limit(100);
+      var n = (!r.error && Array.isArray(r.data)) ? r.data.length : 0;
+      show(n); try { sessionStorage.setItem(REQN_KEY, JSON.stringify({ emp: u.emp_code, n: n, t: Date.now() })); } catch (e) {}
+    } catch (e) {}
   }
   function openProcPicker() {
     var box = qs('#tn-user .tn-dd', header); if (!box) return;
@@ -429,6 +451,7 @@
     var h = '<div class="tn-dhead"><img src="hkht_logo.png" alt="HKHT"><span class="tn-brand">㈜한국하이테크</span><button type="button" class="tn-dclose" data-act="close" aria-label="닫기">✕</button></div>';
     if (u) h += '<div class="tn-duser"><span class="tn-avatar">' + esc((u.name || '-').charAt(0)) + '</span><div><div class="tn-dname">' + esc(u.name || '-') + '</div><div class="tn-drole">' + esc(roleLabel(u)) + '</div></div><a class="tn-dpw" href="' + esc(REPO === 'pm' ? 'change_password.html' : M.PM + 'change_password.html') + '">비밀번호</a></div>';
     h += '<div class="tn-dbody">';
+    if (isField) { h += renderFieldDrawerBody(); h += '</div>'; h += drawerFoot(u, M); dr.innerHTML = h; return; }
     if (favList().length) {
       h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ 즐겨찾기<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
       favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(f.label) + '</a>'; });
@@ -447,10 +470,37 @@
       h += '</div></div>';
     });
     h += '</div>';
-    h += '<div class="tn-dfoot"><a class="tn-dfb" href="' + esc(REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback) + '">개선 요청</a>';
+    h += drawerFoot(u, M);
+    dr.innerHTML = h;
+  }
+  function drawerFoot(u, M) {
+    var h = '<div class="tn-dfoot"><a class="tn-dfb" href="' + esc(REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback) + '">개선 요청</a>';
     if (u) h += '<button type="button" class="tn-dlogout" data-act="logout">로그아웃</button>';
     h += '<button type="button" class="tn-dlegacy" data-act="legacy">' + (legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기') + '</button></div>';
-    dr.innerHTML = h;
+    return h;
+  }
+  // 현장 서랍(≤1023): 탭 1~6 과 같은 순서
+  function renderFieldDrawerBody() {
+    var I = fieldItems(), page = pageName(), h = '';
+    function di(it, label) { var href = window.hkhtHref(it); return '<a class="tn-di' + (page === window.hkhtPageName(href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '">' + esc(label || it.label) + '</a>'; }
+    if (favList().length) {
+      h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ 즐겨찾기<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(f.label) + '</a>'; });
+      h += '</div></div>';
+    }
+    h += '<div class="tn-dgroup' + (curProcess() ? ' open' : '') + '"><button type="button" class="tn-dg' + (curProcess() ? ' on' : '') + '" data-act="dg">공정<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+    I.procs.forEach(function (it) { h += di(it, it.label + ' 작업일지'); });
+    h += '</div></div>';
+    if (I.unified) h += '<a class="tn-dg' + (page === I.unified.href ? ' on' : '') + (fieldAllowed(I.unified) ? '' : ' off') + '" href="' + esc(I.unified.href) + '">' + esc(I.unified.label) + '</a>';
+    if (I.round) h += '<a class="tn-dg' + (page === I.round.href ? ' on' : '') + (fieldAllowed(I.round) ? '' : ' off') + '" href="' + esc(I.round.href) + '">' + esc(I.round.label) + '</a>';
+    if (I.view) {
+      var vOn = (I.view.children || []).some(function (c) { return c.href === page; });
+      h += '<div class="tn-dgroup' + (vOn ? ' open' : '') + '"><button type="button" class="tn-dg' + (vOn ? ' on' : '') + '" data-act="dg">조회<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      (I.view.children || []).forEach(function (c) { h += di(c); });
+      h += '</div></div>';
+    }
+    if (I.req) h += '<a class="tn-dg" href="' + esc(window.hkhtHref(I.req)) + '">' + esc(I.req.label) + '</a>';
+    return h;
   }
   function openDrawer() { renderDrawer(); document.body.classList.add('tn-drawer-open'); }
   function closeDrawer() { document.body.classList.remove('tn-drawer-open'); }
@@ -486,6 +536,7 @@
         var i = parseInt(b.getAttribute('data-i'), 10), l2 = favList().slice(), j = act === 'favup' ? i - 1 : i + 1;
         if (j < 0 || j >= l2.length) return; var t = l2[i]; l2[i] = l2[j]; l2[j] = t; setFavs(l2);
       }
+      else if (act === 'offmsg') { toast(b.getAttribute('data-msg') || '권한이 없어요'); }
       else if (act === 'procs') openProcPicker();
       else if (act === 'procback') { renderUser(); qs('#tn-user', header).classList.add('open'); }
       else if (act === 'procsave') {
@@ -545,8 +596,9 @@
   async function start() {
     header = document.getElementById('topnav');
     if (!header || !window.HKHT_MENU) return;
-    REPO = window.HKHT_REPO || 'wm';
     isField = header.hasAttribute('data-field');
+    if (isField && window.HKHT_REPO !== 'pm') window.HKHT_REPO = 'pm';   // 12/18: menu.js 가 <head> 에서 먼저 돌아 data-field 를 못 봤을 때(경로에 project-moon 이 없는 환경) 보정 — hkhtHref 도 이 값을 쓴다
+    REPO = window.HKHT_REPO || 'wm';
     if (isField) {
       document.body.classList.add('tn-field');
       // 페이지 body 여백(예: padding:20px) 안에 들어가므로 상단바를 가장자리까지 당긴다

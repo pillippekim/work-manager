@@ -91,12 +91,12 @@
       <h1>결재·보고함</h1>
       <div class="sub">내가 결재할 신청 · 처리한 것 · 참조 — 휴가·지출결의·구매신청·증명서 (정기 업무 보고는 2차)</div>
     </div>
-    <div class="header-actions"><a href="my_requests.html">내 신청</a><a href="hr_admin.html" id="lnkHr" class="hidden">인사관리</a></div>
+    <div class="header-actions"><a href="my_requests.html">전자결재</a><a href="hr_admin.html" id="lnkHr" class="hidden">인사관리</a></div>
   </div>
 </div>
 
 <div class="container">
-  <div class="no-permission hidden" id="noPerm"><div class="no-permission-icon">🔒</div><div class="no-permission-title">결재 역할이 있는 분만 볼 수 있는 페이지예요</div><div class="no-permission-msg">부서팀장·부문장·경영지원팀장·대표이사 역할이나 참조 지정이 있어야 합니다 (인사관리 › 조직·결재 역할). 내 신청은 <a href="my_requests.html">내 신청</a>에서 보세요.</div></div>
+  <div class="no-permission hidden" id="noPerm"><div class="no-permission-icon">🔒</div><div class="no-permission-title">결재 역할이 있는 분만 볼 수 있는 페이지예요</div><div class="no-permission-msg">부서팀장·부문장·경영지원팀장·대표이사 역할이나 참조 지정이 있어야 합니다 (인사관리 › 조직·결재 역할). 내 신청은 <a href="my_requests.html">전자결재</a>에서 보세요.</div></div>
   <div id="app" class="hidden">
     <div class="ap-tabs" id="tabs">
       <button class="ap-tab on" data-t="todo" onclick="setTab('todo')">내가 결재할 것 <span class="n z" id="nTodo">0</span></button><button class="ap-tab" data-t="done" onclick="setTab('done')">처리한 것 <span class="n z" id="nDone">0</span></button><button class="ap-tab" data-t="cc" onclick="setTab('cc')">참조 (지정된 양식·범위) <span class="n z" id="nCc">0</span></button>
