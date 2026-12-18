@@ -181,7 +181,7 @@
   }
 
   // ── 그리기: 상단바 뼈대 ──
-  function roleLabel(u) { if (!u) return ''; return u.user_type === 'super' ? '슈퍼관리자' : (u.department || u.process || (u.user_type === 'admin' ? '관리자' : '작업자')); }
+  function roleLabel(u) { if (!u) return ''; return u.user_type === 'super' ? '마스터' : (u.department || u.process || (u.user_type === 'admin' ? '관리자' : '작업자')); }
   function dateStr() { var n = new Date(), d = ['일', '월', '화', '수', '목', '금', '토']; return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0') + ' (' + d[n.getDay()] + ')'; }
   function homeHref() { return REPO === 'wm' ? 'index.html' : 'index.html'; }
 

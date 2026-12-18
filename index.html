@@ -244,7 +244,7 @@ var DAYS=['일','월','화','수','목','금','토'];
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},3500);}
 function can(page){ try{ return (typeof canShowMenuLink==='function') ? canShowMenuLink(ME, PERMS, page) : true; }catch(e){return true;} }
 function isAdmin(){ return ME && (ME.user_type==='super'||ME.user_type==='admin'); }
-function roleLabel(){ if(!ME)return ''; return ME.user_type==='super'?'슈퍼관리자':(ME.department||ME.process||(ME.user_type==='admin'?'관리자':'작업자')); }
+function roleLabel(){ if(!ME)return ''; return ME.user_type==='super'?'마스터':(ME.department||ME.process||(ME.user_type==='admin'?'관리자':'작업자')); }
 
 (async function(){
   var user = await checkAuth();

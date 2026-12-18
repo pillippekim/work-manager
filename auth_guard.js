@@ -49,7 +49,7 @@ window.getDefaultAccess = function(userInfo, category) {
     var ut = userInfo.user_type;
     var dept = userInfo.department || '';
 
-    if (ut === 'super') return true;            // 슈퍼관리자: 전체 허용
+    if (ut === 'super') return true;            // 마스터: 전체 허용
     if (!category) return true;                  // 분류 외 페이지(index 등): 허용
 
     // 시스템관리: 관리자 이상만
@@ -64,7 +64,7 @@ window.getDefaultAccess = function(userInfo, category) {
 // userInfo: users 레코드, perms: page_permissions.perms JSONB (없으면 null)
 window.canAccessPage = function(userInfo, perms, page) {
     if (!userInfo) return false;
-    if (userInfo.user_type === 'super') return true;   // 슈퍼관리자 항상 허용
+    if (userInfo.user_type === 'super') return true;   // 마스터 항상 허용
 
     var category = window.getPageCategory(page);
 
@@ -103,7 +103,7 @@ window.canAccessCategory = function(userInfo, perms, category) {
 window.canShowMenuLink = function (u, perms, href) {
     try {
         if (!u) return true;                       // 사용자 정보가 없으면 제한 없음(예전과 동일)
-        if (u.user_type === 'super') return true;  // 슈퍼관리자: 제한 없음
+        if (u.user_type === 'super') return true;  // 마스터: 제한 없음
         href = String(href || '');
         var pageName = href.split('/').pop().split('?')[0].split('#')[0];
         if (pageName === 'calendar.html') return true;   // 12/16 2차: 일정관리는 홈처럼 전 직원(회사 일정 공통). 쓰기 권한은 DB RLS 가 가름

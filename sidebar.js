@@ -105,7 +105,7 @@ function initSidebar() {
             if (cached) {
                 var u = JSON.parse(cached);
                 var avatar = u.name ? u.name.charAt(0) : '?';
-                var role = u.user_type === 'super' ? '슈퍼관리자' : (u.department || u.process || '');
+                var role = u.user_type === 'super' ? '마스터' : (u.department || u.process || '');
                 document.getElementById('headerUser').innerHTML =
                     '<div class="top-header-avatar">' + avatar + '</div>' +
                     '<div class="top-header-uinfo">' +
@@ -312,7 +312,7 @@ function applyAccessRestrictions() {
         var u = JSON.parse(cached);
         if (!u) return;
 
-        // 슈퍼관리자: 제한 없음
+        // 마스터: 제한 없음
         if (u.user_type === 'super') return;
 
         // 권한 레코드 로드

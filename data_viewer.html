@@ -719,7 +719,7 @@ th.sortable.desc::after { content:'▼'; color:#243bb2; }
     <div class="modal-sub" id="deleteMeta">-</div>
     <div style="background:#fff5f5;border:1px solid #fca5a5;border-radius:8px;padding:12px;margin-bottom:1rem;font-size:12px;color:#991b1b">
       ⚠️ 삭제 시 화면에서 숨겨지지만 데이터는 유지돼요.<br>
-      슈퍼관리자만 복구할 수 있어요.
+      마스터만 복구할 수 있어요.
     </div>
     <input type="hidden" id="del_table" />
     <input type="hidden" id="del_id" />
@@ -826,7 +826,7 @@ async function loadMyInfo() {
       myInfo = data;
     }
   } catch(e) {}
-  // 슈퍼관리자만 "삭제 포함" 토글 표시
+  // 마스터만 "삭제 포함" 토글 표시
   if (myInfo && myInfo.user_type === 'super') {
     document.getElementById('showDeletedBtn').classList.remove('hidden');
   }
@@ -836,7 +836,7 @@ async function loadMyInfo() {
 function canEditDelete(record) {
   if (!myInfo) return false;
 
-  // 슈퍼관리자: 무제한
+  // 마스터: 무제한
   if (myInfo.user_type === 'super') return true;
 
   // 관리자: 부서 권한 + 무제한
@@ -871,7 +871,7 @@ async function logAudit(action, table, recordId, before, after, reason) {
     action,
     changed_by_emp_code: myInfo.emp_code,
     changed_by_name: myInfo.name,
-    changed_by_dept: myInfo.department || (myInfo.user_type === 'super' ? '슈퍼관리자' : myInfo.process || ''),
+    changed_by_dept: myInfo.department || (myInfo.user_type === 'super' ? '마스터' : myInfo.process || ''),
     before_data: before,
     after_data: after,
     reason: reason || null
@@ -1021,7 +1021,7 @@ async function confirmDelete() {
   loadData();
 }
 
-// 슈퍼관리자: 삭제된 데이터 복구
+// 마스터: 삭제된 데이터 복구
 async function restoreRecord(table, recordId) {
   if (!confirm('이 데이터를 복구하시겠어요?')) return;
   const { error } = await db.from(table).update({

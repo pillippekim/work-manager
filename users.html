@@ -40,7 +40,7 @@
     <div class="header-row">
       <div>
         <h1>사용자 관리</h1>
-        <div class="sub">계정 생성 · 역할/부서/공정 · 비밀번호 초기화 (슈퍼관리자 전용)</div>
+        <div class="sub">계정 생성 · 역할/부서/공정 · 비밀번호 초기화 (마스터 전용)</div>
       </div>
     </div>
   </div>
@@ -52,7 +52,7 @@
     <div class="no-permission">
       <div class="no-permission-icon">🔒</div>
       <div class="no-permission-title">접근 권한이 없어요</div>
-      <div class="no-permission-msg">이 페이지는 슈퍼관리자만 접근할 수 있어요.</div>
+      <div class="no-permission-msg">이 페이지는 마스터만 접근할 수 있어요.</div>
     </div>
   </div>
 
@@ -80,7 +80,7 @@
           <input class="search-input" id="searchInput" placeholder="🔍 입사코드 / 이름 / 부서 검색" oninput="renderUsers()" />
           <select class="filter-select" id="filterType" onchange="renderUsers()">
             <option value="">전체 유형</option>
-            <option value="super">슈퍼관리자</option>
+            <option value="super">마스터</option>
             <option value="admin">관리자</option>
             <option value="worker">작업자</option>
           </select>
@@ -316,7 +316,7 @@ function renderUsers() {
   var html = '';
   for (var i = 0; i < filtered.length; i++) {
     var u = filtered[i];
-    var roleLabel = u.user_type === 'super' ? '슈퍼관리자' : u.user_type === 'admin' ? '관리자' : '작업자';
+    var roleLabel = u.user_type === 'super' ? '마스터' : u.user_type === 'admin' ? '관리자' : '작업자';
     var roleClass = u.user_type === 'super' ? 'role-super' : u.user_type === 'admin' ? 'role-admin' : 'role-worker';
     var deptOrProcess = u.user_type === 'worker' ? (u.process || '-') : (u.department || '-');
     var pwdHtml = u.password_changed
@@ -330,7 +330,7 @@ function renderUsers() {
         '<button class="btn-sm btn-toggle" onclick="toggleActive(' + u.id + ', ' + u.active + ')">' + (u.active ? '비활성' : '활성') + '</button>' +
         '<button class="btn-sm btn-del" onclick="deleteUser(\'' + u.auth_user_id + '\',' + u.id + ',\'' + u.name + '\')">삭제</button>';
     } else {
-      actionsHtml = '<span style="color:#aaa;font-size:11px">슈퍼관리자</span>';
+      actionsHtml = '<span style="color:#aaa;font-size:11px">마스터</span>';
     }
     html += '<tr>' +
       '<td style="font-weight:500">' + u.emp_code + '</td>' +

@@ -306,7 +306,7 @@ th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortabl
       <div class="pm-sec on" data-s="acct">
         <h4>① 계정 <span class="chip n">로그인 계정</span></h4>
         <div class="row2">
-          <div class="fg"><label>구분(유형)</label><select id="pmType" disabled><option value="worker">현장(작업자)</option><option value="portal">사무실</option><option value="admin">관리자</option><option value="super">슈퍼관리자</option></select><div class="hint">유형 변경은 사용자 관리에서(다음 묶음에 옮김)</div></div>
+          <div class="fg"><label>구분(유형)</label><select id="pmType" disabled><option value="worker">현장(작업자)</option><option value="portal">사무실</option><option value="admin">관리자</option><option value="super">마스터</option></select><div class="hint">유형 변경은 사용자 관리에서(다음 묶음에 옮김)</div></div>
           <div class="fg"><label>재직 상태</label><select id="pmActive"><option value="true">재직 (계정 활성)</option><option value="false">퇴직·비활성 (로그인 차단, 작업자 목록에서도 숨김)</option></select></div>
         </div>
         <div class="row2">
@@ -642,7 +642,7 @@ function render() {
     var dep = ''; if (u.deputy_emp_code) { var d = users.filter(function (x) { return x.emp_code === u.deputy_emp_code; })[0]; dep = (d ? d.name : u.deputy_emp_code); }
     var ab = u.absent_until ? ' <span class="absent">' + (u.absent_until >= today ? '부재 ~' + u.absent_until : '(부재 종료 ' + u.absent_until + ')') + '</span>' : '';
     return '<tr' + (u.active ? '' : ' style="opacity:.5"') + '><td>' + esc(u.emp_code) + '</td><td><strong>' + esc(u.name) + '</strong>' + (u.active ? '' : ' <span class="status-badge status-inactive">비활성</span>') + '</td>'
-      + '<td>' + esc(u.user_type === 'worker' ? '현장' : u.user_type === 'super' ? '슈퍼' : u.user_type === 'admin' ? '관리자' : '사무실') + '</td>'
+      + '<td>' + esc(u.user_type === 'worker' ? '현장' : u.user_type === 'super' ? '마스터' : u.user_type === 'admin' ? '관리자' : '사무실') + '</td>'
       + '<td>' + esc(u.department || u.process || '-') + (u.job_position ? ' <span class="scope">' + esc(u.job_position) + '</span>' : '') + '</td>'
       + '<td>' + role + '</td><td class="scope">' + esc(scopeText(u)) + '</td><td>' + esc(dep) + ab + '</td><td>' + esc(u.hire_date || '') + '</td>'
       + '<td style="white-space:nowrap">' + (canEdit ? '<button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="openMo(\'' + esc(u.emp_code) + '\')">역할 지정</button> ' : '') + '<button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="showLineOf(\'' + esc(u.emp_code) + '\')">결재선</button></td></tr>';
@@ -713,7 +713,7 @@ document.addEventListener('keydown', function (e) {
 /* ── 인원 탭 (플랜 B 묶음 ①, 12/18) ── */
 var SU = 'https://vpaixxlhzkwtgcllimvn.supabase.co', FUNCTIONS_URL = SU + '/functions/v1/user-admin';   // users.html 과 같은 Edge Function (계정 생성·비밀번호 초기화)
 var people = [], peopleMap = {}, pmEditing = null, busyP = false, peopleFallback = false;
-var TYPE_KO = { worker: '현장', portal: '사무실', admin: '관리자', super: '슈퍼' };
+var TYPE_KO = { worker: '현장', portal: '사무실', admin: '관리자', super: '마스터' };
 function isKoreanName(n) { return /^[가-힣\s·]+$/.test(String(n || '').trim()); }
 function natOf(p) { return p ? (p.nationality || (isKoreanName(p.name) ? '한국' : null)) : null; }   // 12/18 사장님: 한글 이름은 국적 '한국' 자동(미입력이면)
 function isForeign(p) { return !!(p && ((natOf(p) && natOf(p) !== '한국') || p.visa_type)); }
