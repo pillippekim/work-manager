@@ -290,7 +290,7 @@ async function loadNotices(){
 
 /* ── ② 일정관리 (이번 주 7칸) ── */
 var weekOffset=0, EVENTS=[], HOLS={};
-function weekStart(off){ var d=new Date(); d.setHours(0,0,0,0); var dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow+off*7); return d; }
+function weekStart(off){ var d=new Date(); d.setHours(0,0,0,0); var dow=d.getDay(); d.setDate(d.getDate()-dow+off*7); return d; }   // 12/18 사장님: 주 시작 = 일요일(일~토)
 function setWeek(off){ weekOffset=off; document.getElementById('wkThis').classList.toggle('on',off===0); document.getElementById('wkNext').classList.toggle('on',off===1); loadCalendar(); }
 async function loadCalendar(){
   var ws=weekStart(weekOffset), we=new Date(ws); we.setDate(we.getDate()+7); var last=new Date(we.getTime()-1);

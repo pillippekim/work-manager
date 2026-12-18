@@ -230,8 +230,8 @@ try{ var f=JSON.parse(localStorage.getItem('hkht_cal_filter')||'null'); if(f) FI
 
 /* ── 범위 계산·조회 ── */
 function viewRange(){
-  if(view==='month'){ var f=new Date(cursor.getFullYear(),cursor.getMonth(),1); var s=addDays(f,-((f.getDay()+6)%7)); return [s, addDays(s,42)]; }
-  if(view==='week'){ var ws=addDays(cursor,-((cursor.getDay()+6)%7)); return [ws, addDays(ws,7)]; }
+  if(view==='month'){ var f=new Date(cursor.getFullYear(),cursor.getMonth(),1); var s=addDays(f,-f.getDay()); return [s, addDays(s,42)]; }   // 12/18 사장님: 주 시작 = 일요일
+  if(view==='week'){ var ws=addDays(cursor,-cursor.getDay()); return [ws, addDays(ws,7)]; }
   if(view==='day'){ return [new Date(cursor), addDays(cursor,1)]; }
   return [new Date(cursor), addDays(cursor,14)];
 }
@@ -272,7 +272,7 @@ async function render(){
 }
 function renderMonth(start){
   var today=ymd(new Date()), m=cursor.getMonth(), h='';
-  ['월','화','수','목','금','토','일'].forEach(function(d,i){ h+='<div class="dh'+(i===6?' sun':(i===5?' sat':''))+'">'+d+'</div>'; });
+  ['일','월','화','수','목','금','토'].forEach(function(d,i){ h+='<div class="dh'+(i===0?' sun':(i===6?' sat':''))+'">'+d+'</div>'; });   // 12/18: 일~토
   for(var i=0;i<42;i++){
     var d=addDays(start,i), key=ymd(d), evs=evsOf(d), hol=FILTER.holiday?HOLS[key]:null;
     var cls='cell'+(d.getMonth()!==m?' other':'')+(key===today?' today':'')+(d.getDay()===0?' sun':'')+(d.getDay()===6?' sat':'')+(hol?' hol':'')+((d.getDay()===0||d.getDay()===6||hol)?' off':'');
@@ -341,9 +341,9 @@ function renderList(start,days){
   return '<div class="lst">'+(any?h:'<div class="empty">2주 안에 일정이 없어요</div>')+'</div>';
 }
 function renderMini(){
-  var f=new Date(miniMonth), s=addDays(f,-((f.getDay()+6)%7)), today=ymd(new Date()), cur=ymd(cursor), h='';
+  var f=new Date(miniMonth), s=addDays(f,-f.getDay()), today=ymd(new Date()), cur=ymd(cursor), h='';
   document.getElementById('miniTitle').textContent=f.getFullYear()+'년 '+(f.getMonth()+1)+'월';
-  ['월','화','수','목','금','토','일'].forEach(function(d){ h+='<div class="h">'+d+'</div>'; });
+  ['일','월','화','수','목','금','토'].forEach(function(d){ h+='<div class="h">'+d+'</div>'; });
   for(var i=0;i<42;i++){ var d=addDays(s,i), key=ymd(d); var has=EVENTS.some(function(e){return visible(e)&&onDay(e,d);}); h+='<button type="button" class="'+(d.getMonth()!==f.getMonth()?'other ':'')+(key===today?'today ':'')+(key===cur?'sel ':'')+(has?'dot':'')+'" onclick="goDate(\''+key+'\')">'+d.getDate()+'</button>'; }
   document.getElementById('mini').innerHTML=h;
 }
