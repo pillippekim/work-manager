@@ -189,22 +189,61 @@
   function dateStr() { var n = new Date(), d = ['일', '월', '화', '수', '목', '금', '토']; return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0') + ' (' + d[n.getDay()] + ')'; }
   function homeHref() { return REPO === 'wm' ? 'index.html' : 'index.html'; }
 
+  // ── 2026-12-21 사장님: 언어 선택은 상단바 한 자리(현장만) + 상단 메뉴 글자 번역 — hkht-ops FIELD_TOPNAV_PLAN_D.md 6절 · 용어 I18N_GLOSSARY.md 1절. 포털(wm)은 항상 한국어 ──
+  var LANGS = [{ code: 'ko', flag: '🇰🇷', name: '한국어', short: 'KO' }, { code: 'en', flag: '🇬🇧', name: 'English', short: 'EN' }, { code: 'id', flag: '🇮🇩', name: 'Bahasa Indonesia', short: 'ID' }];
+  if (window.HKHT_LANG_VI) LANGS.push({ code: 'vi', flag: '🇻🇳', name: 'Tiếng Việt', short: 'VI' });   // i18n.js 가 베트남어 사전을 갖추면 window.HKHT_LANG_VI = true 로 켠다
+  function lang() { if (!isField) return 'ko'; try { var l = localStorage.getItem('hkht_lang') || 'ko'; return LANGS.some(function (x) { return x.code === l; }) ? l : 'ko'; } catch (e) { return 'ko'; } }
+  // 상단바 글자 사전 — 영어 먼저(사장님 12/18), 인니·베트남은 2차에 채움(없으면 영어로)
+  var TN_I18N = {
+    '언어': { en: 'Language' }, '현장': { en: 'Field' }, '포털': { en: 'Portal' }, '개선 요청': { en: 'Feedback' },
+    '즐겨찾기': { en: 'Favorites' }, '기기 공통 저장': { en: 'Saved for all devices' }, '불러오는 중…': { en: 'Loading…' },
+    '★ 를 눌러 자주 쓰는 화면을 넣어 보세요': { en: 'Press ★ to add screens you use often' }, '▲▼ 순서 · ✕ 빼기': { en: '▲▼ order · ✕ remove' },
+    '화면 제목 옆 ★ 로 넣고 빼요': { en: 'Add or remove with ★ next to the page title' }, '추가 닫기': { en: 'Close' }, '＋ 추가': { en: '＋ Add' }, '완료': { en: 'Done' }, '편집': { en: 'Edit' }, '추가됨': { en: 'Added' }, '권한 없음': { en: 'No permission' },
+    '공정': { en: 'Process' }, '공정 작업일지': { en: 'Process reports' }, '공정 흐름 순 · ★ 나의 공정': { en: 'Flow order · ★ my processes' }, '{p} 공정은 권한이 없어요 (관리자에게 요청)': { en: 'No permission for {p} (ask your supervisor)' },
+    '통합일지': { en: 'Combined' }, '통합 작업일지': { en: 'Combined report' }, '공정검사': { en: 'Patrol' }, '공정검사 CHECK SHEET': { en: 'Patrol CHECK SHEET' },
+    '조회': { en: 'View' }, '보기 전용': { en: 'View only' }, '{p}는 {w}만 볼 수 있어요': { en: '{p}: {w} only' }, '관리자': { en: 'Admin' },
+    '모든 공정 · 날짜별': { en: 'All processes · by date' }, '검사기준서 · 작업표준서': { en: 'Inspection & work standards' },
+    '내 작업 기록': { en: 'My work log' }, '문서 조회': { en: 'Documents' }, '설비점검 조회': { en: 'Machine check records' }, '데이터 조회': { en: 'Data lookup' }, '공정검사 조회': { en: 'Inspection records' },
+    '전자결재': { en: 'Approvals' }, '대기': { en: 'Pending' },
+    '성형': { en: 'Molding' }, '재단': { en: 'Cutting' }, '혼련': { en: 'Mixing' }, '사상': { en: 'Finishing' }, '조립': { en: 'Assembly' }, '검사': { en: 'Inspection' }, '포장': { en: 'Packaging' }, '쇼트': { en: 'Shot' }, '2차가류': { en: 'Post-cure' }, '도포': { en: 'Coating' }, '작업일지': { en: 'report' },
+    '작업자': { en: 'Worker' }, '마스터': { en: 'Master' }, '업무관리 포털 ↗': { en: 'Work portal ↗' }, '비밀번호 변경': { en: 'Change password' }, '새 메뉴로 돌아가기': { en: 'Back to new menu' }, '이전 메뉴 보기': { en: 'Show old menu' }, '로그아웃': { en: 'Log out' },
+    '★ 나의 공정 — 탭 줄 맨 앞에 고정': { en: '★ My processes — pinned first' }, '저장': { en: 'Save' }, '← 돌아가기': { en: '← Back' }, '나의 공정을 저장했어요': { en: 'My processes saved' }, '저장하지 못했어요': { en: 'Could not save' }, '권한이 없어요': { en: 'No permission' }, '공정순회': { en: 'Patrol' }, '비밀번호': { en: 'Password' }
+  };
+  function L(s) { var l = lang(); if (l === 'ko' || s == null) return s; var m = TN_I18N[s]; if (m) return m[l] || m.en || s; var p = /^(.+) 작업일지$/.exec(s); return p ? L(p[1]) + ' ' + L('작업일지') : s; }   // '검사 작업일지'(즐겨찾기 이름) → 'Inspection report'
+  function setLang(code) {
+    try { if (typeof window.setLanguage === 'function') window.setLanguage(code); else localStorage.setItem('hkht_lang', code); } catch (e) { try { localStorage.setItem('hkht_lang', code); } catch (e2) {} }
+    setTimeout(function () { location.reload(); }, 150);   // i18n.js setLanguage 의 users.language 저장(비동기)에 잠깐 틈
+  }
+  function langItemHtml() {
+    var cur = lang(), cl = LANGS.filter(function (x) { return x.code === cur; })[0] || LANGS[0];
+    var h = '<div class="tn-item tn-fitem tn-langitem" id="tn-langitem"><button type="button" class="tn-fb tn-langbtn" data-act="toggle" aria-haspopup="true" title="' + esc(L('언어')) + '"><span class="tn-fbico" aria-hidden="true">🌐</span><span class="tn-lbl">' + esc(cl.short) + '</span></button>';
+    h += '<div class="tn-dd tn-langdd"><div class="tn-ph">' + esc(L('언어')) + '<span>' + (cur === 'ko' ? 'Language' : '언어') + '</span></div>';
+    LANGS.forEach(function (x) { h += '<a href="#" class="' + (x.code === cur ? 'on' : '') + '" data-act="lang" data-lang="' + x.code + '"><span class="tn-ico">' + x.flag + '</span>' + esc(x.name) + (x.code === cur ? '<span class="tn-ar">✓</span>' : '') + '</a>'; });
+    return h + '</div></div>';
+  }
+  function drawerLangHtml() {
+    var cur = lang(), h = '<div class="tn-dlang">';
+    LANGS.forEach(function (x) { h += '<button type="button" class="tn-dlangbtn' + (x.code === cur ? ' on' : '') + '" data-act="lang" data-lang="' + x.code + '">' + x.flag + ' ' + esc(x.name) + '</button>'; });
+    return h + '</div>';
+  }
+
   function renderShell() {
     var M = window.HKHT_MENU;
     var fbHref = REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback;
     var h = '<div class="tn-bar">';
     h += '<button type="button" class="tn-burger" aria-label="메뉴 열기" data-act="drawer">' + BURGER_SVG + '</button>';   // 12/18 플랜 D: 현장도 ≤1023 은 ☰ 서랍
-    h += '<a class="tn-logo" href="' + homeHref() + '"><img src="hkht_logo.png" alt="HKHT">' + (isField ? '<span class="tn-field-tag">현장</span>' : '<span class="tn-brand">㈜한국하이테크</span>') + '</a>';
+    h += '<a class="tn-logo" href="' + homeHref() + '"><img src="hkht_logo.png" alt="HKHT">' + (isField ? '<span class="tn-field-tag">' + esc(L('현장')) + '</span>' : '<span class="tn-brand">㈜한국하이테크</span>') + '</a>';
     if (isField) {
       h += '<nav class="tn-tabs" id="tn-tabs" aria-label="공정"></nav>';
     } else {
       h += '<nav class="tn-nav" id="tn-nav" aria-label="주 메뉴"></nav>';
     }
     h += '<div class="tn-right">';
-    if (REPO === 'pm') h += '<a class="tn-fb tn-portal" href="' + esc(M.WM + 'index.html') + '" title="업무관리 포털로"><span aria-hidden="true">🏠</span><span class="tn-lbl"> 포털</span></a>';   // 12/16 사장님: 현장 → 포털 돌아가는 버튼
+    if (isField) h += langItemHtml();   // 12/21 사장님: 🌐 언어 — 오른쪽 묶음 맨 앞(현장만)
+    if (REPO === 'pm') h += '<a class="tn-fb tn-portal" href="' + esc(M.WM + 'index.html') + '" title="업무관리 포털로"><span aria-hidden="true">🏠</span><span class="tn-lbl"> ' + esc(L('포털')) + '</span></a>';   // 12/16 사장님: 현장 → 포털 돌아가는 버튼
     if (REPO === 'wm') h += '<a class="tn-fb tn-fieldlink" href="' + esc(M.PM + 'index.html') + '" title="현장 작업일지 프로그램으로"><span aria-hidden="true">📝</span><span class="tn-lbl"> 현장</span></a>';   // 12/17 사장님: 포털 → 현장 바로가기 (현장의 '🏠 포털' 과 짝)
     if (REPO === 'wm') h += '<a class="tn-fb tn-appr" id="tn-appr" href="my_requests.html" title="전자결재"><span class="tn-fbico" aria-hidden="true">📋</span><span class="tn-lbl">전자결재</span><span class="tn-badge" style="display:none"></span></a>';   // 2026-12-21 알림 1단계: 결재할·참조 새·내 신청 결과 합계
-    h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-fbico" aria-hidden="true">💬</span><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
+    h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-fbico" aria-hidden="true">💬</span><span class="tn-lbl">' + esc(L('개선 요청')) + '</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
     if (!isField) h += '<span class="tn-date">' + dateStr() + '</span>';
     h += '<div class="tn-user" id="tn-user"></div>';
     h += '</div></div>';
@@ -219,12 +258,12 @@
     if (!u) { box.innerHTML = ''; return; }
     if (!isField) setTimeout(renderApprCount, 0);   // 포털 배지 (현장은 renderFieldTabs → renderReqCount)
     var name = u.name || '-';
-    var h = '<button type="button" class="tn-chip" data-act="user" aria-haspopup="true"><span class="tn-avatar">' + esc(name.charAt(0)) + '</span><span><span class="tn-uname">' + esc(name) + '</span> <span class="tn-urole">' + esc(roleLabel(u)) + '</span></span><span class="tn-caret">▾</span></button>';
-    h += '<div class="tn-dd"><div class="tn-uhead">' + esc(name) + ' · ' + esc(roleLabel(u)) + '</div>';
-    if (REPO === 'pm') h += '<button type="button" data-act="go" data-href="' + esc(window.HKHT_MENU.WM + 'index.html') + '">업무관리 포털 ↗</button>';
-    h += '<button type="button" data-act="go" data-href="' + esc(REPO === 'pm' ? 'change_password.html' : window.HKHT_MENU.PM + 'change_password.html') + '">비밀번호 변경</button>';
-    h += '<button type="button" data-act="legacy">' + (legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기') + '</button>';
-    h += '<div class="tn-hr"></div><button type="button" class="tn-logout" data-act="logout">로그아웃</button></div>';
+    var h = '<button type="button" class="tn-chip" data-act="user" aria-haspopup="true"><span class="tn-avatar">' + esc(name.charAt(0)) + '</span><span><span class="tn-uname">' + esc(name) + '</span> <span class="tn-urole">' + esc(L(roleLabel(u))) + '</span></span><span class="tn-caret">▾</span></button>';
+    h += '<div class="tn-dd"><div class="tn-uhead">' + esc(name) + ' · ' + esc(L(roleLabel(u))) + '</div>';
+    if (REPO === 'pm') h += '<button type="button" data-act="go" data-href="' + esc(window.HKHT_MENU.WM + 'index.html') + '">' + esc(L('업무관리 포털 ↗')) + '</button>';
+    h += '<button type="button" data-act="go" data-href="' + esc(REPO === 'pm' ? 'change_password.html' : window.HKHT_MENU.PM + 'change_password.html') + '">' + esc(L('비밀번호 변경')) + '</button>';
+    h += '<button type="button" data-act="legacy">' + esc(L(legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기')) + '</button>';
+    h += '<div class="tn-hr"></div><button type="button" class="tn-logout" data-act="logout">' + esc(L('로그아웃')) + '</button></div>';
     box.innerHTML = h;
   }
 
@@ -235,7 +274,7 @@
     var cur = window.hkhtCurrent();
     var h = '';
     // ★ 즐겨찾기
-    h += '<div class="tn-item tn-favitem" id="tn-favitem"><button type="button" class="tn-top tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + '즐겨찾기 <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
+    h += '<div class="tn-item tn-favitem" id="tn-favitem"><button type="button" class="tn-top tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + esc(L('즐겨찾기')) + ' <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
     tree.forEach(function (g) {
       if (!g.visible) return;
       var isOn = cur.group === g.id;
@@ -271,16 +310,16 @@
     var list = favList();
     var allow = state.user ? allowedItemMap() : {};
     var h = '', curId = window.hkhtCurrent().id;
-    if (isField) h += '<div class="tn-ph">★ 즐겨찾기<span>기기 공통 저장</span></div>';   // 12/18 패널 일원화
-    if (!state.favs) h += '<div class="tn-favempty">불러오는 중…</div>';
-    else if (!list.length) h += '<div class="tn-favempty">' + (isField ? '★ 를 눌러 자주 쓰는 화면을 넣어 보세요' : '아직 즐겨찾기가 없어요.<br>페이지 제목 옆 ★ 을 누르면 여기에 담겨요.') + '</div>';
+    if (isField) h += '<div class="tn-ph">★ ' + esc(L('즐겨찾기')) + '<span>' + esc(L('기기 공통 저장')) + '</span></div>';   // 12/18 패널 일원화
+    if (!state.favs) h += '<div class="tn-favempty">' + esc(L('불러오는 중…')) + '</div>';
+    else if (!list.length) h += '<div class="tn-favempty">' + (isField ? esc(L('★ 를 눌러 자주 쓰는 화면을 넣어 보세요')) : '아직 즐겨찾기가 없어요.<br>페이지 제목 옆 ★ 을 누르면 여기에 담겨요.') + '</div>';
     list.forEach(function (f, i) {
       var off = allow[f.id] === false, cur = f.id === curId;
       h += '<div class="tn-favrow"><button type="button" class="tn-favmv" data-act="favup" data-i="' + i + '" title="위로">▲</button><button type="button" class="tn-favmv" data-act="favdn" data-i="' + i + '" title="아래로">▼</button>'
-        + '<a class="' + (off ? 'off' : '') + (cur ? ' on' : '') + '" href="' + esc(f.href) + '"' + (/^https?:/.test(f.href) && REPO === 'wm' && /project-moon/.test(f.href) ? ' target="_blank" rel="noopener"' : '') + '>' + (isField ? '<span class="tn-cstar' + (cur ? ' cur' : '') + '">★</span>' : '') + esc(f.label) + (off ? '<span class="tn-ar">권한 없음</span>' : '') + '</a>'
+        + '<a class="' + (off ? 'off' : '') + (cur ? ' on' : '') + '" href="' + esc(f.href) + '"' + (/^https?:/.test(f.href) && REPO === 'wm' && /project-moon/.test(f.href) ? ' target="_blank" rel="noopener"' : '') + '>' + (isField ? '<span class="tn-cstar' + (cur ? ' cur' : '') + '">★</span>' : '') + esc(L(f.label)) + (off ? '<span class="tn-ar">' + esc(L('권한 없음')) + '</span>' : '') + '</a>'
         + '<button type="button" class="tn-favx" data-act="favdel" data-id="' + esc(f.id) + '" title="빼기">✕</button></div>';
     });
-    h += '<div class="tn-favfoot"><span class="tn-favhint">' + (state.favEditing ? '▲▼ 순서 · ✕ 빼기' : (isField ? '화면 제목 옆 ★ 로 넣고 빼요' : '기기 공통 저장')) + '</span><span><button type="button" data-act="favaddtoggle">' + (state.favAdding ? '추가 닫기' : '＋ 추가') + '</button><button type="button" data-act="favedit">' + (state.favEditing ? '완료' : '편집') + '</button></span></div>';
+    h += '<div class="tn-favfoot"><span class="tn-favhint">' + esc(L(state.favEditing ? '▲▼ 순서 · ✕ 빼기' : (isField ? '화면 제목 옆 ★ 로 넣고 빼요' : '기기 공통 저장'))) + '</span><span><button type="button" data-act="favaddtoggle">' + esc(L(state.favAdding ? '추가 닫기' : '＋ 추가')) + '</button><button type="button" data-act="favedit">' + esc(L(state.favEditing ? '완료' : '편집')) + '</button></span></div>';
     // ＋ 추가: 허용된 메뉴 중 아직 없는 것 (묶음별)
     if (state.favAdding) {
       var items = window.hkhtAllItems().filter(function (it) { return it.id !== 'home' && allow[it.id] !== false; });
@@ -289,10 +328,10 @@
       if (isField && order.indexOf('현장') > 0) { order.splice(order.indexOf('현장'), 1); order.unshift('현장'); }   // 12/18: 현장에서는 현장 묶음 먼저
       h += '<div class="tn-favadd">';
       order.forEach(function (g) {
-        h += '<div class="tn-sub">' + esc(g) + '</div>';
+        h += '<div class="tn-sub">' + esc(L(g)) + '</div>';
         byGroup[g].forEach(function (it) {
           var has = favHas(it.id);
-          h += '<button type="button" class="tn-favadditem' + (has ? ' has' : '') + '" data-act="favadd" data-id="' + esc(it.id) + '"' + (has ? ' disabled' : '') + '><span class="tn-ico">' + esc(it.icon) + '</span>' + esc(it.label) + (has ? '<span class="tn-ar">추가됨</span>' : '<span class="tn-ar">＋</span>') + '</button>';
+          h += '<button type="button" class="tn-favadditem' + (has ? ' has' : '') + '" data-act="favadd" data-id="' + esc(it.id) + '"' + (has ? ' disabled' : '') + '><span class="tn-ico">' + esc(it.icon) + '</span>' + esc(L(it.label)) + (has ? '<span class="tn-ar">' + esc(L('추가됨')) + '</span>' : '<span class="tn-ar">＋</span>') + '</button>';
         });
       });
       h += '</div>';
@@ -394,37 +433,37 @@
   function viewHint(it) {   // 조회 패널 오른쪽 작은 글자: 누가 볼 수 있나 (auth_guard PAGE_PERMISSIONS 기준)
     var perm = permOf(it.href); if (!perm) return '';
     var wk = perm.worker || []; if (wk.indexOf('all') !== -1) return '';
-    return wk.length ? '관리자 · ' + wk.join('·') : '관리자';
+    return wk.length ? L('관리자') + ' · ' + wk.map(L).join('·') : L('관리자');
   }
   function curProcess() { var page = pageName(), it = fieldItems().procs.filter(function (x) { return x.href === page; })[0]; return it ? it.process : null; }
   function fieldHref(it) { return window.hkhtHref({ href: it.href, repo: it.repo || 'pm' }); }   // 12/18 사장님 발견: 현장 항목은 repo 기본값이 'pm' — hkhtHref 의 기본값('wm')을 그대로 쓰면 전자결재 탭이 포털로 갔음
-  function tabLink(it, label, extraCls) { var page = pageName(), href = fieldHref(it); return '<a class="tn-tab' + (extraCls || '') + (page === window.hkhtPageName(href) && !/^https?:/.test(it.href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '" title="' + esc(it.label) + '">' + label + '</a>'; }
+  function tabLink(it, label, extraCls) { var page = pageName(), href = fieldHref(it); return '<a class="tn-tab' + (extraCls || '') + (page === window.hkhtPageName(href) && !/^https?:/.test(it.href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '" title="' + esc(L(it.label)) + '">' + label + '</a>'; }
   function renderFieldTabs() {
     var nav = qs('#tn-tabs', header); if (!nav) return;
     var I = fieldItems(), page = pageName(), cp = curProcess(), h = '';
     // 1 ★ 즐겨찾기 ▾
-    h += '<div class="tn-item tn-fitem tn-favitem" id="tn-favitem"><button type="button" class="tn-tab tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + '즐겨찾기 <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
+    h += '<div class="tn-item tn-fitem tn-favitem" id="tn-favitem"><button type="button" class="tn-tab tn-favbtn" data-act="toggle" aria-haspopup="true">' + STAR_SVG + esc(L('즐겨찾기')) + ' <span class="tn-caret">▾</span></button><div class="tn-dd tn-favdd" id="tn-favdd"></div></div>';
     h += '<span class="tn-tabsep" aria-hidden="true"></span>';
     // 2 공정 ▾ (현재 공정을 탭 글자에 작게)
     var mineP = effectiveProcs(false);
-    h += '<div class="tn-item tn-fitem tn-procitem' + (cp ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">공정 <span class="tn-caret">▾</span>' + (cp ? '<span class="tn-tabcur">' + esc(cp) + '</span>' : '') + '</button><div class="tn-dd tn-procdd">';
-    h += '<div class="tn-ph">공정 작업일지<span>공정 흐름 순 · ★ 나의 공정</span></div>';   // 12/18 패널 일원화(플랜 D 5절)
-    I.procs.forEach(function (it) { var ok = fieldAllowed(it), mine = mineP.indexOf(it.process) !== -1; h += '<a class="' + (page === it.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(it.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(it.label) + ' 공정은 권한이 없어요 (관리자에게 요청)"') + '>' + (mine ? '<span class="tn-cstar">★</span>' : '') + esc(it.label) + (ok ? '' : '<span class="tn-ar">권한 없음</span>') + '</a>'; });
+    h += '<div class="tn-item tn-fitem tn-procitem' + (cp ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">' + esc(L('공정')) + ' <span class="tn-caret">▾</span>' + (cp ? '<span class="tn-tabcur">' + esc(L(cp)) + '</span>' : '') + '</button><div class="tn-dd tn-procdd">';
+    h += '<div class="tn-ph">' + esc(L('공정 작업일지')) + '<span>' + esc(L('공정 흐름 순 · ★ 나의 공정')) + '</span></div>';   // 12/18 패널 일원화(플랜 D 5절)
+    I.procs.forEach(function (it) { var ok = fieldAllowed(it), mine = mineP.indexOf(it.process) !== -1; h += '<a class="' + (page === it.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(it.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(L('{p} 공정은 권한이 없어요 (관리자에게 요청)').replace('{p}', L(it.label))) + '"') + '>' + (mine ? '<span class="tn-cstar">★</span>' : '') + esc(L(it.label)) + (ok ? '' : '<span class="tn-ar">' + esc(L('권한 없음')) + '</span>') + '</a>'; });
     h += '</div></div>';
     // 3 통합일지 · 4 공정검사
-    if (I.unified) h += tabLink(I.unified, esc(I.unified.short || I.unified.label));
-    if (I.round) h += tabLink(I.round, esc(I.round.short || I.round.label));
+    if (I.unified) h += tabLink(I.unified, esc(L(I.unified.short || I.unified.label)));
+    if (I.round) h += tabLink(I.round, esc(L(I.round.short || I.round.label)));
     h += '<span class="tn-tabsep" aria-hidden="true"></span>';
     // 5 조회 ▾
     if (I.view) {
       var vOn = (I.view.children || []).some(function (c) { return c.href === page; });
-      h += '<div class="tn-item tn-fitem tn-viewitem' + (vOn ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">조회 <span class="tn-caret">▾</span></button><div class="tn-dd tn-viewdd">';
-      h += '<div class="tn-ph">조회<span>보기 전용</span></div>';
-      (I.view.children || []).forEach(function (c) { var ok = fieldAllowed(c), ph = viewHint(c), hint = ph || c.hint || ''; h += '<a class="' + (page === c.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(c.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(c.label) + '는 ' + esc(ph || '관리자') + '만 볼 수 있어요"') + '>' + esc(c.label) + (hint ? '<span class="tn-ar">' + esc(hint) + '</span>' : '') + '</a>'; });
+      h += '<div class="tn-item tn-fitem tn-viewitem' + (vOn ? ' on' : '') + '"><button type="button" class="tn-tab" data-act="toggle" aria-haspopup="true">' + esc(L('조회')) + ' <span class="tn-caret">▾</span></button><div class="tn-dd tn-viewdd">';
+      h += '<div class="tn-ph">' + esc(L('조회')) + '<span>' + esc(L('보기 전용')) + '</span></div>';
+      (I.view.children || []).forEach(function (c) { var ok = fieldAllowed(c), ph = viewHint(c), hint = ph || c.hint || ''; h += '<a class="' + (page === c.href ? 'on' : '') + (ok ? '' : ' off') + '" href="' + esc(c.href) + '"' + (ok ? '' : ' data-act="offmsg" data-msg="' + esc(L('{p}는 {w}만 볼 수 있어요').replace('{p}', L(c.label)).replace('{w}', ph || L('관리자'))) + '"') + '>' + esc(L(c.label)) + (hint ? '<span class="tn-ar">' + esc(L(hint)) + '</span>' : '') + '</a>'; });
       h += '</div></div>';
     }
     // 6 전자결재 (대기 N)
-    if (I.req) h += tabLink(I.req, esc(I.req.label) + '<span class="tn-tabn" id="tn-reqn" style="display:none"></span>', ' tn-reqtab');
+    if (I.req) h += tabLink(I.req, esc(L(I.req.label)) + '<span class="tn-tabn" id="tn-reqn" style="display:none"></span>', ' tn-reqtab');
     nav.innerHTML = h;
     renderFavs(); renderReqCount();
   }
@@ -473,7 +512,7 @@
   var REQN_KEY = 'hkht_reqn';
   async function renderReqCountLegacy() {
     var el = qs('#tn-reqn', header), u = state.user; if (!el || !u || !u.emp_code) return;
-    function show(n) { var e2 = qs('#tn-reqn', header); if (!e2) return; e2.textContent = n > 0 ? '대기 ' + n : ''; e2.style.display = n > 0 ? '' : 'none'; }
+    function show(n) { var e2 = qs('#tn-reqn', header); if (!e2) return; e2.textContent = n > 0 ? L('대기') + ' ' + n : ''; e2.style.display = n > 0 ? '' : 'none'; }
     var cached = null; try { cached = JSON.parse(sessionStorage.getItem(REQN_KEY) || 'null'); } catch (e) {}
     if (cached && cached.emp === u.emp_code && Date.now() - cached.t < 5 * 60 * 1000) { show(cached.n); return; }
     var c = client(); if (!c) return;
@@ -486,9 +525,9 @@
   function openProcPicker() {
     var box = qs('#tn-user .tn-dd', header); if (!box) return;
     var cur = effectiveProcs(false);
-    var h = '<div class="tn-uhead">★ 나의 공정 — 탭 줄 맨 앞에 고정</div><div class="tn-procpick">';
-    FIELD_PROCS.forEach(function (p) { var on = cur.indexOf(p) !== -1; h += '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (on ? ' checked' : '') + '>' + esc(p) + '</label>'; });
-    h += '</div><div class="tn-hr"></div><button type="button" data-act="procsave">저장</button><button type="button" data-act="procback">← 돌아가기</button>';
+    var h = '<div class="tn-uhead">' + esc(L('★ 나의 공정 — 탭 줄 맨 앞에 고정')) + '</div><div class="tn-procpick">';
+    FIELD_PROCS.forEach(function (p) { var on = cur.indexOf(p) !== -1; h += '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (on ? ' checked' : '') + '>' + esc(L(p)) + '</label>'; });
+    h += '</div><div class="tn-hr"></div><button type="button" data-act="procsave">' + esc(L('저장')) + '</button><button type="button" data-act="procback">' + esc(L('← 돌아가기')) + '</button>';
     box.innerHTML = h;
     qsa('.tn-procpick input', box).forEach(function (inp) { inp.addEventListener('change', function () { inp.parentNode.classList.toggle('on', inp.checked); }); });
   }
@@ -501,12 +540,12 @@
     var M = window.HKHT_MENU, u = state.user, cur = window.hkhtCurrent();
     var tree = window.hkhtBuildMenu(u, state.perms);
     var h = '<div class="tn-dhead"><img src="hkht_logo.png" alt="HKHT"><span class="tn-brand">㈜한국하이테크</span><button type="button" class="tn-dclose" data-act="close" aria-label="닫기">✕</button></div>';
-    if (u) h += '<div class="tn-duser"><span class="tn-avatar">' + esc((u.name || '-').charAt(0)) + '</span><div><div class="tn-dname">' + esc(u.name || '-') + '</div><div class="tn-drole">' + esc(roleLabel(u)) + '</div></div><a class="tn-dpw" href="' + esc(REPO === 'pm' ? 'change_password.html' : M.PM + 'change_password.html') + '">비밀번호</a></div>';
+    if (u) h += '<div class="tn-duser"><span class="tn-avatar">' + esc((u.name || '-').charAt(0)) + '</span><div><div class="tn-dname">' + esc(u.name || '-') + '</div><div class="tn-drole">' + esc(L(roleLabel(u))) + '</div></div><a class="tn-dpw" href="' + esc(REPO === 'pm' ? 'change_password.html' : M.PM + 'change_password.html') + '">' + esc(L('비밀번호')) + '</a></div>';
     h += '<div class="tn-dbody">';
     if (isField) { h += renderFieldDrawerBody(); h += '</div>'; h += drawerFoot(u, M); dr.innerHTML = h; return; }
     if (favList().length) {
-      h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ 즐겨찾기<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
-      favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(f.label) + '</a>'; });
+      h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ ' + esc(L('즐겨찾기')) + '<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(L(f.label)) + '</a>'; });
       h += '</div></div>';
     }
     tree.forEach(function (g) {
@@ -526,9 +565,10 @@
     dr.innerHTML = h;
   }
   function drawerFoot(u, M) {
-    var h = '<div class="tn-dfoot"><a class="tn-dfb" href="' + esc(REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback) + '">개선 요청</a>';
-    if (u) h += '<button type="button" class="tn-dlogout" data-act="logout">로그아웃</button>';
-    h += '<button type="button" class="tn-dlegacy" data-act="legacy">' + (legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기') + '</button></div>';
+    var h = '<div class="tn-dfoot"><a class="tn-dfb" href="' + esc(REPO === 'wm' ? M.common.feedback : M.WM + M.common.feedback) + '">' + esc(L('개선 요청')) + '</a>';
+    if (u) h += '<button type="button" class="tn-dlogout" data-act="logout">' + esc(L('로그아웃')) + '</button>';
+    if (isField) h += drawerLangHtml();   // 12/21 사장님: 서랍 발(항상 보임) 맨 아래 언어 칩
+    h += '<button type="button" class="tn-dlegacy" data-act="legacy">' + esc(L(legacyOn() ? '새 메뉴로 돌아가기' : '이전 메뉴 보기')) + '</button></div>';
     return h;
   }
   // 현장 서랍(≤1023): 탭 1~6 과 같은 순서
@@ -536,22 +576,22 @@
     var I = fieldItems(), page = pageName(), h = '';
     function di(it, label) { var href = fieldHref(it); return '<a class="tn-di' + (page === window.hkhtPageName(href) && (it.repo || 'pm') === REPO ? ' on' : '') + (fieldAllowed(it) ? '' : ' off') + '" href="' + esc(href) + '">' + esc(label || it.label) + '</a>'; }
     if (favList().length) {
-      h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ 즐겨찾기<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
-      favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(f.label) + '</a>'; });
+      h += '<div class="tn-dgroup open"><button type="button" class="tn-dg" data-act="dg" style="color:#b45309">★ ' + esc(L('즐겨찾기')) + '<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      favList().forEach(function (f) { h += '<a class="tn-di" href="' + esc(f.href) + '">' + esc(L(f.label)) + '</a>'; });
       h += '</div></div>';
     }
-    h += '<div class="tn-dgroup' + (curProcess() ? ' open' : '') + '"><button type="button" class="tn-dg' + (curProcess() ? ' on' : '') + '" data-act="dg">공정<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
-    I.procs.forEach(function (it) { h += di(it, it.label + ' 작업일지'); });
+    h += '<div class="tn-dgroup' + (curProcess() ? ' open' : '') + '"><button type="button" class="tn-dg' + (curProcess() ? ' on' : '') + '" data-act="dg">' + esc(L('공정')) + '<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+    I.procs.forEach(function (it) { h += di(it, L(it.label) + ' ' + L('작업일지')); });
     h += '</div></div>';
-    if (I.unified) h += '<a class="tn-dg' + (page === I.unified.href ? ' on' : '') + (fieldAllowed(I.unified) ? '' : ' off') + '" href="' + esc(I.unified.href) + '">' + esc(I.unified.label) + '</a>';
-    if (I.round) h += '<a class="tn-dg' + (page === I.round.href ? ' on' : '') + (fieldAllowed(I.round) ? '' : ' off') + '" href="' + esc(I.round.href) + '">' + esc(I.round.label) + '</a>';
+    if (I.unified) h += '<a class="tn-dg' + (page === I.unified.href ? ' on' : '') + (fieldAllowed(I.unified) ? '' : ' off') + '" href="' + esc(I.unified.href) + '">' + esc(L(I.unified.label)) + '</a>';
+    if (I.round) h += '<a class="tn-dg' + (page === I.round.href ? ' on' : '') + (fieldAllowed(I.round) ? '' : ' off') + '" href="' + esc(I.round.href) + '">' + esc(L(I.round.label)) + '</a>';
     if (I.view) {
       var vOn = (I.view.children || []).some(function (c) { return c.href === page; });
-      h += '<div class="tn-dgroup' + (vOn ? ' open' : '') + '"><button type="button" class="tn-dg' + (vOn ? ' on' : '') + '" data-act="dg">조회<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
-      (I.view.children || []).forEach(function (c) { h += di(c); });
+      h += '<div class="tn-dgroup' + (vOn ? ' open' : '') + '"><button type="button" class="tn-dg' + (vOn ? ' on' : '') + '" data-act="dg">' + esc(L('조회')) + '<span class="tn-dcaret">▾</span></button><div class="tn-dgbody">';
+      (I.view.children || []).forEach(function (c) { h += di(c, L(c.label)); });
       h += '</div></div>';
     }
-    if (I.req) h += '<a class="tn-dg" href="' + esc(fieldHref(I.req)) + '">' + esc(I.req.label) + '</a>';
+    if (I.req) h += '<a class="tn-dg" href="' + esc(fieldHref(I.req)) + '">' + esc(L(I.req.label)) + '</a>';
     return h;
   }
   function openDrawer() { renderDrawer(); document.body.classList.add('tn-drawer-open'); }
@@ -563,6 +603,7 @@
     else if (act === 'dg') b.parentNode.classList.toggle('open');
     else if (act === 'logout') doLogout();
     else if (act === 'legacy') toggleLegacy();
+    else if (act === 'lang') setLang(b.getAttribute('data-lang'));
   }
 
   // ── 동작 ──
@@ -577,6 +618,7 @@
       if (act === 'toggle') { var it = b.parentNode; var was = it.classList.contains('open'); closeAll(); if (!was) it.classList.add('open'); }
       else if (act === 'user') { var ub = qs('#tn-user', header); var wasU = ub.classList.contains('open'); closeAll(); if (!wasU) { renderUser(); ub.classList.add('open'); } }
       else if (act === 'drawer') openDrawer();
+      else if (act === 'lang') setLang(b.getAttribute('data-lang'));
       else if (act === 'go') location.href = b.getAttribute('data-href');
       else if (act === 'logout') doLogout();
       else if (act === 'legacy') toggleLegacy();
@@ -588,12 +630,12 @@
         var i = parseInt(b.getAttribute('data-i'), 10), l2 = favList().slice(), j = act === 'favup' ? i - 1 : i + 1;
         if (j < 0 || j >= l2.length) return; var t = l2[i]; l2[i] = l2[j]; l2[j] = t; setFavs(l2);
       }
-      else if (act === 'offmsg') { toast(b.getAttribute('data-msg') || '권한이 없어요'); }
+      else if (act === 'offmsg') { toast(b.getAttribute('data-msg') || L('권한이 없어요')); }
       else if (act === 'procs') openProcPicker();
       else if (act === 'procback') { renderUser(); qs('#tn-user', header).classList.add('open'); }
       else if (act === 'procsave') {
         var sel = qsa('#tn-user .tn-procpick input:checked', header).map(function (x) { return x.value; });
-        savePrefs({ my_processes: sel }).then(function (ok) { if (ok) { state.myProcs = sel; renderFieldTabs(); toast('나의 공정을 저장했어요'); } else toast('저장하지 못했어요'); closeAll(); renderUser(); });
+        savePrefs({ my_processes: sel }).then(function (ok) { if (ok) { state.myProcs = sel; renderFieldTabs(); toast(L('나의 공정을 저장했어요')); } else toast(L('저장하지 못했어요')); closeAll(); renderUser(); });
       }
     });
     // PC: 올림(hover) 150ms 뒤 열림 — 펼침 메뉴와 즐겨찾기 (터치 기기는 클릭만)

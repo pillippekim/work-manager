@@ -257,3 +257,15 @@ body.tn-field #topBar{display:none !important;}
 /* ═══ 되돌리기(이전 메뉴) 모드: 예전 사이드바를 그릴 때 topnav 는 비운다 ═══ */
 body.hkht-legacy #topnav{display:none;}
 body.hkht-legacy .tn-pagestar{display:none;}
+
+/* 2026-12-21 사장님: 언어 선택은 상단바 한 자리(현장만) — FIELD_TOPNAV_PLAN_D.md 6절. 🌐 KO/EN/ID 칸 → 5절 규칙 패널(세로 1열) · ☰ 서랍 맨 아래 칩 */
+.tn-langitem{display:flex;align-items:center;}
+.tn-langbtn{gap:4px;}
+.tn-langbtn .tn-fbico{display:inline;font-size:15px;}
+body.tn-field .tn-langbtn .tn-lbl{display:inline;}   /* 현재 언어 KO/EN/ID 는 폭과 상관없이 보임 */
+.tn-langitem>.tn-dd{left:auto;right:0;min-width:224px;grid-template-columns:1fr;}
+.tn-langitem>.tn-dd .tn-ico{font-size:16px;margin-right:8px;}
+.tn-langitem>.tn-dd a.on .tn-ar{color:#fde68a;}
+.tn-dlang{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
+.tn-dlangbtn{height:40px;padding:0 12px;border:1px solid var(--tn-line);border-radius:999px;background:#fff;color:var(--tn-ink);font-size:13px;font-weight:600;}
+.tn-dlangbtn.on{background:var(--tn-navy);border-color:var(--tn-navy);color:#fff;}
