@@ -266,7 +266,7 @@ function cardHtml(q, a) {
   body += flowHtml(q);
   var ccs = ccMap[q.id] || []; if (ccs.length) body += '<div class="sm" style="margin-top:2px">참조: ' + ccs.map(function (c) { return esc(c.name) + (c.emp_code === me.emp_code ? '(나)' : '') + (c.auto ? '<span class="faint">(자동)</span>' : ''); }).join(', ') + '</div>';
   var acts = '';
-  if (mineNow) acts = '<button type="button" class="ok" onclick="openDecide(' + a.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" class="no" onclick="openDecide(' + a.id + ',\'반려\')">반려</button><button type="button" onclick="openDetail(' + q.id + ')">상세</button>';
+  if (mineNow) acts = '<button type="button" class="ok" onclick="openDetail(' + q.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" class="no" onclick="openDetail(' + q.id + ',\'반려\')">반려</button><button type="button" onclick="openDetail(' + q.id + ')">상세</button>';   // 2026-12-21 대표님: 카드 버튼도 같은 창(사유 칸 + 바로 처리)으로
   else acts = '<div style="text-align:right">' + stHtml(q) + '</div><button type="button" onclick="openDetail(' + q.id + ')">상세</button>';
   return '<div class="ap-card ' + (mineNow ? 'mine' : '') + '" tabindex="0" data-a="' + (a ? a.id : '') + '"><div><div class="ap-head"><span class="kind ' + esc(q.kind) + '">' + esc(KIND_KO[q.kind] || q.kind) + '</span><span class="who">' + esc(q.requester_name) + '<small>' + esc(q.dept || '') + ' · ' + esc(q.emp_code) + '</small></span><span class="faint">' + esc(q.no || '') + ' · ' + dt(q.created_at) + (q.source === 'field' ? ' · 현장' : '') + (q.parent_id ? ' · 재상신' : '') + '</span></div>' + body + '</div><div class="ap-act">' + acts + '</div></div>';
 }
@@ -317,7 +317,7 @@ async function decide() {
 }
 
 // ── 상세 ──
-function openDetail(id) {
+function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼에서 열 때 사유 칸에 바로 초점
   var q = reqs[id]; if (!q) return; var l = leaveMap[id], its = itemMap[id] || [], h = '';
   document.getElementById('dTitle').textContent = (q.no || '') + ' · ' + (KIND_KO[q.kind] || q.kind);
   document.getElementById('dSub').innerHTML = esc(q.requester_name) + ' (' + esc(q.dept || '') + ' · ' + esc(q.emp_code) + ') · 신청 ' + dt(q.created_at) + (q.source === 'field' ? ' · 현장 프로그램' : '') + ' — ' + stHtml(q);
@@ -343,7 +343,7 @@ function openDetail(id) {
   document.getElementById('dBody').innerHTML = h;
   document.getElementById('dActs').innerHTML = (mine ? '<button type="button" class="go" id="dGo" onclick="decideInline(' + mine.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" id="dRej" style="color:#b91c1c;border-color:#fecaca" onclick="decideInline(' + mine.id + ',\'반려\')">반려</button>' : '') + '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';
   document.getElementById('dmo').classList.add('show');
-  if (mine) setTimeout(function () { var t = document.getElementById('dMemo'); if (t) t.focus(); }, 50);
+  if (mine) setTimeout(function () { var t = document.getElementById('dMemo'); if (t) { if (want === '반려') { t.placeholder = '반려 사유를 적고 [반려]를 누르세요 (신청자에게 보입니다)'; t.style.borderColor = '#fca5a5'; } t.focus(); } }, 50);
 }
 // 상세 창에서 바로 승인/반려 (확인 창 없이) — 반려는 사유 필수
 async function decideInline(apprId, decision) {
@@ -375,7 +375,7 @@ document.addEventListener('keydown', function (e) {
   }
   if (isGo && tab === 'todo') {
     var card = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('ap-card') ? document.activeElement : document.querySelector('.ap-card.mine');
-    if (card && card.getAttribute('data-a')) { e.preventDefault(); openDecide(Number(card.getAttribute('data-a')), '확인'); }
+    if (card && card.getAttribute('data-a')) { var aa = myAppr.filter(function (x) { return x.id === Number(card.getAttribute('data-a')); })[0]; if (aa) { e.preventDefault(); openDetail(aa.target_id, '확인'); } }
   }
 });
 </script>
