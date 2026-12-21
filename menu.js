@@ -34,6 +34,7 @@
           { id: 'lot_trace',               label: 'LOT 추적',        href: 'lot_trace.html', icon: '🔎' },
           { id: 'docs_manager',            label: '문서 관리',       href: 'docs_manager.html', icon: '📄' } ] },   // 12/16 사장님: 경영지원 → 품질관리 (개선 업무 진행 예정)
       { id: 'logi', label: '물류관리', items: [
+          { id: 'inventory_master',  label: '물류 기준정보',   href: 'inventory_master.html',  icon: '📐' },   // 2026-12-21 물류 기준정보 1단계(대표님: 맨 앞): 품번별 슬롯당 최대 적입량·박스당·안전재고 — 랙 상세 나눠 담기 제안의 근거
           { id: 'inventory_io',      label: '입출고 관리',     href: 'inventory_io.html',      icon: '📤' },
           { id: 'inventory_viewer',  label: '재고 조회',       href: 'inventory_viewer.html',  icon: '📊' },
           { id: 'lot_upload',        label: 'MES 자료 업로드', href: 'lot_upload.html',        icon: '📥' },
@@ -41,7 +42,6 @@
               { id: 'inventory_layout',  label: '적재대 배치도',   href: 'inventory_layout.html',  icon: '🗺️' },
               { id: 'inventory_rack',    label: '랙 상세',         href: 'inventory_rack.html',    icon: '🗄️' },
               { id: 'inventory_zone',    label: '대차 현황',       href: 'inventory_zone.html',    icon: '🛒' } ] },
-          { id: 'inventory_master',  label: '물류 기준정보',   href: 'inventory_master.html',  icon: '📐' },   // 2026-12-21 물류 기준정보 1단계: 슬롯 배정 기준·품번별 물류 기준·동 현황 (랙 상세 자동 배치 근거)
           { id: 'inventory_special', label: '특별관리 품목',   href: 'inventory_special.html', icon: '⭐', hide: true } ] },   // 저조: 메뉴 숨김, URL 유지
       { id: 'biz', label: '경영지원', items: [
           { id: 'notices',        label: '공지사항', href: 'notices.html',        icon: '📢' },

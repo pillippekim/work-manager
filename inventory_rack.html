@@ -53,15 +53,16 @@
     .waiting-item .wi-lot { font-size: 11.5px; color: #475569; background: #f1f5f9; border-radius: 5px; padding: 1px 7px; white-space: nowrap; }
     .waiting-item .wi-name { font-size: 11.5px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* 2026-12-21 물류 기준정보 1단계: 제안 칸 */
-    .waiting-item .wi-sug { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; min-width: 170px; }
+    .waiting-item .wi-sug { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; min-width: 230px; }
     .waiting-item .wi-sug b { color: #243bb2; }
     .wi-why { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
     .wi-why.r1 { background: #dcfce7; color: #15803d; } .wi-why.r2 { background: #eef2ff; color: #243bb2; } .wi-why.r3 { background: #f1f5f9; color: #475569; } .wi-why.rx { background: #fef3c7; color: #92400e; }
     .waiting-item .wi-btn2 { padding: 4px 8px; border-radius: 4px; border: 1px solid #d1d5db; background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; color: #334155; }
     .wp-auto { padding: 4px 10px; border-radius: 7px; border: none; background: #243bb2; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
     .wp-auto:disabled { opacity: .5; cursor: default; }
-    .slot-cell.rule-hint .slot-product { color: #243bb2; font-weight: 600; }
-    .slot-cell.rule-hint .slot-code::after { content: ' 기준'; font-size: 9px; color: #243bb2; font-weight: 700; }
+    .slot-cell.over-max { box-shadow: inset 0 0 0 2px #f59e0b; }
+    .slot-cell.over-max .slot-code::after { content: ' 최대 초과'; font-size: 9px; color: #b45309; font-weight: 700; }
+    .waiting-item .wi-parts { font-size: 11px; color: #64748b; white-space: nowrap; }
     .auto-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     .auto-table th { background: #f8fafc; font-size: 11.5px; color: #64748b; padding: 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
     .auto-table td { padding: 6px; border-bottom: 1px solid #f1f5f9; }
@@ -268,7 +269,7 @@
       <div class="waiting-panel" id="waitingPanel" style="display:none;">
         <div class="waiting-panel-title">
           <span>&#128680; 입고대기 LOT</span>
-          <span class="wp-right"><span class="wp-count" id="wpCount"></span><button type="button" class="wp-auto" id="wpAuto" onclick="openAutoPlace()" title="기준 슬롯 → 같은 사번 있던 칸 → 빈 칸 순으로 제안">⚡ 전부 제안대로 입고</button><button type="button" class="wp-toggle" id="wpToggle" onclick="toggleWaitingPanel()">접기 ▴</button></span>
+          <span class="wp-right"><span class="wp-count" id="wpCount"></span><button type="button" class="wp-auto" id="wpAuto" onclick="openAutoPlace()" title="품번별 슬롯당 최대 적입량으로 칸 수를 계산해 같은 사번 있던 칸 → 빈 칸 순으로 제안">⚡ 전부 제안대로 입고</button><button type="button" class="wp-toggle" id="wpToggle" onclick="toggleWaitingPanel()">접기 ▴</button></span>
         </div><!-- 2026-12-21 물류팀: 펼치기/접기 (기억: localStorage) -->
         <div class="wp-search"><!-- 2026-12-17 사장님: 입고대기 검색 -->
           <input type="text" id="wpQ" placeholder="사번 · LOT · 제품명 검색" oninput="wpFilter=this.value; renderWaitingPanel()">
@@ -402,7 +403,6 @@
 
     function loadSlots() {
       if (!currentRack) return;
-      loadSlotRules();   // 2026-12-21 물류 기준정보: 이 동의 슬롯 배정 기준
       supabase.from('inventory_rack_slots').select('*').eq('rack_id', currentRack.id).order('row_no').order('col_no')
         .then(function(res) {
           currentSlots = res.data || [];
@@ -455,9 +455,7 @@
           else if (slot.product_code && slot.quantity > 0) { cellClass = 'occupied'; qtyClass = 'positive'; qtyText = slot.quantity.toLocaleString(); prodText = slot.product_code; }
           else if (slot.product_code && slot.quantity === 0) { cellClass = 'kept'; qtyClass = 'zero'; qtyText = '0'; prodText = slot.product_code; }
           else if (slot.status === 'reserved') { cellClass = 'reserved'; prodText = slot.product_code || '예약'; }
-          var _rule = slotRules[slot.id];   // 2026-12-21: 비어 있고 기준 품번이 있으면 작게 표시
-          if (_rule && cellClass === 'empty') { cellClass = 'kept rule-hint'; prodText = _rule.product_code; }
-          else if (_rule && cellClass === 'kept') { cellClass = 'kept rule-hint'; prodText = _rule.product_code; }
+          if (cellClass === 'occupied' && slotMaxOf(slot.product_code) && slot.quantity > slotMaxOf(slot.product_code)) cellClass += ' over-max';   // 2026-12-21 물류 기준정보: 슬롯당 최대 초과
 
           // 일괄 입고 모드
           if (batchMode) {
@@ -1102,88 +1100,113 @@
         h += '<span class="wi-name" title="' + String(lot.product_name || '').replace(/"/g, '&quot;') + '">' + (lot.product_name || '') + '</span>';
         h += '</div>';
         h += '<div class="wi-qty">' + (lot.quantity || 0).toLocaleString() + '</div>';
-        var sg = suggestFor(lot, {});   // 2026-12-21 물류 기준정보: 제안 칸
-        if (sg) h += '<span class="wi-sug"><b>' + sg.slot.slot_code + '</b><span class="wi-why ' + sg.cls + '">' + sg.why + '</span></span><button class="wi-btn" onclick="quickInboundFromWaiting(' + lot.id + ', ' + sg.slot.id + ')">제안 칸에 입고</button><button class="wi-btn2" onclick="quickInboundFromWaiting(' + lot.id + ')">다른 칸</button>';
-        else h += '<span class="wi-sug"><span class="wi-why rx">' + (currentRack ? '빈 칸 없음' : '동 선택') + '</span></span><button class="wi-btn" onclick="quickInboundFromWaiting(' + lot.id + ')">이 랙에 입고</button>';
+        var sg = suggestFor(lot, {});   // 2026-12-21 물류 기준정보: 제안 칸(슬롯당 최대로 나눠 담기)
+        if (sg && sg.parts.length) {
+          h += '<span class="wi-sug"><b>' + sg.parts.map(function (pt) { return pt.slot.slot_code; }).join('·') + '</b><span class="wi-why ' + sg.cls + '">' + sg.why + '</span>' + (sg.parts.length > 1 ? '<span class="wi-parts">' + sg.parts.map(function (pt) { return pt.qty.toLocaleString(); }).join('+') + '</span>' : '') + '</span>';
+          h += '<button class="wi-btn" onclick="placeSuggested(' + lot.id + ')">제안대로 입고</button><button class="wi-btn2" onclick="quickInboundFromWaiting(' + lot.id + ')">다른 칸</button>';
+        } else h += '<span class="wi-sug"><span class="wi-why rx">' + (currentRack ? (sg ? sg.why : '빈 칸 없음') : '동 선택') + '</span></span><button class="wi-btn" onclick="quickInboundFromWaiting(' + lot.id + ')">이 랙에 입고</button>';
         h += '</div>';
       }
       document.getElementById('waitingList').innerHTML = h;
       var ab = document.getElementById('wpAuto'); if (ab) ab.disabled = !currentRack;
     }
-    // ── 2026-12-21 물류 기준정보 1단계: 슬롯 배정 기준 + 자동 배치 제안 ──
-    var slotRules = {};
-    function loadSlotRules() {
-      slotRules = {};
-      supabase.from('rack_slot_rules').select('*').eq('rack_id', currentRack.id).eq('cleared', false).then(function (res) {
-        if (res.error || !res.data) return;   // 표가 아직 없어도 조용히
-        res.data.forEach(function (r) { slotRules[r.slot_id] = r; });
+    // ── 2026-12-21 물류 기준정보 1단계: 품번별 슬롯당 최대 적입량 → 나눠 담기 제안 ──
+    //  기준(대표님 12/21): 품번마다 "한 슬롯에 들어갈 수 있는 최대량" 하나(동 무관). 13,000개·최대 5,000 → 5,000+5,000+3,000 으로 3칸. 기준 없으면 지금처럼 1칸.
+    var slotMaxBy = {};   // product_code → slot_max_qty
+    function slotMaxOf(pc) { var p = slotMaxBy[String(pc || '').trim()]; return p && p > 0 ? p : 0; }
+    function loadSlotMax() {
+      supabase.from('product_logistics').select('product_code,slot_max_qty').limit(5000).then(function (res) {
+        if (res.error || !res.data) return;   // 009 적용 전엔 조용히(기준 없음 = 1칸)
+        slotMaxBy = {}; res.data.forEach(function (p) { if (p.slot_max_qty) slotMaxBy[p.product_code] = Number(p.slot_max_qty); });
         if (currentSlots.length) renderSlotGrid(); renderWaitingPanel();
       });
     }
-    // 제안: ① 기준 슬롯(비어 있음·상한 안) → ② 같은 사번 있던 빈 칸 → ③ 같은 동 빈 칸(낮은 번호, 기준 없는 칸 우선). used = 이미 다른 LOT 에 제안된 슬롯 id
+    loadSlotMax();
+    // 제안: 필요 칸 수 = ceil(수량 ÷ 슬롯당 최대). 칸 고르기 = ① 같은 사번 있던 빈 칸 → ② 흔적 없는 빈 칸(낮은 번호) → ③ 다른 사번 흔적 남은 빈 칸. used = 이미 다른 LOT 에 제안된 슬롯 id
+    // 돌려줌 { parts:[{slot, qty}], need, why, cls, short }  (short = 빈 칸이 모자라 일부만 배정)
     function suggestFor(lot, used) {
       if (!currentRack || !currentSlots.length) return null;
-      var pc = String(lot.product_code || '').trim(), qty = Number(lot.quantity) || 0;
+      var pc = String(lot.product_code || '').trim(), qty = Number(lot.quantity) || 0, mx = slotMaxOf(pc);
+      var need = mx ? Math.max(1, Math.ceil(qty / mx)) : 1;
       var empties = currentSlots.filter(function (s) { return s.status === 'empty' && !used[s.id]; }).sort(function (a, b) { return (a.row_no - b.row_no) || (a.col_no - b.col_no); });
-      var ruleHit = empties.filter(function (s) { var r = slotRules[s.id]; return r && r.product_code === pc; });
-      if (ruleHit.length) {
-        var fit = ruleHit.filter(function (s) { var r = slotRules[s.id]; return !r.max_qty || qty <= r.max_qty; })[0];
-        if (fit) return { slot: fit, why: '① 기준 슬롯', cls: 'r1' };
-        return { slot: ruleHit[0], why: '① 기준 슬롯 · 상한 ' + slotRules[ruleHit[0].id].max_qty.toLocaleString() + ' 초과', cls: 'rx', over: true };
+      var kept = empties.filter(function (s) { return String(s.product_code || '').trim() === pc && pc; });
+      var blank = empties.filter(function (s) { return kept.indexOf(s) === -1 && !String(s.product_code || '').trim(); });   // 흔적 없는 빈 칸
+      var other = empties.filter(function (s) { return kept.indexOf(s) === -1 && blank.indexOf(s) === -1; });                 // 다른 사번 흔적이 남은 빈 칸(그 사번이 올 수 있으니 뒤로)
+      var picked = kept.concat(blank, other).slice(0, need);
+      if (!picked.length) return { parts: [], need: need, why: '빈 칸 없음', cls: 'rx', short: true };
+      var parts = [], left = qty;
+      for (var i = 0; i < picked.length; i++) { var q = (mx && i < picked.length - 1) ? Math.min(mx, left) : (mx ? Math.min(mx, left) : left); parts.push({ slot: picked[i], qty: q }); left -= q; }
+      var short = left > 0;
+      var why = (mx ? (need > 1 ? '최대 ' + mx.toLocaleString() + '/칸 → ' + need + '칸' : '최대 ' + mx.toLocaleString() + '/칸 · 1칸') : '기준 없음 · 1칸') + (kept.length ? ' · 같은 사번 칸' : '');
+      if (short) why += ' · 빈 칸 부족(' + left.toLocaleString() + '개 남음)';
+      return { parts: parts, need: need, why: why, cls: short ? 'rx' : (kept.length ? 'r2' : (mx ? 'r1' : 'r3')), short: short, left: left };
+    }
+    // 한 LOT 을 제안대로(여러 칸 가능) 입고
+    async function placeSuggested(lotId) {
+      var lot = null; for (var i = 0; i < waitingLots.length; i++) if (waitingLots[i].id === lotId) lot = waitingLots[i];
+      if (!lot) return; var sg = suggestFor(lot, {}); if (!sg || !sg.parts.length) { showToast('빈 칸이 없어요'); return; }
+      if (sg.short) { showToast('빈 칸이 모자라요 — ' + sg.left.toLocaleString() + '개가 남습니다. 다른 동을 보거나 칸을 비워 주세요'); return; }
+      if (lot.source_type === 'return' && /반품-검사대기/.test(String(lot.note || '')) && !confirm('반품-검사대기 품목이에요.\n' + (lot.product_code || '') + ' / ' + (lot.lot_no || '') + '\n\n선별·검사를 마쳤다면 [확인] (입고 시 검사완료로 바뀜)')) return;
+      var txt = sg.parts.map(function (pt) { return pt.slot.slot_code + ' ' + pt.qty.toLocaleString(); }).join(' · ');
+      if (!confirm(lot.product_code + ' ' + (lot.quantity || 0).toLocaleString() + '개를 ' + currentRack.rack_name + ' ' + sg.parts.length + '칸에 입고할까요?\n' + txt)) return;
+      var r = await writePlacement(lot, sg.parts, '입고대기 → 제안대로 입고 (' + sg.why + ')');
+      showToast(r.ok ? '입고 완료 → ' + currentRack.rack_name + ' ' + sg.parts.map(function (pt) { return pt.slot.slot_code; }).join('·') : '입고 오류: ' + r.err);
+      loadSlots(); loadWaitingLots();
+    }
+    // 실제 쓰기: 칸마다 슬롯 갱신 + 이동 이력, LOT 은 한 번(slot_code 에 칸 목록) — 재고의 진실은 슬롯 수량
+    async function writePlacement(lot, parts, reason) {
+      for (var i = 0; i < parts.length; i++) { var s0 = findSlotById(parts[i].slot.id); if (!s0 || s0.status !== 'empty') return { ok: false, err: parts[i].slot.slot_code + ' 칸이 이미 사용 중' }; }
+      var codes = parts.map(function (pt) { return pt.slot.slot_code; });
+      var lotUpd = { status: 'stocked', location_type: 'rack', rack_id: currentRack.id, slot_code: codes.join(', '), stocked_at: new Date().toISOString() };
+      if (lot.source_type === 'return' && /반품-검사대기/.test(String(lot.note || ''))) lotUpd.note = String(lot.note).replace('반품-검사대기', '반품-검사완료');
+      var lr = await supabase.from('inventory_lots').update(lotUpd).eq('id', lot.id).eq('status', 'waiting').select('id');
+      if (lr.error) return { ok: false, err: lr.error.message }; if (!lr.data || !lr.data.length) return { ok: false, err: '이미 처리된 LOT' };
+      for (var j = 0; j < parts.length; j++) {
+        var pt = parts[j];
+        var rs = await Promise.all([
+          supabase.from('inventory_rack_slots').update({ product_code: lot.product_code, lot_no: lot.lot_no, quantity: pt.qty, status: 'occupied', stocked_at: new Date().toISOString(), emptied_at: null }).eq('id', pt.slot.id),
+          supabase.from('inventory_movements').insert({ lot_id: lot.id, product_code: lot.product_code, movement_type: 'inbound', to_location: currentRack.rack_name + '-' + pt.slot.slot_code, quantity: pt.qty, lot_no: lot.lot_no, reason: reason + (parts.length > 1 ? ' ' + (j + 1) + '/' + parts.length + '칸' : ''), moved_by: 'system' })
+        ]);
+        if (rs[0].error) return { ok: false, err: rs[0].error.message }; pt.slot.status = 'occupied';
       }
-      var kept = empties.filter(function (s) { return String(s.product_code || '').trim() === pc && !slotRules[s.id]; })[0];
-      if (kept) return { slot: kept, why: '② 같은 사번 있던 칸', cls: 'r2' };
-      var free = empties.filter(function (s) { return !slotRules[s.id]; })[0] || null;
-      if (free) return { slot: free, why: '③ 같은 동 빈 칸', cls: 'r3' };
-      var anyRule = empties[0] || null;   // 남은 칸이 전부 다른 품번 기준 칸뿐
-      if (anyRule) return { slot: anyRule, why: '빈 칸은 다른 품번 기준 칸뿐 (' + slotRules[anyRule.id].product_code + ')', cls: 'rx', over: true };
-      return null;
+      return { ok: true };
     }
     var autoPlan = [];
     function openAutoPlace() {
       if (!currentRack) { showToast('먼저 동을 선택해주세요'); return; }
       var used = {}; autoPlan = [];
-      // 1차: 기준 슬롯(①)·같은 사번 칸(②)이 있는 LOT 부터 칸을 잡고 → 2차: 나머지는 빈 칸(③) — 먼저 온 LOT 이 남의 기준 칸을 가져가지 않게
-      var plan = waitingLots.map(function (lot) { var sg = suggestFor(lot, used); if (sg && (sg.cls === 'r1' || sg.cls === 'r2')) { used[sg.slot.id] = true; return { lot: lot, sg: sg }; } return { lot: lot, sg: null, later: true }; });
-      plan.forEach(function (x) { if (x.later) { x.sg = suggestFor(x.lot, used); if (x.sg) used[x.sg.slot.id] = true; } });
-      autoPlan = plan.map(function (x) { var sg = x.sg; return { lot: x.lot, sg: sg, on: !!sg && !sg.over, slotId: sg ? sg.slot.id : null }; });
+      // 1차: 같은 사번 있던 칸이 있는 LOT 먼저 → 2차: 나머지 (먼저 온 LOT 이 남의 '같은 사번 칸'을 가져가지 않게)
+      var plan = waitingLots.map(function (lot) { var sg = suggestFor(lot, used); if (sg && sg.cls === 'r2' && !sg.short) { sg.parts.forEach(function (pt) { used[pt.slot.id] = true; }); return { lot: lot, sg: sg }; } return { lot: lot, sg: null, later: true }; });
+      plan.forEach(function (x) { if (x.later) { x.sg = suggestFor(x.lot, used); if (x.sg) x.sg.parts.forEach(function (pt) { used[pt.slot.id] = true; }); } });
+      autoPlan = plan.map(function (x) { var sg = x.sg; return { lot: x.lot, sg: sg, on: !!sg && !sg.short && sg.parts.length > 0 }; });
       renderAutoModal();
       document.getElementById('autoModal').className = 'modal-overlay show';
     }
     function renderAutoModal() {
-      var empties = currentSlots.filter(function (s) { return s.status === 'empty'; }).sort(function (a, b) { return (a.row_no - b.row_no) || (a.col_no - b.col_no); });
-      var onN = autoPlan.filter(function (x) { return x.on && x.slotId; }).length;
+      var empties = currentSlots.filter(function (s) { return s.status === 'empty'; });
+      var onN = autoPlan.filter(function (x) { return x.on; }).length, slotN = autoPlan.filter(function (x) { return x.on; }).reduce(function (n, x) { return n + x.sg.parts.length; }, 0);
       var h = '<div class="modal-header"><div class="modal-title">⚡ 전부 제안대로 입고 — ' + currentRack.rack_name + '</div><div class="modal-badge empty">대기 ' + waitingLots.length + '건 · 빈 칸 ' + empties.length + '</div></div>';
-      h += '<div style="font-size:12.5px;color:#64748b;margin-bottom:10px;">기준정보로 칸을 제안했어요. 칸을 바꾸거나 체크를 풀고 [확정]하면 체크된 것만 한 번에 입고됩니다(입고 이력 각각 기록). 상한 초과·빈 칸 없음은 체크가 풀려 있어요.</div>';
-      h += '<div style="max-height:52vh;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;"><table class="auto-table"><thead><tr><th>사번</th><th>LOT</th><th style="text-align:right">수량</th><th>제안 칸</th><th>근거</th><th>칸 바꾸기</th><th>입고</th></tr></thead><tbody>';
+      h += '<div style="font-size:12.5px;color:#64748b;margin-bottom:10px;">품번별 <b>슬롯당 최대 적입량</b>(물류 기준정보)으로 칸 수를 계산해 제안했어요. 체크를 풀고 [확정]하면 체크된 것만 한 번에 입고됩니다(칸마다 입고 이력 기록). 칸을 직접 고르려면 닫고 그 LOT 의 [다른 칸]을 쓰세요. 빈 칸이 모자란 LOT 은 체크가 풀려 있어요.</div>';
+      h += '<div style="max-height:52vh;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;"><table class="auto-table"><thead><tr><th>사번</th><th>LOT</th><th style="text-align:right">수량</th><th>제안 칸 (칸별 수량)</th><th>근거</th><th>입고</th></tr></thead><tbody>';
       autoPlan.forEach(function (x, i) {
         var lot = x.lot, sg = x.sg;
         h += '<tr><td><b>' + (lot.product_code || '-') + '</b><div style="font-size:11px;color:#888">' + (lot.product_name || '') + '</div></td><td style="font-size:11.5px;color:#475569">' + (lot.lot_no || '-') + '</td><td style="text-align:right">' + (lot.quantity || 0).toLocaleString() + '</td>';
-        h += '<td><b style="color:#243bb2">' + (x.slotId ? (findSlotById(x.slotId) || {}).slot_code : '(없음)') + '</b></td><td>' + (sg ? '<span class="wi-why ' + sg.cls + '">' + sg.why + '</span>' : '<span class="wi-why rx">빈 칸 없음</span>') + '</td>';
-        h += '<td><select onchange="autoPlan[' + i + '].slotId = this.value ? Number(this.value) : null; autoPlan[' + i + '].on = !!this.value; renderAutoModal()"><option value="">(없음)</option>' + empties.map(function (s) { var r = slotRules[s.id]; return '<option value="' + s.id + '"' + (s.id === x.slotId ? ' selected' : '') + '>' + s.slot_code + (r ? ' · 기준 ' + r.product_code : (s.product_code ? ' · 마지막 ' + s.product_code : '')) + '</option>'; }).join('') + '</select></td>';
-        h += '<td><input type="checkbox"' + (x.on && x.slotId ? ' checked' : '') + (x.slotId ? '' : ' disabled') + ' onchange="autoPlan[' + i + '].on = this.checked; renderAutoModal()"></td></tr>';
+        h += '<td>' + (sg && sg.parts.length ? sg.parts.map(function (pt) { return '<b style="color:#243bb2">' + pt.slot.slot_code + '</b> <span style="color:#64748b">' + pt.qty.toLocaleString() + '</span>'; }).join(' + ') : '<span class="faint">(없음)</span>') + '</td>';
+        h += '<td>' + (sg ? '<span class="wi-why ' + sg.cls + '">' + sg.why + '</span>' : '<span class="wi-why rx">빈 칸 없음</span>') + '</td>';
+        h += '<td><input type="checkbox"' + (x.on ? ' checked' : '') + (sg && sg.parts.length && !sg.short ? '' : ' disabled') + ' onchange="autoPlan[' + i + '].on = this.checked; renderAutoModal()"></td></tr>';
       });
       h += '</tbody></table></div>';
-      var dup = {}; autoPlan.forEach(function (x) { if (x.on && x.slotId) dup[x.slotId] = (dup[x.slotId] || 0) + 1; }); var dupN = Object.keys(dup).filter(function (k) { return dup[k] > 1; }).length;
-      h += '<div class="modal-btn-row" style="margin-top:14px;justify-content:space-between;align-items:center;"><span style="font-size:12px;color:#64748b">확정 ' + onN + '건 · 제외 ' + (autoPlan.length - onN) + '건' + (dupN ? ' · <b style="color:#b91c1c">같은 칸에 2건 이상 ' + dupN + '</b>' : '') + '</span><span><button class="modal-btn" onclick="closeAuto()">취소</button> <button class="modal-btn blue" onclick="confirmAutoPlace()"' + (!onN || dupN ? ' disabled' : '') + '>' + onN + '건 입고 확정</button></span></div>';
+      h += '<div class="modal-btn-row" style="margin-top:14px;justify-content:space-between;align-items:center;"><span style="font-size:12px;color:#64748b">확정 ' + onN + '건 · ' + slotN + '칸 · 제외 ' + (autoPlan.length - onN) + '건</span><span><button class="modal-btn" onclick="closeAuto()">취소</button> <button class="modal-btn blue" onclick="confirmAutoPlace()"' + (!onN ? ' disabled' : '') + '>' + onN + '건 입고 확정</button></span></div>';
       document.getElementById('autoBody').innerHTML = h;
     }
     function closeAuto() { document.getElementById('autoModal').className = 'modal-overlay'; }
     async function confirmAutoPlace() {
-      var items = autoPlan.filter(function (x) { return x.on && x.slotId; }); if (!items.length) return;
+      var items = autoPlan.filter(function (x) { return x.on && x.sg && x.sg.parts.length; }); if (!items.length) return;
       if (!confirm(items.length + '건을 제안 칸에 입고할까요?')) return;
       var ok = 0, fail = [];
       for (var i = 0; i < items.length; i++) {
-        var lot = items[i].lot, slot = findSlotById(items[i].slotId);
-        if (!slot || slot.status !== 'empty') { fail.push(lot.product_code + '(칸 사용됨)'); continue; }
-        var lotUpd = { status: 'stocked', location_type: 'rack', rack_id: currentRack.id, slot_code: slot.slot_code, stocked_at: new Date().toISOString() };
-        if (lot.source_type === 'return' && /반품-검사대기/.test(String(lot.note || ''))) lotUpd.note = String(lot.note).replace('반품-검사대기', '반품-검사완료');
-        var rs = await Promise.all([
-          supabase.from('inventory_rack_slots').update({ product_code: lot.product_code, lot_no: lot.lot_no, quantity: lot.quantity, status: 'occupied' }).eq('id', slot.id),
-          supabase.from('inventory_lots').update(lotUpd).eq('id', lot.id),
-          supabase.from('inventory_movements').insert({ lot_id: lot.id, product_code: lot.product_code, movement_type: 'inbound', to_location: currentRack.rack_name + '-' + slot.slot_code, quantity: lot.quantity, lot_no: lot.lot_no, reason: '입고대기 → 자동 배치 제안대로 입고 (' + (items[i].sg ? items[i].sg.why : '칸 지정') + ')', moved_by: 'system' })
-        ]);
-        if (rs[0].error || rs[1].error) fail.push(lot.product_code); else { ok++; slot.status = 'occupied'; }
+        var r = await writePlacement(items[i].lot, items[i].sg.parts, '입고대기 → 자동 배치 제안대로 입고 (' + items[i].sg.why + ')');
+        if (r.ok) ok++; else fail.push(items[i].lot.product_code + '(' + r.err + ')');
       }
       closeAuto(); showToast(ok + '건 입고 완료' + (fail.length ? ' · 실패 ' + fail.length + ' (' + fail.slice(0, 3).join(', ') + ')' : ''));
       loadSlots(); loadWaitingLots();
@@ -1204,7 +1227,7 @@
     function onGridRange(v) { var area = document.getElementById('slotGridArea'); if (!area) return; area.scrollLeft = (area.scrollWidth - area.clientWidth) * (Number(v) / 100); }
     function nudgeGrid(dir) { var area = document.getElementById('slotGridArea'); if (!area) return; area.scrollBy({ left: dir * Math.max(200, area.clientWidth * 0.6), behavior: 'smooth' }); }
 
-    function quickInboundFromWaiting(lotId, preferId) {   // 2026-12-21: preferId = 제안 칸(있으면 기본 선택)
+    function quickInboundFromWaiting(lotId) {   // 2026-12-21: 슬롯당 최대를 넘는 LOT 은 경고(나눠 담기는 [제안대로 입고])
       if (!currentRack) { showToast('먼저 동을 선택해주세요'); return; }
 
       var lot = null;
@@ -1224,17 +1247,17 @@
       var preferred = null;
       for (var k = 0; k < emptySlots.length; k++) { if (String(emptySlots[k].product_code || '').trim() && String(emptySlots[k].product_code).trim() === String(lot.product_code || '').trim()) { preferred = emptySlots[k]; break; } }
       var preferTag = ' (같은 사번 있던 칸)';
-      if (preferId) { for (var k2 = 0; k2 < emptySlots.length; k2++) { if (emptySlots[k2].id === preferId) { preferred = emptySlots[k2]; preferTag = slotRules[preferId] ? ' (기준 슬롯 · ' + slotRules[preferId].product_code + ')' : (String(preferred.product_code || '').trim() === String(lot.product_code || '').trim() && preferred.product_code ? ' (같은 사번 있던 칸)' : ' (제안 칸)'); } } }
       var def = preferred || emptySlots[0];
+      var _mx = slotMaxOf(lot.product_code), _overMax = _mx && (Number(lot.quantity) || 0) > _mx;
       var h = '<div class="modal-header"><div class="modal-title">입고대기 → ' + currentRack.rack_name + ' 입고</div><div class="modal-badge empty">빈 슬롯 ' + emptySlots.length + '칸</div></div>';
       h += '<div style="font-size:13px;color:#444;margin-bottom:10px;"><b>' + lot.product_code + '</b> ' + (lot.product_name ? '· ' + lot.product_name : '') + '<br><span style="color:#666">LOT ' + (lot.lot_no || '-') + ' · ' + (lot.quantity || 0).toLocaleString() + '개</span></div>';
       h += '<div class="modal-form-group"><label>입고할 슬롯</label><select id="wiPickSlot" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;font-size:14px;">';
       for (var m = 0; m < emptySlots.length; m++) {
         var es = emptySlots[m], tag = (preferred && es.id === preferred.id) ? preferTag : (m === 0 && !preferred ? ' (가장 낮은 번호)' : '');
-        if (!tag && slotRules[es.id]) tag = ' · 기준 ' + slotRules[es.id].product_code;   // 2026-12-21: 다른 품번 기준 칸인지 보이게
         h += '<option value="' + es.id + '"' + (es.id === def.id ? ' selected' : '') + '>' + es.slot_code + (/호$/.test(String(es.slot_code)) ? '' : '호') + tag + '</option>';   // slot_code 에 '호'가 이미 있으면 안 붙임
       }
       h += '</select></div>';
+      if (_overMax) h += '<div style="font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:6px 8px;margin-top:6px;">⚠ 이 품번은 한 칸 최대 ' + _mx.toLocaleString() + '개인데 ' + (Number(lot.quantity) || 0).toLocaleString() + '개예요. 한 칸에 다 넣으면 "최대 초과"로 표시돼요 — 나눠 담으려면 [제안대로 입고]를 쓰세요.</div>';
       h += '<div style="font-size:11.5px;color:#888;margin-top:6px;">같은 사번이 있던 빈 칸이 있으면 그 칸이, 없으면 가장 낮은 번호가 기본 선택돼요. 다른 칸을 고르려면 목록에서 바꾸세요.</div>';
       h += '<div class="modal-btn-row" style="margin-top:14px;"><button class="modal-btn blue" onclick="confirmQuickInbound(' + lotId + ')">입고 확정</button><button class="modal-btn" onclick="closeWiPick()">취소</button></div>';
       document.getElementById('wiPickBody').innerHTML = h;
@@ -1252,6 +1275,7 @@
       // 2026-11-30 반품-검사대기 건 확인 (입출고관리 입고와 같은 규칙)
       var _retPending = lot.source_type === 'return' && /반품-검사대기/.test(String(lot.note || ''));
       if (_retPending && !confirm('반품-검사대기 품목이에요.\n' + (lot.product_code || '') + ' / ' + (lot.lot_no || '') + ' · ' + (lot.quantity || 0).toLocaleString() + '개\n\n선별·검사를 마쳤다면 [확인] (비고가 "반품-검사완료"로 바뀝니다), 아직이면 [취소]')) return;
+      var _mx2 = slotMaxOf(lot.product_code); if (_mx2 && (Number(lot.quantity) || 0) > _mx2 && !confirm('한 칸 최대 ' + _mx2.toLocaleString() + '개를 넘는 ' + (lot.quantity || 0).toLocaleString() + '개를 ' + targetSlot.slot_code + ' 한 칸에 전부 넣을까요?\n(취소 → [제안대로 입고]로 나눠 담기)')) return;   // 2026-12-21 물류 기준정보
       var _lotUpd = { status: 'stocked', location_type: 'rack', rack_id: currentRack.id, slot_code: targetSlot.slot_code, stocked_at: new Date().toISOString() };
       if (_retPending) _lotUpd.note = String(lot.note).replace('반품-검사대기', '반품-검사완료');
       closeWiPick();
