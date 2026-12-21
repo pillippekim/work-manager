@@ -99,7 +99,7 @@
   <div class="no-permission hidden" id="noPerm"><div class="no-permission-icon">🔒</div><div class="no-permission-title">결재 역할이 있는 분만 볼 수 있는 페이지예요</div><div class="no-permission-msg">부서팀장·부문장·경영지원팀장·대표이사 역할이나 참조 지정이 있어야 합니다 (인사관리 › 조직·결재 역할). 내 신청은 <a href="my_requests.html">전자결재</a>에서 보세요.</div></div>
   <div id="app" class="hidden">
     <div class="ap-tabs" id="tabs">
-      <button class="ap-tab on" data-t="todo" onclick="setTab('todo')">내가 결재할 것 <span class="n z" id="nTodo">0</span></button><button class="ap-tab" data-t="done" onclick="setTab('done')">처리한 것 <span class="n z" id="nDone">0</span></button><button class="ap-tab" data-t="cc" onclick="setTab('cc')">참조 (지정된 양식·범위) <span class="n z" id="nCc">0</span></button>
+      <button class="ap-tab on" data-t="todo" onclick="setTab('todo')">내가 결재할 것 <span class="n z" id="nTodo">0</span></button><button class="ap-tab" data-t="done" onclick="setTab('done')">처리한 것 <span class="n z" id="nDone">0</span></button><button class="ap-tab" data-t="cc" onclick="setTab('cc')">참조 <span class="n z" id="nCc">0</span></button>
     </div>
     <div class="ap-filter" id="kindChips"></div>
     <div class="ap-list" id="list"><div class="empty-box">불러오는 중…</div></div>
@@ -135,7 +135,7 @@
 var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' };
 var LEAVE_LABEL = { '연차':'연차', '반차오전':'반차 오전', '반차오후':'반차 오후', '경조':'경조', '병가':'병가', '기타':'기타' };
 var me = null, db = null, tab = 'todo', kindF = 'all';
-var reqs = {}, leaveMap = {}, apprMap = {}, itemMap = {}, balMap = {}, myAppr = [], ccIds = [], thumbs = {};
+var reqs = {}, leaveMap = {}, apprMap = {}, itemMap = {}, balMap = {}, myAppr = [], ccIds = [], thumbs = {}, ccMap = {};   // ccMap: request_cc (2026-12-21)
 var deciding = null, submitting = false;
 
 function showToast(msg, type) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast toast-' + (type || 'success') + ' show'; setTimeout(function () { t.classList.remove('show'); }, 3500); }
@@ -152,10 +152,13 @@ function isHr() { return me.user_type === 'super' || String(me.department || '')
   document.getElementById('authCheckOverlay').style.display = 'none';
   // 화면 가림막(실제 결재 권한은 DB 함수 decide_approval·RLS 가 판정) — auth_guard 의 approvals.html 규칙과 동일
   var ok = me.user_type === 'super' || !!me.role_title || (Array.isArray(me.cc_kinds) && me.cc_kinds.length > 0) || me.cc_all === true || String(me.department || '').indexOf('경영') === 0;
+  if (!ok) { try { var cq = await db.from('request_cc').select('id').eq('emp_code', me.emp_code).limit(1); ok = !cq.error && (cq.data || []).length > 0; } catch (e) {} }   // 2026-12-21: 신청자가 참조로 지정한 사람
   if (!ok) { document.getElementById('noPerm').classList.remove('hidden'); return; }
   document.getElementById('app').classList.remove('hidden');
   if (isHr()) document.getElementById('lnkHr').classList.remove('hidden');
   await load();
+  // 알림 1단계(2026-12-21): 이 페이지를 열면 '읽음' — 상단바 배지 '참조 새 N' 기준. 008 전이면 조용히 무시
+  try { var sr = await db.rpc('hkht_appr_seen'); if (!sr.error && window.hkhtApprRefresh) window.hkhtApprRefresh(); } catch (e) {}
 })();
 
 // ── 데이터: 내 결재 줄 전부 + 내가 볼 수 있는 남의 신청(참조·담당 범위) ──
@@ -170,13 +173,15 @@ async function load() {
   var need = myAppr.map(function (a) { return a.target_id; }).filter(function (id) { return !reqs[id]; });
   if (need.length) { var r2 = await db.from('requests').select('*').in('id', need); (r2.data || []).forEach(function (q) { reqs[q.id] = q; }); }
   var ids = Object.keys(reqs).map(Number);
-  leaveMap = {}; apprMap = {}; itemMap = {}; balMap = {};
+  leaveMap = {}; apprMap = {}; itemMap = {}; balMap = {}; ccMap = {};
   if (ids.length) {
     var rs = await Promise.all([
       db.from('leave_requests').select('*').in('request_id', ids),
       db.from('approvals').select('*').eq('target_type', 'request').in('target_id', ids).order('step'),
-      db.from('expense_items').select('*').in('request_id', ids).order('line_no')
+      db.from('expense_items').select('*').in('request_id', ids).order('line_no'),
+      db.from('request_cc').select('*').in('request_id', ids).order('id')   // 2026-12-21 참조자 (008 전이면 오류 → 빈 값)
     ]);
+    ccMap = {}; (rs[3].data || []).forEach(function (c) { (ccMap[c.request_id] = ccMap[c.request_id] || []).push(c); });
     (rs[0].data || []).forEach(function (l) { leaveMap[l.request_id] = l; });
     (rs[1].data || []).forEach(function (a) { (apprMap[a.target_id] = apprMap[a.target_id] || []).push(a); });
     (rs[2].data || []).forEach(function (it) { (itemMap[it.request_id] = itemMap[it.request_id] || []).push(it); });
@@ -212,7 +217,7 @@ function render() {
   document.getElementById('kindChips').innerHTML = chips + '<span class="rolebox">' + roleTxt + '</span>';
   rows = rows.filter(function (x) { return kindF === 'all' || x.q.kind === kindF; });
   var el = document.getElementById('list');
-  if (!rows.length) { el.innerHTML = '<div class="empty-box">' + ({ todo: '지금 결재할 신청이 없어요 👍', done: '아직 처리한 결재가 없어요', cc: '참조로 볼 수 있는 신청이 없어요 — 참조 양식·범위는 인사관리 › 조직·결재 역할에서 지정' })[tab] + '</div>'; return; }
+  if (!rows.length) { el.innerHTML = '<div class="empty-box">' + ({ todo: '지금 결재할 신청이 없어요 👍', done: '아직 처리한 결재가 없어요', cc: '참조로 볼 수 있는 신청이 없어요 — 신청자가 상신할 때 참조로 지정하거나, 인사관리 › 조직·결재 역할에서 양식·범위를 지정하면 보여요' })[tab] + '</div>'; return; }
   el.innerHTML = rows.map(function (x) { return cardHtml(x.q, x.a); }).join('');
   loadThumbs();
 }
@@ -222,7 +227,7 @@ function flowHtml(q) {
     var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : (a.status === '건너뜀' || a.status === '취소') ? 'skip' : '';
     var mark = a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step;
     var mine = a.approver_emp_code === me.emp_code || a.decided_by === me.emp_code;
-    var nm = (a.role_title === '대표이사' ? '대표이사' : esc(a.approver_name)) + (mine ? '(나)' : '') + (a.deputy_of ? '<span class="faint"> 대결</span>' : '');
+    var nm = (a.role_title === '대표이사' ? '대표이사' : esc(a.approver_name)) + (mine ? '(나)' : '') + (a.deputy_of ? '<span class="faint"> 대결</span>' : '') + (a.picked_by ? '<span class="faint" title="신청자 지정 (원 결재자 ' + esc(a.orig_name || '') + ')"> *지정</span>' : '');   // 2026-12-21 부분 지정
     var when = a.decided_at ? ' <span class="faint">' + dt(a.decided_at) + '</span>' : '';
     return (i ? '<span class="arr">›</span>' : '') + '<i class="' + cls + '">' + mark + '</i>' + (mine ? '<b>' + nm + '</b>' : nm) + when;
   }).join('') + '</div>';
@@ -259,6 +264,7 @@ function cardHtml(q, a) {
     body += '<div class="ap-title">' + esc(q.title) + (q.memo ? ' · ' + esc(q.memo) : '') + '</div>';
   }
   body += flowHtml(q);
+  var ccs = ccMap[q.id] || []; if (ccs.length) body += '<div class="sm" style="margin-top:2px">참조: ' + ccs.map(function (c) { return esc(c.name) + (c.emp_code === me.emp_code ? '(나)' : '') + (c.auto ? '<span class="faint">(자동)</span>' : ''); }).join(', ') + '</div>';
   var acts = '';
   if (mineNow) acts = '<button type="button" class="ok" onclick="openDecide(' + a.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" class="no" onclick="openDecide(' + a.id + ',\'반려\')">반려</button><button type="button" onclick="openDetail(' + q.id + ')">상세</button>';
   else acts = '<div style="text-align:right">' + stHtml(q) + '</div><button type="button" onclick="openDetail(' + q.id + ')">상세</button>';
@@ -328,8 +334,9 @@ function openDetail(id) {
   h += '<div class="sm" style="margin-bottom:6px">결재 진행</div><div class="steps">' + (as.length ? as.map(function (a) {
     var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : 'skip';
     var mark = a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step;
-    return '<div class="s"><span class="flow" style="margin:0"><i class="' + cls + '">' + mark + '</i></span><div><b>' + esc(a.approver_name) + (a.approver_emp_code === me.emp_code ? '(나)' : '') + '</b> <span class="sm">' + esc(a.role_title) + (a.deputy_of ? ' · 대결' : '') + (a.decided_by && a.decided_by !== a.approver_emp_code ? ' · 대신 처리' : '') + '</span>' + (a.memo ? '<div class="memo">' + esc(a.memo) + '</div>' : '') + '</div><span class="sm">' + (a.decided_at ? dt(a.decided_at) + ' ' + esc(a.status) : esc(a.status)) + '</span></div>';
+    return '<div class="s"><span class="flow" style="margin:0"><i class="' + cls + '">' + mark + '</i></span><div><b>' + esc(a.approver_name) + (a.approver_emp_code === me.emp_code ? '(나)' : '') + '</b> <span class="sm">' + esc(a.role_title) + (a.deputy_of ? ' · 대결' : '') + (a.decided_by && a.decided_by !== a.approver_emp_code ? ' · 대신 처리' : '') + (a.picked_by ? ' · <span style="color:#92400e">신청자 지정 (원 결재자 ' + esc(a.orig_name || '') + ')</span>' : '') + '</span>' + (a.memo ? '<div class="memo">' + esc(a.memo) + '</div>' : '') + '</div><span class="sm">' + (a.decided_at ? dt(a.decided_at) + ' ' + esc(a.status) : esc(a.status)) + '</span></div>';
   }).join('') : '<div class="s"><span></span><div class="sm">결재자 없음 — 상신 즉시 승인</div><span></span></div>') + '</div>';
+  var dcc = ccMap[id] || []; if (dcc.length) h += '<div class="sm" style="margin:-6px 0 10px">참조: ' + dcc.map(function (c) { return esc(c.name) + (c.auto ? ' <span class="faint">(자동)</span>' : ''); }).join(', ') + '</div>';
   document.getElementById('dBody').innerHTML = h;
   var mine = myAppr.filter(function (a) { return a.target_id === id && a.status === '대기' && q.status === '대기' && a.step === q.current_step; })[0];
   document.getElementById('dActs').innerHTML = (mine ? '<button type="button" class="go" onclick="openDecide(' + mine.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" style="color:#b91c1c;border-color:#fecaca" onclick="openDecide(' + mine.id + ',\'반려\')">반려</button>' : '') + '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';

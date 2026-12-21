@@ -5,6 +5,9 @@
  *  · ★ 즐겨찾기 / ★ 나의 공정: users.favorites · users.my_processes (DB, 기기 공통). 저장은 rpc set_my_prefs (본인 행 두 열만).
  *  · 되돌리기: localStorage.hkht_menu_legacy = '1' 이면 예전 사이드바(sidebar.css/js)를 그린다 (2주 뒤 삭제 예정).
  *  · 의존: window.supabase(vendor), agClient()(auth_guard), menu.js. 없으면 그릴 수 있는 만큼만 그린다.
+ *  · 2026-12-21 전자결재 알림 1단계(대표님): rpc hkht_appr_counts(DB 008) 로 '결재할 N · 참조 새 N · 내 신청 결과 N' 을 5분마다 세어
+ *    포털은 오른쪽 묶음 📋 전자결재 배지, 현장은 전자결재 탭 배지에 합계를 보이고, 늘면 토스트 1회(누르면 결재·보고함/전자결재). 읽음은 그 페이지가 rpc hkht_appr_seen 으로.
+ *    페이지가 window.hkhtApprRefresh() 를 부르면 즉시 다시 센다. 008 전(함수 없음)이면 현장 탭은 예전 '내 신청 대기 N' 으로.
  */
 (function () {
   var LEGACY_KEY = 'hkht_menu_legacy';
@@ -174,10 +177,11 @@
     items: function () { var allow = allowedItemMap(); return window.hkhtAllItems().filter(function (it) { return allow[it.id] !== false; }); }
   };
 
-  function toast(msg) {
+  function toast(msg, href) {   // href 가 있으면 누르면 이동 (전자결재 알림)
     var t = document.getElementById('tn-toast');
-    if (!t) { t = document.createElement('div'); t.id = 'tn-toast'; t.setAttribute('style', 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.2);font-family:inherit'); document.body.appendChild(t); }
-    t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 4000);
+    if (!t) { t = document.createElement('div'); t.id = 'tn-toast'; t.setAttribute('style', 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.2);font-family:inherit;max-width:92vw'); document.body.appendChild(t); }
+    t.textContent = msg; t.style.display = 'block'; t.style.cursor = href ? 'pointer' : ''; t.onclick = href ? function () { location.href = href; } : null;
+    clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, href ? 8000 : 4000);
   }
 
   // ── 그리기: 상단바 뼈대 ──
@@ -199,6 +203,7 @@
     h += '<div class="tn-right">';
     if (REPO === 'pm') h += '<a class="tn-fb tn-portal" href="' + esc(M.WM + 'index.html') + '" title="업무관리 포털로"><span aria-hidden="true">🏠</span><span class="tn-lbl"> 포털</span></a>';   // 12/16 사장님: 현장 → 포털 돌아가는 버튼
     if (REPO === 'wm') h += '<a class="tn-fb tn-fieldlink" href="' + esc(M.PM + 'index.html') + '" title="현장 작업일지 프로그램으로"><span aria-hidden="true">📝</span><span class="tn-lbl"> 현장</span></a>';   // 12/17 사장님: 포털 → 현장 바로가기 (현장의 '🏠 포털' 과 짝)
+    if (REPO === 'wm') h += '<a class="tn-fb tn-appr" id="tn-appr" href="my_requests.html" title="전자결재"><span class="tn-fbico" aria-hidden="true">📋</span><span class="tn-lbl">전자결재</span><span class="tn-badge" style="display:none"></span></a>';   // 2026-12-21 알림 1단계: 결재할·참조 새·내 신청 결과 합계
     h += '<a class="tn-fb" href="' + esc(fbHref) + '"' + (REPO === 'pm' ? ' target="_blank" rel="noopener"' : '') + '><span class="tn-fbico" aria-hidden="true">💬</span><span class="tn-lbl">개선 요청</span><span class="tn-badge" id="sb-fb-cnt" style="display:none"></span></a>';
     if (!isField) h += '<span class="tn-date">' + dateStr() + '</span>';
     h += '<div class="tn-user" id="tn-user"></div>';
@@ -212,6 +217,7 @@
     var box = qs('#tn-user', header); if (!box) return;
     var u = state.user;
     if (!u) { box.innerHTML = ''; return; }
+    if (!isField) setTimeout(renderApprCount, 0);   // 포털 배지 (현장은 renderFieldTabs → renderReqCount)
     var name = u.name || '-';
     var h = '<button type="button" class="tn-chip" data-act="user" aria-haspopup="true"><span class="tn-avatar">' + esc(name.charAt(0)) + '</span><span><span class="tn-uname">' + esc(name) + '</span> <span class="tn-urole">' + esc(roleLabel(u)) + '</span></span><span class="tn-caret">▾</span></button>';
     h += '<div class="tn-dd"><div class="tn-uhead">' + esc(name) + ' · ' + esc(roleLabel(u)) + '</div>';
@@ -422,9 +428,50 @@
     nav.innerHTML = h;
     renderFavs(); renderReqCount();
   }
-  // 전자결재 탭 "대기 N" — 내 신청 중 status=대기 (requests 본인 행, RLS) · 5분 캐시 · 부팅 뒤 비동기
+  // ── 전자결재 알림 1단계 (2026-12-21 대표님 결정) ──
+  //  rpc hkht_appr_counts → {todo: 내가 지금 결재할 건, cc_new: 읽음 뒤 생긴 참조 건, mine_new: 읽음 뒤 승인·반려된 내 신청}
+  //  포털: #tn-appr 배지(합계) · 현장: 전자결재 탭 #tn-reqn(합계). 5분마다(화면 보일 때) 다시 세고, 늘어난 항목이 있으면 토스트 1회.
+  var APPRN_KEY = 'hkht_apprn', apprTimer = null, apprLast = null;
+  function apprHref(c) {
+    var M = window.HKHT_MENU || {};
+    if (c.todo > 0 || c.cc_new > 0) return REPO === 'wm' ? 'approvals.html' : (M.WM || '') + 'approvals.html';   // 결재·참조는 포털 결재·보고함 (결재는 1단계 포털 한정)
+    return 'my_requests.html';
+  }
+  function showApprBadge(c) {
+    var total = (c.todo || 0) + (c.cc_new || 0) + (c.mine_new || 0);
+    var title = '결재할 ' + (c.todo || 0) + ' · 참조 새 ' + (c.cc_new || 0) + ' · 내 신청 결과 ' + (c.mine_new || 0);
+    var a = qs('#tn-appr', header); if (a) { var b = qs('.tn-badge', a); if (b) { b.textContent = total; b.style.display = total ? '' : 'none'; } a.title = '전자결재 — ' + title; a.href = apprHref(c); }
+    var e2 = qs('#tn-reqn', header); if (e2) { e2.textContent = total; e2.style.display = total ? '' : 'none'; e2.title = title; }
+  }
+  function scheduleAppr() { clearTimeout(apprTimer); apprTimer = setTimeout(function () { if (document.hidden) scheduleAppr(); else renderApprCount(true); }, 5 * 60 * 1000); }
+  async function renderApprCount(force) {
+    var u = state.user; if (!u || !u.emp_code) return;
+    var cached = null; try { cached = JSON.parse(sessionStorage.getItem(APPRN_KEY) || 'null'); } catch (e) {}
+    if (cached && cached.emp !== u.emp_code) cached = null;
+    if (!force && cached && Date.now() - cached.t < 5 * 60 * 1000) { showApprBadge(cached.c); if (!apprLast) apprLast = cached.c; scheduleAppr(); return; }
+    var c = client(); if (!c) return;
+    try {
+      var r = await c.rpc('hkht_appr_counts');
+      if (r.error || !r.data || typeof r.data !== 'object' || Array.isArray(r.data)) { if (isField) renderReqCountLegacy(); return; }   // 008 전(함수 없음): 현장은 예전 '내 신청 대기 N'
+      var cnt = { todo: Number(r.data.todo) || 0, cc_new: Number(r.data.cc_new) || 0, mine_new: Number(r.data.mine_new) || 0 };
+      showApprBadge(cnt);
+      var prev = apprLast || (cached ? cached.c : null), msgs = [];
+      if (prev) {
+        if (cnt.todo > prev.todo) msgs.push('결재할 신청 ' + (cnt.todo - prev.todo) + '건');
+        if (cnt.cc_new > prev.cc_new) msgs.push('참조 ' + (cnt.cc_new - prev.cc_new) + '건');
+        if (cnt.mine_new > prev.mine_new) msgs.push('내 신청 결과 ' + (cnt.mine_new - prev.mine_new) + '건');
+        if (msgs.length) toast('전자결재 — ' + msgs.join(' · ') + '이 새로 왔어요. 눌러서 열기', apprHref(cnt));
+      }
+      apprLast = cnt; try { sessionStorage.setItem(APPRN_KEY, JSON.stringify({ emp: u.emp_code, c: cnt, t: Date.now() })); } catch (e) {}
+    } catch (e) {}
+    scheduleAppr();
+  }
+  window.hkhtApprRefresh = function () { try { sessionStorage.removeItem(APPRN_KEY); } catch (e) {} renderApprCount(true); };   // apprLast 는 유지 → 늘어난 것만 토스트   // 전자결재·결재보고함이 읽음 처리한 뒤 부름
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) renderApprCount(false); });
+  function renderReqCount() { renderApprCount(false); }   // 현장 전자결재 탭 — 그릴 때마다
+  // (008 전 폴백) 전자결재 탭 "대기 N" — 내 신청 중 status=대기 (requests 본인 행, RLS) · 5분 캐시
   var REQN_KEY = 'hkht_reqn';
-  async function renderReqCount() {
+  async function renderReqCountLegacy() {
     var el = qs('#tn-reqn', header), u = state.user; if (!el || !u || !u.emp_code) return;
     function show(n) { var e2 = qs('#tn-reqn', header); if (!e2) return; e2.textContent = n > 0 ? '대기 ' + n : ''; e2.style.display = n > 0 ? '' : 'none'; }
     var cached = null; try { cached = JSON.parse(sessionStorage.getItem(REQN_KEY) || 'null'); } catch (e) {}
