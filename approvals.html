@@ -334,15 +334,31 @@ function openDetail(id) {
   h += '<div class="sm" style="margin-bottom:6px">결재 진행</div><div class="steps">' + (as.length ? as.map(function (a) {
     var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : 'skip';
     var mark = a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step;
-    return '<div class="s"><span class="flow" style="margin:0"><i class="' + cls + '">' + mark + '</i></span><div><b>' + esc(a.approver_name) + (a.approver_emp_code === me.emp_code ? '(나)' : '') + '</b> <span class="sm">' + esc(a.role_title) + (a.deputy_of ? ' · 대결' : '') + (a.decided_by && a.decided_by !== a.approver_emp_code ? ' · 대신 처리' : '') + (a.picked_by ? ' · <span style="color:#92400e">신청자 지정 (원 결재자 ' + esc(a.orig_name || '') + ')</span>' : '') + '</span>' + (a.memo ? '<div class="memo">' + esc(a.memo) + '</div>' : '') + '</div><span class="sm">' + (a.decided_at ? dt(a.decided_at) + ' ' + esc(a.status) : esc(a.status)) + '</span></div>';
+    return '<div class="s"><span class="flow" style="margin:0"><i class="' + cls + '">' + mark + '</i></span><div><b>' + esc(a.approver_name) + (a.approver_emp_code === me.emp_code ? '(나)' : '') + '</b> <span class="sm">' + esc(a.role_title) + (a.deputy_of ? ' · 대결' : '') + (a.decided_by && a.decided_by !== a.approver_emp_code ? ' · 대신 처리' : '') + (a.picked_by ? ' · <span style="color:#92400e">신청자 지정 (원 결재자 ' + esc(a.orig_name || '') + ')</span>' : '') + '</span>' + (a.memo ? '<div class="memo">' + esc(a.memo) + '</div>' : '') + '</div><span class="sm">' + (a.decided_at ? dt(a.decided_at) + ' ' + esc(a.status) : (a.status === '건너뜀' && /부재/.test(String(a.memo || '')) ? '부재 · 건너뜀' : esc(a.status))) + '</span></div>';
   }).join('') : '<div class="s"><span></span><div class="sm">결재자 없음 — 상신 즉시 승인</div><span></span></div>') + '</div>';
   var dcc = ccMap[id] || []; if (dcc.length) h += '<div class="sm" style="margin:-6px 0 10px">참조: ' + dcc.map(function (c) { return esc(c.name) + (c.auto ? ' <span class="faint">(자동)</span>' : ''); }).join(', ') + '</div>';
-  document.getElementById('dBody').innerHTML = h;
   var mine = myAppr.filter(function (a) { return a.target_id === id && a.status === '대기' && q.status === '대기' && a.step === q.current_step; })[0];
-  document.getElementById('dActs').innerHTML = (mine ? '<button type="button" class="go" onclick="openDecide(' + mine.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" style="color:#b91c1c;border-color:#fecaca" onclick="openDecide(' + mine.id + ',\'반려\')">반려</button>' : '') + '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';
+  // 2026-12-21 대표님: 승인/반려 사유를 이 창에서 바로 적고, 누르면 바로 처리·닫힘 (별도 확인 창 없음)
+  if (mine) h += '<div class="fg" style="margin-top:14px"><label>메모 · 반려 사유 <span class="faint">(신청자에게 보입니다 · 반려는 사유 필수)</span></label><textarea id="dMemo" placeholder="승인은 비워도 돼요 · 반려 예: 생산 일정 겹침 — 날짜 조정 후 재상신"></textarea></div>';
+  document.getElementById('dBody').innerHTML = h;
+  document.getElementById('dActs').innerHTML = (mine ? '<button type="button" class="go" id="dGo" onclick="decideInline(' + mine.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" id="dRej" style="color:#b91c1c;border-color:#fecaca" onclick="decideInline(' + mine.id + ',\'반려\')">반려</button>' : '') + '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';
   document.getElementById('dmo').classList.add('show');
+  if (mine) setTimeout(function () { var t = document.getElementById('dMemo'); if (t) t.focus(); }, 50);
 }
-function closeDetail() { document.getElementById('dmo').classList.remove('show'); }
+// 상세 창에서 바로 승인/반려 (확인 창 없이) — 반려는 사유 필수
+async function decideInline(apprId, decision) {
+  if (submitting) return; var a = myAppr.filter(function (x) { return x.id === apprId; })[0]; if (!a) return; var q = reqs[a.target_id]; if (!q) return;
+  var memoEl = document.getElementById('dMemo'), memo = memoEl ? memoEl.value.trim() : '', rej = decision === '반려';
+  if (rej && !memo) { showToast('반려 사유를 적어 주세요', 'error'); if (memoEl) memoEl.focus(); return; }
+  submitting = true; var g = document.getElementById('dGo'), rj = document.getElementById('dRej'); if (g) { g.disabled = true; g.textContent = '처리 중…'; } if (rj) rj.disabled = true;
+  var r = await db.rpc('decide_approval', { p_approval_id: a.id, p_decision: decision, p_memo: memo || null });
+  submitting = false; if (g) { g.disabled = false; g.innerHTML = '승인 <span class="key">F8</span>'; } if (rj) rj.disabled = false;
+  if (r.error) { showToast((rej ? '반려' : '승인') + ' 실패: ' + r.error.message, 'error'); return; }
+  var res = r.data || {}; closeDetail();
+  showToast((q.no || '') + ' ' + (rej ? '반려했어요' : (res.status === '승인' ? '최종 승인됐어요' : '확인 — 다음 단계로 넘어갔어요')));
+  await load();
+}
+function closeDetail() { if (submitting) return; document.getElementById('dmo').classList.remove('show'); }
 
 // ── 키보드: 확인 창 F8 = 승인/반려 확정, Esc = 닫기 · 상세 창 F8 = 승인 창 · 목록에서 F8 = 고른(또는 첫) 카드 승인 창 ──
 document.addEventListener('keydown', function (e) {
@@ -354,7 +370,7 @@ document.addEventListener('keydown', function (e) {
   }
   if (document.getElementById('dmo').classList.contains('show')) {
     if (e.key === 'Escape') { e.preventDefault(); closeDetail(); }
-    else if (isGo) { var b = document.querySelector('#dActs .go'); if (b) { e.preventDefault(); b.click(); } }
+    else if (isGo) { var b = document.querySelector('#dActs .go'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
     return;
   }
   if (isGo && tab === 'todo') {
