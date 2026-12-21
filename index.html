@@ -49,6 +49,7 @@ button{font-family:inherit;cursor:pointer;}
 .day{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;min-height:118px;}
 .day .d{font-size:12px;font-weight:700;color:#475569;display:flex;justify-content:space-between;}
 .day.today{border-color:#243bb2;box-shadow:0 0 0 2px #e0e7ff;}
+.day.can{cursor:pointer;position:relative;} .day.can:hover{border-color:#94a3b8;background:#f8fafc;} .day.can:hover::after{content:'+ 일정';position:absolute;right:8px;bottom:6px;font-size:11px;color:#243bb2;font-weight:700;}   /* 2026-12-21 대표님: 칸을 누르면 그 날짜로 일정 추가 */
 .day.today .d{color:#243bb2;}
 .day.off{background:#f8fafc;}
 .day.off .d{color:#94a3b8;}
@@ -313,12 +314,12 @@ function renderWeek(ws){
     var evs=EVENTS.filter(function(e){ return new Date(e.starts_at)<dayEnd && new Date(e.ends_at)>dayStart; });
     var isT=key===today, hol=HOLS[key], isSun=d.getDay()===0, isSat=d.getDay()===6;
     var cls='day'+(isT?' today':'')+((isSun||isSat||hol)?' off':'')+(isSun?' sun':'')+(hol?' hol':'')+((!isT&&!evs.length&&!hol)?' hide':'');
-    h+='<div class="'+cls+'"><div class="d"><span>'+DAYS[d.getDay()]+' '+d.getDate()+(isT?' · 오늘':'')+'</span>'+(evs.length?'<span>'+evs.length+'</span>':'')+'</div>';
+    h+='<div class="'+cls+' can" data-d="'+key+'" onclick="dayClick(event,this)" title="누르면 '+(d.getMonth()+1)+'/'+d.getDate()+' 일정 추가"><div class="d"><span>'+DAYS[d.getDay()]+' '+d.getDate()+(isT?' · 오늘':'')+'</span>'+(evs.length?'<span>'+evs.length+'</span>':'')+'</div>';
     if(hol) h+='<span class="ev ho">'+esc(hol)+'</span>';
     evs.forEach(function(e){
       var s=new Date(e.starts_at), t=(!e.all_day && ymd(s)===key)?hm(s)+' ':'';
       var k=e.kind==='company'?'co':(e.kind==='dept'?'dp':'me');
-      h+='<button type="button" class="ev '+k+'" onclick="viewEv('+e.id+')" title="'+esc(e.title)+'">'+esc(t+e.title)+'</button>';
+      h+='<button type="button" class="ev '+k+'" onclick="event.stopPropagation();viewEv('+e.id+')" title="'+esc(e.title)+'">'+esc(t+e.title)+'</button>';
     });
     h+='</div>';
   }
@@ -329,13 +330,14 @@ function canWriteKind(k){ if(k==='personal') return true; if(k==='dept') return 
 function canEdit(e){ return (UID&&e.created_by===UID) || isAdmin() || (e.kind==='dept'&&e.dept&&e.dept===ME.department); }
 function fillKinds(){ var h=''; [['personal','내 일정'],['dept','부서 일정'+(ME.department?' ('+ME.department+')':'')],['company','회사 일정 (전 직원)']].forEach(function(k){ if(canWriteKind(k[0])) h+='<option value="'+k[0]+'">'+esc(k[1])+'</option>'; }); document.getElementById('evKind').innerHTML=h; }
 function toggleAllDay(){ var all=document.getElementById('evAllDay').checked; document.getElementById('evSTwrap').style.visibility=all?'hidden':'visible'; document.getElementById('evETwrap').style.visibility=all?'hidden':'visible'; }
-function openEvModal(ev){
+function dayClick(e,el){ if(e.target&&e.target.closest&&e.target.closest('.ev')) return; openEvModal(null, el.getAttribute('data-d')); }   // 날짜 칸 클릭 → 그 날짜로 일정 추가 (일정관리와 같은 창)
+function openEvModal(ev, date){
   fillKinds();
   document.getElementById('evTitle').textContent=ev?'일정 수정':'일정 추가';
   document.getElementById('evId').value=ev?ev.id:'';
   document.getElementById('evName').value=ev?ev.title:'';
   document.getElementById('evKind').value=ev?ev.kind:'personal';
-  var s=ev?new Date(ev.starts_at):new Date(), e=ev?new Date(ev.ends_at):new Date();
+  var s=ev?new Date(ev.starts_at):(date?parseYmd(date):new Date()), e=ev?new Date(ev.ends_at):(date?parseYmd(date):new Date());
   if(ev&&ev.all_day){ e=new Date(e.getTime()-1000); }
   document.getElementById('evAllDay').checked=ev?!!ev.all_day:true;
   document.getElementById('evS').value=ymd(s); document.getElementById('evE').value=ymd(e);
