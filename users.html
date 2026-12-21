@@ -40,12 +40,22 @@
     <div class="header-row">
       <div>
         <h1>사용자 관리</h1>
-        <div class="sub">계정 생성 · 역할/부서/공정 · 비밀번호 초기화 (마스터 전용)</div>
+        <div class="sub">인사관리 › 인원 탭으로 합쳐졌어요 — 계정 생성 · 비밀번호 초기화 · 소속 · 재직은 그곳에서</div>
       </div>
+      <div class="header-actions"><a href="hr_admin.html">인사관리 › 인원</a></div>
     </div>
   </div>
 
 <div class="container">
+  <!-- 2026-12-21 플랜 B 묶음 ②: 인사관리 › 인원 탭으로 합침. 옛 화면은 2주(~1/4) 동안 ?legacy=1 로만 — 계정 완전 삭제·유형 변경 등 드문 작업용 -->
+  <div class="card" id="movedNotice">
+    <div class="no-permission">
+      <div class="no-permission-icon">📦</div>
+      <div class="no-permission-title">사용자 관리는 인사관리 › 인원 탭으로 합쳐졌어요</div>
+      <div class="no-permission-msg">계정 만들기 · 엑셀 일괄 등록 · 비밀번호 초기화 · 유형/부서/공정 · 재직/비활성을 모두 그곳에서 합니다. 저장하면 작업일지 작업자 목록도 함께 맞춰집니다.<br>이 안내는 2주 뒤(1/4) 메뉴에서 내려가고 주소는 그대로 남습니다.</div>
+      <div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><a class="btn-primary" href="hr_admin.html" style="text-decoration:none;display:inline-block">인사관리 › 인원 열기 →</a><a class="btn-secondary" href="users.html?legacy=1" style="text-decoration:none;display:inline-block">옛 화면 (계정 완전 삭제 등)</a></div>
+    </div>
+  </div>
 
   <!-- 권한 없음 화면 -->
   <div class="card hidden" id="noPermission">
@@ -249,11 +259,12 @@ function showToast(msg) {
   document.getElementById('authCheckOverlay').style.display = 'none';
 
   if (user.user_type !== 'super') {
+    document.getElementById('movedNotice').style.display = 'none';
     document.getElementById('noPermission').classList.remove('hidden');
     return;
   }
   myInfo = user;
-  document.getElementById('mainContent').classList.remove('hidden');
+  if (/[?&]legacy=1/.test(location.search)) { document.getElementById('movedNotice').style.display = 'none'; document.getElementById('mainContent').classList.remove('hidden'); };
   loadUsers();
 })();
 

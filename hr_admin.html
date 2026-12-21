@@ -153,13 +153,17 @@ th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortabl
         <label><input type="checkbox" id="pVisa" onchange="renderPeople()"> 체류 만기 60일 안만</label>
         <span style="flex:1"></span>
         <button type="button" class="btn-secondary" id="btnNewPerson" onclick="openNewPerson()">＋ 인원 등록</button>
-        <a class="btn-secondary" href="users.html" style="text-decoration:none">📤 엑셀 일괄 등록</a>
+        <button type="button" class="btn-secondary" onclick="openBulk()">📤 엑셀 일괄 등록</button>
         <button type="button" class="btn-excel" onclick="exportPeople()">📥 엑셀</button>
       </div>
       <div class="data-card"><div style="overflow-x:auto"><table>
         <thead><tr><th class="sortable" data-k="emp_code" onclick="pSort('emp_code')">입사코드<span class="sort-ind"></span></th><th class="sortable" data-k="name" onclick="pSort('name')">이름<span class="sort-ind"></span></th><th class="sortable" data-k="user_type" onclick="pSort('user_type')">구분<span class="sort-ind"></span></th><th class="sortable" data-k="org" onclick="pSort('org')">부서 / 공정<span class="sort-ind"></span></th><th class="sortable" data-k="nationality" onclick="pSort('nationality')">국적<span class="sort-ind"></span></th><th class="sortable" data-k="visa_expiry" onclick="pSort('visa_expiry')">비자 · 체류 만기<span class="sort-ind"></span></th><th class="sortable" data-k="hire_date" onclick="pSort('hire_date')">입사일<span class="sort-ind"></span></th><th class="sortable" data-k="role_title" onclick="pSort('role_title')">결재 역할 · 참조<span class="sort-ind"></span></th><th class="sortable" data-k="active" onclick="pSort('active')">계정<span class="sort-ind"></span></th><th></th></tr></thead>
         <tbody id="pTb"><tr><td colspan="10" class="empty-msg">불러오는 중…</td></tr></tbody>
       </table></div></div>
+      <div id="orphanBox" style="display:none;margin-top:14px">
+        <div class="sm" style="font-weight:700;margin-bottom:6px">작업자 기준정보에만 있는 사람 <span id="orphanN"></span> <span class="faint">— 로그인 계정(입사코드)이 없는 작업일지 작업자. 사람을 골라 연결하거나, 더 이상 안 쓰면 비활성</span></div>
+        <div class="data-card"><div style="overflow-x:auto"><table><thead><tr><th>작업자 이름</th><th>한국어명</th><th>공정</th><th>연결할 사람</th><th></th></tr></thead><tbody id="orphanTb"></tbody></table></div></div>
+      </div>
     </div>
 
     <!-- 휴가 신청 전체 (P1-d) -->
@@ -306,7 +310,7 @@ th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortabl
       <div class="pm-sec on" data-s="acct">
         <h4>① 계정 <span class="chip n">로그인 계정</span></h4>
         <div class="row2">
-          <div class="fg"><label>구분(유형)</label><select id="pmType" disabled><option value="worker">현장(작업자)</option><option value="portal">사무실</option><option value="admin">관리자</option><option value="super">마스터</option></select><div class="hint">유형 변경은 사용자 관리에서(다음 묶음에 옮김)</div></div>
+          <div class="fg"><label>구분(유형)</label><select id="pmType" disabled><option value="worker">현장(작업자)</option><option value="portal">사무실</option><option value="admin">관리자</option><option value="super">마스터</option></select><div class="hint" id="pmTypeHint">유형 변경은 마스터만 할 수 있어요</div></div>
           <div class="fg"><label>재직 상태</label><select id="pmActive"><option value="true">재직 (계정 활성)</option><option value="false">퇴직·비활성 (로그인 차단, 작업자 목록에서도 숨김)</option></select></div>
         </div>
         <div class="row2">
@@ -359,6 +363,20 @@ th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortabl
       </div>
     </div>
     <div class="pm-foot"><span class="faint" id="pmFootNote"></span><div class="r"><button type="button" onclick="closePmo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnPmSave" onclick="savePerson()">저장 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
+<!-- 엑셀 일괄 등록 (users.html 에서 이식, 플랜 B 묶음 ②) -->
+<div class="mo" id="bmo2">
+  <div class="mo-box" style="width:640px">
+    <h3>엑셀 일괄 등록</h3>
+    <div class="sub">양식 다운로드 → 작성 → 올리기. 열: 입사코드 · 이름 · 유형(worker/admin) · 부서/공정 · 직책. 만든 계정마다 작업일지 작업자·올해 연차 장부도 같이 만들어집니다.</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span class="faint">초기 비밀번호 = 입사코드, 첫 로그인 때 변경</span><button type="button" class="btn-secondary" onclick="downloadUserTemplate()">📥 양식 다운로드</button></div>
+    <div class="excel-zone" id="bulkZone" onclick="document.getElementById('bulkInput').click()" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="onBulkDrop(event)">
+      <div style="font-size:28px;margin-bottom:8px">📎</div><div style="font-size:13px;color:#888">엑셀 파일을 클릭하거나 드래그해서 올려주세요</div><div id="bulkSelected" style="font-size:13px;color:#243bb2;font-weight:500;margin-top:6px"></div>
+    </div>
+    <input type="file" id="bulkInput" accept=".xlsx,.xls" style="display:none" onchange="onBulkSelect(event)">
+    <div id="bulkPreview" style="display:none;margin:10px 0"><div id="bulkCount" class="sm" style="margin-bottom:6px"></div><div style="max-height:220px;overflow-y:auto"><table class="preview-table"><thead><tr><th>입사코드</th><th>이름</th><th>유형</th><th>부서/공정</th><th>직책</th><th>확인</th></tr></thead><tbody id="bulkPreviewBody"></tbody></table></div></div>
+    <div class="mo-act"><div class="faint" id="bulkNote"></div><div class="r"><button type="button" onclick="closeBulk()">닫기 <span class="key">Esc</span></button><button type="button" class="go" id="btnBulk" onclick="bulkUpload()" disabled>일괄 등록 <span class="key">F8</span></button></div></div>
   </div>
 </div>
 <!-- 인원 등록 (계정 생성 — users.html 과 같은 Edge Function) -->
@@ -707,6 +725,7 @@ document.addEventListener('keydown', function (e) {
   if (document.getElementById('bmo').classList.contains('show')) { if (isGo) { e.preventDefault(); saveBalance(); } else if (e.key === 'Escape') { e.preventDefault(); closeBmo(); } return; }
   if (document.getElementById('cmo').classList.contains('show')) { if (isGo) { e.preventDefault(); doCancel(); } else if (e.key === 'Escape') { e.preventDefault(); closeCmo(); } return; }
   if (document.getElementById('nmo').classList.contains('show')) { if (isGo) { e.preventDefault(); createPerson(); } else if (e.key === 'Escape') { e.preventDefault(); closeNmo(); } return; }
+  if (document.getElementById('bmo2').classList.contains('show')) { if (isGo) { e.preventDefault(); if (!document.getElementById('btnBulk').disabled) bulkUpload(); } else if (e.key === 'Escape') { e.preventDefault(); closeBulk(); } return; }
   if (document.getElementById('pmo').classList.contains('show')) { if (isGo) { e.preventDefault(); savePerson(); } else if (e.key === 'Escape') { e.preventDefault(); closePmo(); } return; }
 });
 
@@ -741,6 +760,7 @@ async function loadPeople(quiet) {
     people = Array.isArray(r.data) ? r.data : [];
   }
   peopleMap = {}; people.forEach(function (p) { peopleMap[p.emp_code] = p; });
+  if (!peopleFallback) loadOrphans();
   var depts = {}; people.forEach(function (p) { var d = p.department || p.process; if (d) depts[d] = 1; });
   var sel = document.getElementById('pDept'), cur = sel.value; sel.innerHTML = '<option value="">부서/공정 전체</option>' + Object.keys(depts).sort().map(function (d) { return '<option>' + esc(d) + '</option>'; }).join(''); sel.value = cur;
   renderPeopleSum(); renderPeople();
@@ -789,7 +809,8 @@ function openPmo(code, sec) {
   document.getElementById('pmAv').textContent = (p.name || '?').charAt(0); document.getElementById('pmName').innerHTML = esc(p.name) + (p.worker_name_local ? ' <span class="faint" style="font-weight:600">' + esc(p.worker_name_local) + '</span>' : '');
   document.getElementById('pmSub').textContent = p.emp_code + ' · ' + (TYPE_KO[p.user_type] || '') + ' · ' + (p.department || p.process || '-') + (p.nationality ? ' · ' + p.nationality : '') + (p.hire_date ? ' · 입사 ' + p.hire_date : '');
   var dd = visaDays(p); document.getElementById('pmBadge').innerHTML = dd === null ? '' : '<span class="chip ' + (dd <= 30 ? 'bad' : dd <= 60 ? 'warn' : 'ok') + '">체류 만기 ' + (dd < 0 ? '만료' : 'D-' + dd) + '</span>';
-  document.getElementById('pmType').value = p.user_type; document.getElementById('pmActive').value = String(!!p.active); document.getElementById('pmUnified').value = String(!!p.use_unified);
+  document.getElementById('pmType').value = p.user_type; document.getElementById('pmType').disabled = !(me.user_type === 'super') || peopleFallback; document.getElementById('pmTypeHint').textContent = me.user_type === 'super' ? '유형을 바꾸면 메뉴·권한이 바뀝니다 (마스터 전용)' : '유형 변경은 마스터만 할 수 있어요';
+  document.getElementById('pmActive').value = String(!!p.active); document.getElementById('pmUnified').value = String(!!p.use_unified);
   document.getElementById('pmPwd').textContent = peopleFallback ? '(DB 적용 뒤 표시)' : !p.auth_user_id ? '로그인 계정 없음' : (p.password_changed ? '본인이 변경함' : '초기 비밀번호(입사코드) 상태');
   document.getElementById('pmCreated').textContent = p.created_at ? '등록 ' + String(p.created_at).slice(0, 10) : '';
   document.getElementById('pmNameIn').value = p.name || ''; document.getElementById('pmPos').value = p.job_position || '';
@@ -826,6 +847,12 @@ async function savePerson() {
   var wp = document.getElementById('pmWProc').value; if (wp) { patch.worker_process = wp; patch.worker_name_local = document.getElementById('pmWLocal').value.trim() || null; patch.worker_active = patch.active; }
   if (patch.visa_type && !patch.visa_expiry && !confirm('비자 종류는 있는데 체류 만기일이 비어 있어요. 그대로 저장할까요?')) { pmSec('hr'); return; }
   busyP = true; var btn = document.getElementById('btnPmSave'); btn.disabled = true; btn.textContent = '저장 중…';
+  var newType = document.getElementById('pmType').value;
+  if (me.user_type === 'super' && newType && newType !== p.user_type) {   // 유형 변경(마스터) — users.html 과 같은 직접 갱신
+    if (!confirm(p.name + ' 유형을 ' + (TYPE_KO[p.user_type] || p.user_type) + ' → ' + (TYPE_KO[newType] || newType) + ' 로 바꿀까요? (메뉴·권한이 바뀝니다)')) { busyP = false; btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>'; return; }
+    var ut = await db.from('users').update({ user_type: newType }).eq('emp_code', pmEditing);
+    if (ut.error) { busyP = false; btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>'; showToast('유형 변경 실패: ' + ut.error.message, 'error'); return; }
+  }
   var r = await db.rpc('hkht_save_person', { p_emp_code: pmEditing, p_patch: patch });
   busyP = false; btn.disabled = false; btn.innerHTML = '저장 <span class="key">F8</span>';
   if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
@@ -862,6 +889,81 @@ async function createPerson() {
   await Promise.all([load(), loadPeople()]);
   await db.rpc('hkht_save_person', { p_emp_code: code, p_patch: (t === 'worker' && org) ? { worker_process: org } : {} });   // 작업일지 작업자 + 올해 연차 장부 자동 생성
   await loadPeople(true); openPmo(code, 'hr');
+}
+
+/* ── 작업자 기준정보에만 있는 사람 (workers.emp_code 없음) — 플랜 B 묶음 ② ── */
+var orphans = [];
+async function loadOrphans() {
+  var r = await db.from('workers').select('id,name,name_local,process,active,emp_code').is('emp_code', null).eq('active', true).order('process').order('name');
+  var box = document.getElementById('orphanBox'); if (r.error) { box.style.display = 'none'; return; }
+  orphans = r.data || []; box.style.display = orphans.length ? '' : 'none'; document.getElementById('orphanN').textContent = orphans.length + '명';
+  if (!orphans.length) return;
+  var opts = people.filter(function (p) { return p.active && p.user_type === 'worker'; }).map(function (p) { return '<option value="' + esc(p.emp_code) + '">' + esc(p.name) + ' (' + esc(p.process || '') + ' · ' + esc(p.emp_code) + ')</option>'; }).join('');
+  document.getElementById('orphanTb').innerHTML = orphans.map(function (w) {
+    var same = people.filter(function (p) { return p.active && p.name === w.name; });
+    return '<tr><td><strong>' + esc(w.name) + '</strong></td><td>' + esc(w.name_local || '') + '</td><td>' + esc(w.process || '') + '</td><td><select id="ol' + w.id + '" style="height:32px;border:1px solid #cbd5e1;border-radius:7px;font-family:inherit"><option value="">(사람 고르기)</option>' + (same.length ? same.map(function (p) { return '<option value="' + esc(p.emp_code) + '" selected>' + esc(p.name) + ' (' + esc(p.process || p.department || '') + ' · ' + esc(p.emp_code) + ') — 이름 같음</option>'; }).join('') : '') + opts + '</select></td><td style="white-space:nowrap"><button type="button" class="mini go" onclick="linkOrphan(' + w.id + ')">연결</button> <button type="button" class="mini" onclick="deactivateOrphan(' + w.id + ')">비활성</button></td></tr>';
+  }).join('');
+}
+async function linkOrphan(id) {
+  var code = (document.getElementById('ol' + id) || {}).value; if (!code) { showToast('연결할 사람을 골라 주세요', 'error'); return; }
+  var w = orphans.filter(function (x) { return x.id === id; })[0]; var p = peopleMap[code];
+  var r = await db.from('workers').update({ emp_code: code }).eq('id', id);
+  if (r.error) { showToast('연결 실패: ' + r.error.message, 'error'); return; }
+  showToast((w ? w.name : '') + ' → ' + (p ? p.name : code) + ' 연결 ✓'); await loadPeople(true);
+}
+async function deactivateOrphan(id) {
+  var w = orphans.filter(function (x) { return x.id === id; })[0]; if (!w) return;
+  if (!confirm(w.name + '(' + (w.process || '') + ') 작업자를 비활성으로 바꿀까요? 작업일지 작업자 목록에서 빠집니다 (기록은 남음)')) return;
+  var r = await db.from('workers').update({ active: false }).eq('id', id);
+  if (r.error) { showToast('실패: ' + r.error.message, 'error'); return; }
+  showToast('비활성으로 바꿨어요'); await loadOrphans();
+}
+
+/* ── 엑셀 일괄 등록 (users.html 이식) ── */
+var bulkData = [];
+function openBulk() { bulkData = []; document.getElementById('bulkSelected').textContent = ''; document.getElementById('bulkPreview').style.display = 'none'; document.getElementById('btnBulk').disabled = true; document.getElementById('bulkNote').textContent = ''; document.getElementById('bulkInput').value = ''; document.getElementById('bmo2').classList.add('show'); }
+function closeBulk() { document.getElementById('bmo2').classList.remove('show'); }
+function downloadUserTemplate() {
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.aoa_to_sheet([['입사코드', '이름', '유형', '부서/공정', '직책'], ['26043001', '홍길동', 'worker', '포장', '사원'], ['26043002', '김영희', 'admin', '품질관리팀', '팀장']]);
+  ws['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, ws, '사용자 일괄등록');
+  var guide = XLSX.utils.aoa_to_sheet([['항목', '입력값', '비고'], ['입사코드', '숫자 8자리 (YYMMDD + 01~10)', '필수'], ['이름', '이름 입력', '필수'], ['유형', 'worker 또는 admin', '필수'], ['부서/공정', '작업자: ' + PROCS.join('/'), '필수'], ['', '관리자: ' + DEPTS.join('/'), ''], ['직책', '직책 (선택사항)', '선택']]);
+  guide['!cols'] = [{ wch: 12 }, { wch: 50 }, { wch: 10 }]; XLSX.utils.book_append_sheet(wb, guide, '입력 가이드');
+  XLSX.writeFile(wb, '인원_일괄등록_양식.xlsx');
+}
+function onBulkDrop(e) { e.preventDefault(); document.getElementById('bulkZone').classList.remove('dragover'); var f = e.dataTransfer.files[0]; if (!f) return; if (!/\.xlsx?$/i.test(f.name)) { showToast('엑셀 파일만 가능해요', 'error'); return; } onBulkSelect({ target: { files: [f] } }); }
+function onBulkSelect(e) {
+  var file = e.target.files[0]; if (!file) return;
+  document.getElementById('bulkSelected').textContent = '📊 ' + file.name;
+  var reader = new FileReader();
+  reader.onload = function (ev) {
+    var wb = XLSX.read(ev.target.result, { type: 'binary' }); var raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    bulkData = []; var html = '', skipped = 0;
+    for (var i = 1; i < raw.length; i++) {
+      var row = raw[i]; if (!row || !row[0]) continue;
+      var code = String(row[0] || '').trim(), name = String(row[1] || '').trim(), t = String(row[2] || '').trim().toLowerCase(), org = String(row[3] || '').trim(), pos = String(row[4] || '').trim();
+      var why = !/^\d{8}$/.test(code) ? '입사코드 8자리 아님' : !name ? '이름 없음' : (t !== 'worker' && t !== 'admin') ? '유형은 worker/admin' : peopleMap[code] ? '이미 있음' : (t === 'worker' && PROCS.indexOf(org) === -1) ? '공정 이름 확인' : (t === 'admin' && DEPTS.indexOf(org) === -1) ? '부서 이름 확인' : '';
+      if (why) { skipped++; html += '<tr style="opacity:.55"><td>' + esc(code) + '</td><td>' + esc(name) + '</td><td>' + esc(t) + '</td><td>' + esc(org) + '</td><td>' + esc(pos) + '</td><td style="color:#b91c1c">' + why + '</td></tr>'; continue; }
+      var it = { emp_code: code, name: name, user_type: t, position: pos || null }; if (t === 'worker') it.process = org; else it.department = org;
+      bulkData.push(it); html += '<tr><td>' + esc(code) + '</td><td>' + esc(name) + '</td><td>' + esc(t) + '</td><td>' + esc(org) + '</td><td>' + esc(pos) + '</td><td style="color:#15803d">OK</td></tr>';
+    }
+    document.getElementById('bulkCount').innerHTML = '등록할 사람 <strong>' + bulkData.length + '명</strong>' + (skipped ? ' · 건너뜀 ' + skipped + '명(빨간 표시)' : '');
+    document.getElementById('bulkPreviewBody').innerHTML = html; document.getElementById('bulkPreview').style.display = 'block'; document.getElementById('btnBulk').disabled = !bulkData.length;
+  };
+  reader.readAsBinaryString(file);
+}
+async function bulkUpload() {
+  if (!bulkData.length) return; var btn = document.getElementById('btnBulk'); btn.disabled = true; var ok = 0, fail = [];
+  for (var i = 0; i < bulkData.length; i++) {
+    var d = bulkData[i]; btn.textContent = '등록 중… ' + (i + 1) + '/' + bulkData.length;
+    var r = await callFunction({ action: 'create', emp_code: d.emp_code, name: d.name, user_type: d.user_type, process: d.process, department: d.department, position: d.position });
+    if (r && r.success) { ok++; try { await db.rpc('hkht_save_person', { p_emp_code: d.emp_code, p_patch: d.user_type === 'worker' && d.process ? { worker_process: d.process } : {} }); } catch (e) {} }
+    else fail.push(d.emp_code + ' ' + d.name);
+  }
+  btn.innerHTML = '일괄 등록 <span class="key">F8</span>'; btn.disabled = true; bulkData = [];
+  document.getElementById('bulkNote').textContent = ok + '명 등록' + (fail.length ? ' · 실패 ' + fail.length + '명: ' + fail.slice(0, 3).join(', ') : '');
+  showToast(ok + '명 등록 완료' + (fail.length ? ' · 실패 ' + fail.length : ''), fail.length ? 'error' : 'success');
+  await Promise.all([load(), loadPeople()]);
 }
 
 async function saveRole() {
