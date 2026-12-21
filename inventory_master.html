@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><!-- 2026-12-21 CSP -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>물류 기준정보 - 업무포탈</title>
+<link rel="stylesheet" href="topnav.css?v=20261218a"><!-- 상단 메뉴 -->
+<link rel="stylesheet" href="common.css">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261218a"></script><!-- 메뉴 정의 한 벌 -->
+<style>
+/* ── 물류 기준정보 (1단계, 2026-12-21, design/logistics_master) ── */
+.tabs { display:flex; gap:0; background:#fff; border:1px solid var(--c-line); border-radius:14px 14px 0 0; padding:0 8px; overflow-x:auto; }
+.tab { padding:12px 18px; font-size:13px; font-weight:600; color:#475569; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+.tab.active { color:var(--c-navy); border-bottom-color:var(--c-navy); }
+.panel { background:#fff; border:1px solid var(--c-line); border-top:none; border-radius:0 0 14px 14px; padding:14px 16px; margin-bottom:14px; }
+.sum { display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+.sum .c { flex:1; min-width:140px; background:#fff; border:1px solid var(--c-line); border-radius:12px; padding:12px 16px; cursor:pointer; }
+.sum .c.on { border-color:#243bb2; background:#f0f3ff; }
+.sum .l { font-size:12px; color:var(--c-muted); font-weight:600; } .sum .n { font-size:24px; font-weight:800; line-height:1.1; margin-top:4px; } .sum .n small { font-size:13px; font-weight:600; }
+.chip { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+.chip.ok { background:#dcfce7; color:#15803d; } .chip.warn { background:#fef3c7; color:#92400e; } .chip.bad { background:#fee2e2; color:#b91c1c; } .chip.n { background:#f1f5f9; color:#475569; } .chip.b { background:#eef2ff; color:#243bb2; }
+.faint { font-size:11.5px; color:#94a3b8; } .sm { font-size:11.5px; color:#64748b; }
+.mini { height:30px; padding:0 10px; border:1px solid var(--c-line); border-radius:7px; background:#fff; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; color:#334155; white-space:nowrap; }
+.mini.go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; }
+.tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.tools input[type=text] { width:220px; padding:8px 10px; border:1px solid #d1d5db; border-radius:7px; font-size:13px; font-family:inherit; }
+.tools select { height:34px; padding:0 8px; border:1px solid #d1d5db; border-radius:7px; font-size:13px; font-family:inherit; background:#fff; }
+.tools label { font-size:12.5px; color:#475569; display:inline-flex; align-items:center; gap:5px; }
+.note { background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:12px; }
+/* 미니 배치도 */
+.minigrid { display:grid; gap:4px; margin-bottom:12px; overflow-x:auto; }
+.mg { height:46px; min-width:58px; border:1px solid #e2e8f0; border-radius:8px; font-size:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; color:#475569; cursor:pointer; background:#fff; padding:0 4px; overflow:hidden; }
+.mg b { font-size:11.5px; color:#0f172a; } .mg span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.mg.rule { border-color:#c7d2fe; background:#f5f7ff; } .mg.rule b { color:#243bb2; }
+.mg.occ { background:#dcfce7; border-color:#86efac; }
+.mg.mis { background:#fee2e2; border-color:#fca5a5; } .mg.mis b { color:#b91c1c; }
+.mg.over { background:#fef3c7; border-color:#fcd34d; }
+.mg:hover { outline:2px solid #c7d2fe; }
+.mg.rl { background:#f4f6fb; border:none; cursor:default; font-weight:700; color:#64748b; min-width:44px; }
+.legend { display:flex; gap:14px; font-size:11.5px; color:#64748b; margin-bottom:10px; flex-wrap:wrap; } .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; border:1px solid #e2e8f0; }
+th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortable:hover { background:#eef1fb; } th.sortable .sort-ind { font-size:10px; margin-left:4px; color:#c2c7d0; } th.sortable.sorted { color:var(--c-navy); } th.sortable.sorted .sort-ind { color:var(--c-navy); }
+/* 모달 */
+.mo { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:500; padding:12px; }
+.mo.show { display:flex; }
+.mo-box { background:#fff; border-radius:16px; width:560px; max-width:100%; max-height:92vh; overflow-y:auto; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+.mo-box h3 { font-size:17px; font-weight:800; color:var(--c-ink); margin:0; } .mo-box .sub { font-size:12px; color:var(--c-muted); margin:4px 0 14px; line-height:1.6; }
+.fg { margin-bottom:12px; } .fg > label { display:block; font-size:12px; color:#64748b; font-weight:600; margin-bottom:5px; }
+.fg input[type=text], .fg select { width:100%; height:40px; padding:0 10px; border:1px solid #cbd5e1; border-radius:9px; font-size:14px; font-family:inherit; background:#fff; }
+.row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.hint { font-size:11.5px; color:#94a3b8; margin-top:4px; }
+.mo-act { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; }
+.mo-act .r { display:flex; gap:8px; }
+.mo-act button { height:40px; padding:0 16px; border-radius:9px; font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer; border:1px solid var(--c-line); background:#fff; color:#334155; }
+.mo-act .go { background:var(--c-navy); border-color:var(--c-navy); color:#fff; } .mo-act .danger { color:#b91c1c; border-color:#fecaca; } .mo-act button:disabled { opacity:.6; cursor:wait; }
+.key { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:800; background:rgba(0,0,0,.08); } .go .key { background:rgba(255,255,255,.25); }
+.chk { display:flex; flex-wrap:wrap; gap:6px; } .chk label { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--c-line); border-radius:999px; padding:6px 12px; font-size:12.5px; cursor:pointer; } .chk label:has(input:checked) { background:#eef2ff; border-color:#243bb2; color:#243bb2; font-weight:700; } .chk input { margin:0; }
+.up input[type=file] { display:none; }
+@media(max-width:768px){ .row2 { grid-template-columns:1fr; } .mo-box { padding:16px; } }
+</style>
+</head>
+<body>
+<div id="authCheckOverlay" class="auth-overlay"><div class="auth-spinner"></div><div style="font-size:13px;color:#888;">권한 확인 중...</div></div>
+<header id="topnav"></header><!-- 상단 메뉴 (menu.js+topnav.js) -->
+
+<div class="main">
+<div class="page-header">
+  <div class="header-row">
+    <div>
+      <h1>물류 기준정보</h1>
+      <div class="sub">슬롯 배정 기준 · 품번별 물류 기준(박스당 수량·안전재고·선입선출) · 동/구역 현황 — 랙 상세의 입고 자동 배치와 알림의 근거</div>
+    </div>
+    <div class="header-actions"><button type="button" class="btn-excel" onclick="exportCurrent()">📥 엑셀</button><a href="inventory_layout.html">배치도</a><a href="inventory_rack.html">랙 상세</a></div>
+  </div>
+</div>
+
+<div class="container">
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <div class="tab active" data-t="slot" onclick="setTab('slot')">① 슬롯 배정 기준</div>
+      <div class="tab" data-t="prod" onclick="setTab('prod')">② 품번별 물류 기준</div>
+      <div class="tab" data-t="rack" onclick="setTab('rack')">③ 동·구역 현황</div>
+    </div>
+
+    <!-- ① 슬롯 배정 기준 -->
+    <div class="panel" id="panelSlot">
+      <div class="sum" id="sSum"></div>
+      <div class="note" id="sNote">여기서 정한 기준으로 랙 상세의 <b>자동 배치 제안</b>이 돌아갑니다: ① 기준 슬롯(비어 있음·상한 안) → ② 같은 사번이 있던 빈 칸 → ③ 같은 동 빈 칸(낮은 번호). 기준이 없는 슬롯은 지금처럼 동작합니다. 슬롯 하나에 기준 품번은 하나, 상한 단위는 개(대표님 12/21).</div>
+      <div class="tools">
+        <select id="sRack" onchange="renderSlot()"></select>
+        <input type="text" id="sQ" placeholder="사번 · 슬롯 검색" oninput="renderSlot()">
+        <label><input type="checkbox" id="sOnlyNone" onchange="renderSlot()"> 기준 없는 칸만</label>
+        <label><input type="checkbox" id="sOnlyMis" onchange="renderSlot()"> 기준과 다른 칸만</label>
+        <span style="flex:1"></span>
+        <button type="button" class="btn-secondary" id="btnSlotTpl" onclick="downloadSlotTemplate()">📥 양식</button>
+        <span class="up"><label class="btn-secondary" for="slotUp" style="cursor:pointer" id="lblSlotUp">📤 엑셀 일괄 지정</label><input type="file" id="slotUp" accept=".xlsx,.xls" onchange="uploadSlotRules(this)"></span>
+      </div>
+      <div class="legend"><span><i style="background:#f5f7ff;border-color:#c7d2fe"></i>기준 지정</span><span><i style="background:#dcfce7;border-color:#86efac"></i>적재 중(기준과 같음·또는 기준 없음)</span><span><i style="background:#fee2e2;border-color:#fca5a5"></i>기준과 다른 품번</span><span><i style="background:#fef3c7;border-color:#fcd34d"></i>상한 초과</span><span><i></i>기준 없음</span><span class="faint">· 칸을 누르면 기준 지정</span></div>
+      <div class="minigrid" id="sGrid"></div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th class="sortable" data-k="slot_code" onclick="sSort('slot_code')">슬롯<span class="sort-ind"></span></th><th class="sortable" data-k="rule" onclick="sSort('rule')">기준 품번<span class="sort-ind"></span></th><th>품명</th><th class="sortable" data-k="max" onclick="sSort('max')" style="text-align:right">적입 상한(개)<span class="sort-ind"></span></th><th class="sortable" data-k="cur" onclick="sSort('cur')">현재<span class="sort-ind"></span></th><th>메모</th><th></th></tr></thead>
+        <tbody id="sTb"><tr><td colspan="7" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+
+    <!-- ② 품번별 물류 기준 -->
+    <div class="panel" id="panelProd" style="display:none">
+      <div class="sum" id="pSum"></div>
+      <div class="note">안전재고는 "재고 조회"의 설정(safety_stock_settings)과 같이 맞춰집니다. 기본 위치는 ①에서 지정한 기준 슬롯에서 자동으로 모입니다. 선입선출·특별관리 표시는 2단계(출고 기본값·알림)에서 쓰입니다.</div>
+      <div class="tools">
+        <input type="text" id="pQ" placeholder="사번 · 품명" oninput="renderProd()">
+        <select id="pRack" onchange="renderProd()"><option value="">기본 동 전체</option></select>
+        <label><input type="checkbox" id="pOnlyLow" onchange="renderProd()"> 안전재고 미달만</label>
+        <label><input type="checkbox" id="pOnlyNone" onchange="renderProd()"> 기준 없는 품번만</label>
+        <label><input type="checkbox" id="pOnlyStock" checked onchange="renderProd()"> 재고·기준 있는 품번만</label>
+        <span style="flex:1"></span>
+        <button type="button" class="btn-secondary" onclick="downloadProdTemplate()">📥 양식</button>
+        <span class="up"><label class="btn-secondary" for="prodUp" style="cursor:pointer">📤 엑셀 일괄</label><input type="file" id="prodUp" accept=".xlsx,.xls" onchange="uploadProd(this)"></span>
+      </div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th class="sortable" data-k="code" onclick="pSort('code')">사번<span class="sort-ind"></span></th><th>품명</th><th class="sortable" data-k="box" onclick="pSort('box')" style="text-align:right">박스당 수량<span class="sort-ind"></span></th><th>기본 위치(동 · 기준 슬롯)</th><th class="sortable" data-k="safety" onclick="pSort('safety')" style="text-align:right">안전재고<span class="sort-ind"></span></th><th class="sortable" data-k="stock" onclick="pSort('stock')" style="text-align:right">현재 재고<span class="sort-ind"></span></th><th>출고 규칙</th><th>구분</th><th></th></tr></thead>
+        <tbody id="pTb"><tr><td colspan="9" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+
+    <!-- ③ 동·구역 현황 (1단계: 읽기) -->
+    <div class="panel" id="panelRack" style="display:none">
+      <div class="note">동·구역의 용도(완제품/반제품/반품/검사대기)·수용량 기준은 2단계(반품-검사대기 상태화와 함께)에서 편집으로 열립니다. 지금은 현황만 보여요.</div>
+      <div class="data-card"><div style="overflow-x:auto"><table>
+        <thead><tr><th>동</th><th style="text-align:right">슬롯</th><th style="text-align:right">적재 중</th><th style="text-align:right">기준 지정</th><th style="text-align:right">기준과 다른 칸</th><th style="text-align:right">빈 칸</th><th>구성</th></tr></thead>
+        <tbody id="rTb"><tr><td colspan="7" class="empty-msg">불러오는 중…</td></tr></tbody>
+      </table></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- 슬롯 기준 지정 -->
+<div class="mo" id="smo">
+  <div class="mo-box">
+    <h3 id="smoTitle">슬롯 배정 기준</h3>
+    <div class="sub" id="smoSub"></div>
+    <div class="fg"><label>기준 품번(사번) *</label><input type="text" id="smProd" list="prodList" placeholder="예: 502284" autocomplete="off"><div class="hint" id="smProdName">사번을 치면 품명이 보여요</div><datalist id="prodList"></datalist></div>
+    <div class="row2">
+      <div class="fg"><label>적입 상한 (개)</label><input type="text" id="smMax" inputmode="numeric" placeholder="비우면 제한 없음" style="text-align:right"><div class="hint" id="smBox"></div></div>
+      <div class="fg"><label>메모</label><input type="text" id="smMemo" placeholder="예: 출하 빈도 높음 — 통로 쪽 고정"></div>
+    </div>
+    <div class="mo-act"><button type="button" class="danger" id="btnSmClear" onclick="clearRule()">기준 해제</button><div class="r"><button type="button" onclick="closeSmo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnSmSave" onclick="saveRule()">저장 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
+
+<!-- 품번 기준 -->
+<div class="mo" id="pmo">
+  <div class="mo-box">
+    <h3 id="pmoTitle">품번별 물류 기준</h3>
+    <div class="sub" id="pmoSub"></div>
+    <div class="row2">
+      <div class="fg"><label>박스당 수량 (개)</label><input type="text" id="pmBox" inputmode="numeric" style="text-align:right" placeholder="예: 500"></div>
+      <div class="fg"><label>기본 동</label><select id="pmRack"><option value="">(없음)</option></select><div class="hint" id="pmSlots"></div></div>
+    </div>
+    <div class="row2">
+      <div class="fg"><label>안전재고 (개)</label><input type="text" id="pmSafety" inputmode="numeric" style="text-align:right" placeholder="비우면 알림 없음"></div>
+      <div class="fg"><label>규칙</label><div class="chk"><label><input type="checkbox" id="pmFifo"> 선입선출</label><label><input type="checkbox" id="pmSpecial"> 특별관리</label></div></div>
+    </div>
+    <div class="fg"><label>메모</label><input type="text" id="pmMemo"></div>
+    <div class="mo-act"><span class="faint" id="pmNote"></span><div class="r"><button type="button" onclick="closePmo()">취소 <span class="key">Esc</span></button><button type="button" class="go" id="btnPmSave" onclick="saveProd()">저장 <span class="key">F8</span></button></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="topnav.js?v=20261218a"></script>
+<script>
+var me = null, db = null, canEdit = false, tab = 'slot';
+var racks = [], slots = [], rules = {}, prodMap = {}, prodList = [], plog = {}, stockBy = {};
+var smSlot = null, pmCode = null, busy = false;
+var sSortK = 'slot_code', sSortD = 1, pSortK = 'code', pSortD = 1;
+
+function showToast(msg, type) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast toast-' + (type || 'success') + ' show'; setTimeout(function () { t.classList.remove('show'); }, 3500); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+function num(n) { return (Number(n) || 0).toLocaleString('ko-KR'); }
+function rackName(id) { var r = racks.filter(function (x) { return x.id === id; })[0]; return r ? r.rack_name : ''; }
+
+(async function init() {
+  me = await checkAuth(); if (!me) return;
+  db = agClient();
+  document.getElementById('authCheckOverlay').style.display = 'none';
+  canEdit = me.user_type === 'super' || me.user_type === 'admin' || String(me.department || '').indexOf('물류') === 0;   // DB 함수 hkht_is_logistics 와 같은 규칙(화면 가림막)
+  document.getElementById('app').classList.remove('hidden');
+  if (!canEdit) { document.getElementById('sNote').innerHTML += ' <b>보기 전용</b>(편집은 물류관리팀·관리자).'; document.getElementById('lblSlotUp').style.display = 'none'; document.getElementById('btnSlotTpl').style.display = 'none'; }
+  await loadAll();
+})();
+
+async function loadAll() {
+  var rs = await Promise.all([
+    db.from('inventory_racks').select('*').eq('active', true).order('sort_order'),
+    db.from('inventory_rack_slots').select('id,rack_id,slot_code,row_no,col_no,product_code,lot_no,quantity,status').limit(5000),
+    db.from('rack_slot_rules').select('*').eq('cleared', false).limit(5000),
+    db.from('product_logistics').select('*').limit(5000)
+  ]);
+  rs.forEach(function (r) { if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) { document.getElementById('sNote').innerHTML = '<b>DB 준비 전</b> — 기준정보 표(008 마이그레이션)가 아직 적용되지 않았어요. 적용되면 이 화면이 그대로 동작합니다.'; } else showToast('조회 오류: ' + r.error.message, 'error'); } });   // 008 적용 전엔 조용히 안내
+  racks = rs[0].data || []; slots = rs[1].data || []; rules = {}; (rs[2].data || []).forEach(function (r) { rules[r.slot_id] = r; }); plog = {}; (rs[3].data || []).forEach(function (p) { plog[p.product_code] = p; });
+  await loadProducts();
+  stockBy = {}; slots.forEach(function (s) { if (s.product_code && Number(s.quantity) > 0) stockBy[s.product_code] = (stockBy[s.product_code] || 0) + Number(s.quantity); });
+  var sel = document.getElementById('sRack'), cur = sel.value; sel.innerHTML = racks.map(function (r) { return '<option value="' + r.id + '">' + esc(r.rack_name) + ' (' + slots.filter(function (s) { return s.rack_id === r.id; }).length + '칸)</option>'; }).join(''); if (cur) sel.value = cur;
+  var pr = document.getElementById('pRack'), pc = pr.value; pr.innerHTML = '<option value="">기본 동 전체</option>' + racks.map(function (r) { return '<option value="' + r.id + '">' + esc(r.rack_name) + '</option>'; }).join(''); pr.value = pc;
+  document.getElementById('pmRack').innerHTML = '<option value="">(없음)</option>' + racks.map(function (r) { return '<option value="' + r.id + '">' + esc(r.rack_name) + '</option>'; }).join('');
+  document.getElementById('prodList').innerHTML = prodList.slice(0, 2000).map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
+  renderSlotSum(); renderSlot(); renderProdSum(); renderProd(); renderRack();
+}
+async function loadProducts() {   // products 전체(1,000행 제한 대응)
+  prodList = []; prodMap = {}; var from = 0;
+  while (true) {
+    var r = await db.from('products').select('sabun,product_name').order('sabun').range(from, from + 999);
+    if (r.error) { break; }
+    (r.data || []).forEach(function (p) { if (p.sabun) { prodMap[p.sabun] = p.product_name || ''; prodList.push({ code: p.sabun, name: p.product_name || '' }); } });
+    if (!r.data || r.data.length < 1000) break; from += 1000;
+  }
+}
+function setTab(t) { tab = t; document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-t') === t); }); ['Slot','Prod','Rack'].forEach(function (k) { document.getElementById('panel' + k).style.display = ({ slot: 'Slot', prod: 'Prod', rack: 'Rack' })[t] === k ? '' : 'none'; }); }
+function sortInd(sel, k, d) { document.querySelectorAll(sel + ' th.sortable').forEach(function (th) { var on = th.getAttribute('data-k') === k; th.classList.toggle('sorted', on); th.querySelector('.sort-ind').textContent = on ? (d > 0 ? '▲' : '▼') : '⇅'; }); }
+function cmpVal(a, b, d) { if (a == null || a === '') return (b == null || b === '') ? 0 : 1; if (b == null || b === '') return -1; if (typeof a === 'number' && typeof b === 'number') return (a - b) * d; return String(a).localeCompare(String(b), 'ko', { numeric: true }) * d; }
+
+/* ── ① 슬롯 ── */
+function slotState(s) {   // 'rule' 기준만 · 'occ' 적재 · 'mis' 기준과 다름 · 'over' 상한 초과 · '' 기준 없음
+  var r = rules[s.id], q = Number(s.quantity) || 0, has = !!(s.product_code && q > 0);
+  if (r) { if (has && s.product_code !== r.product_code) return 'mis'; if (has && r.max_qty && q > r.max_qty) return 'over'; return has ? 'rule occ' : 'rule'; }
+  return has ? 'occ' : '';
+}
+function renderSlotSum() {
+  var c = { all: slots.length, rule: 0, mis: 0, over: 0, noneOcc: 0 };
+  slots.forEach(function (s) { var st = slotState(s); if (st.indexOf('rule') !== -1 || st === 'mis' || st === 'over') c.rule++; if (st === 'mis') c.mis++; if (st === 'over') c.over++; if (st === 'occ') c.noneOcc++; });
+  document.getElementById('sSum').innerHTML = [['슬롯', num(c.all) + '<small> 칸 · ' + racks.length + '동</small>', ''], ['기준 지정된 슬롯', num(c.rule) + '<small> 칸' + (c.all ? ' · ' + Math.round(c.rule / c.all * 100) + '%' : '') + '</small>', 'color:#243bb2'], ['기준과 다른 품번이 든 칸', num(c.mis) + '<small> 칸</small>', 'color:#b91c1c'], ['상한 초과', num(c.over) + '<small> 칸</small>', 'color:#b45309'], ['기준 없는 칸에 적재', num(c.noneOcc) + '<small> 칸</small>', '']]
+    .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
+}
+function sSort(k) { if (sSortK === k) sSortD = -sSortD; else { sSortK = k; sSortD = 1; } renderSlot(); }
+function renderSlot() {
+  sortInd('#panelSlot', sSortK, sSortD);
+  var rid = Number(document.getElementById('sRack').value), q = (document.getElementById('sQ').value || '').trim().toLowerCase(), onlyNone = document.getElementById('sOnlyNone').checked, onlyMis = document.getElementById('sOnlyMis').checked;
+  var rs = slots.filter(function (s) { return s.rack_id === rid; });
+  // 미니 배치도 (행 역순 = 랙 상세와 같은 방향)
+  var rows = 0, cols = 0; rs.forEach(function (s) { if (s.row_no > rows) rows = s.row_no; if (s.col_no > cols) cols = s.col_no; });
+  var g = document.getElementById('sGrid'); g.style.gridTemplateColumns = '44px repeat(' + cols + ', minmax(58px, 1fr))';
+  var h = '';
+  for (var r = rows; r >= 1; r--) {
+    h += '<div class="mg rl">' + (r * 100) + '</div>';
+    for (var c = 1; c <= cols; c++) {
+      var s = rs.filter(function (x) { return x.row_no === r && x.col_no === c; })[0];
+      if (!s) { h += '<div class="mg" style="opacity:.3"><b>-</b></div>'; continue; }
+      var st = slotState(s), rl = rules[s.id];
+      var line = rl ? rl.product_code + (st === 'mis' ? ' ≠ ' + s.product_code : '') : (s.product_code && Number(s.quantity) > 0 ? s.product_code : '');
+      h += '<div class="mg ' + st + '" onclick="openSmo(' + s.id + ')" title="' + esc(s.slot_code) + (rl ? ' 기준 ' + rl.product_code + (rl.max_qty ? ' ≤' + rl.max_qty : '') : '') + '"><b>' + esc(s.slot_code) + '</b><span' + (line ? '' : ' class="faint"') + '>' + (line ? esc(line) : '기준 없음') + '</span></div>';
+    }
+  }
+  g.innerHTML = h || '<div class="faint">이 동에 슬롯이 없어요</div>';
+  // 표
+  var list = rs.filter(function (s) {
+    var rl = rules[s.id], st = slotState(s);
+    if (onlyNone && rl) return false; if (onlyMis && st !== 'mis' && st !== 'over') return false;
+    if (q && [s.slot_code, s.product_code, rl && rl.product_code, rl && prodMap[rl.product_code]].join(' ').toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  }).sort(function (a, b) { var va = sVal(a), vb = sVal(b); return cmpVal(va, vb, sSortD) || cmpVal(a.slot_code, b.slot_code, 1); });
+  var tb = document.getElementById('sTb');
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="7" class="empty-msg">해당하는 슬롯이 없어요</td></tr>'; return; }
+  tb.innerHTML = list.map(function (s) {
+    var rl = rules[s.id], st = slotState(s), q0 = Number(s.quantity) || 0;
+    var cur = (s.product_code && q0 > 0) ? '<span class="chip ' + (st === 'mis' ? 'bad' : st === 'over' ? 'warn' : 'ok') + '">' + (st === 'mis' ? '기준 밖 ' : st === 'over' ? '상한 초과 ' : '') + esc(s.product_code) + ' ' + num(q0) + '</span>' : (s.product_code ? '<span class="faint">비어 있음 · 마지막 ' + esc(s.product_code) + '</span>' : '<span class="faint">비어 있음</span>');
+    return '<tr><td><b>' + esc(s.slot_code) + '</b></td><td>' + (rl ? esc(rl.product_code) : '<span class="faint">(기준 없음)</span>') + '</td><td class="sm">' + esc(rl ? (prodMap[rl.product_code] || '') : '') + '</td><td style="text-align:right">' + (rl && rl.max_qty ? num(rl.max_qty) + (plog[rl.product_code] && plog[rl.product_code].box_qty ? ' <span class="faint">(' + Math.round(rl.max_qty / plog[rl.product_code].box_qty * 10) / 10 + '박스)</span>' : '') : (rl ? '<span class="faint">제한 없음</span>' : '')) + '</td><td>' + cur + '</td><td class="sm">' + esc(rl ? (rl.memo || '') : '') + (rl && rl.updated_by ? ' <span class="faint">' + esc(rl.updated_by) + '</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openSmo(' + s.id + ')">' + (rl ? '수정' : '지정') + '</button>' : '') + '</td></tr>';
+  }).join('');
+}
+function sVal(s) { var rl = rules[s.id]; if (sSortK === 'rule') return rl ? rl.product_code : ''; if (sSortK === 'max') return rl && rl.max_qty ? Number(rl.max_qty) : null; if (sSortK === 'cur') return Number(s.quantity) || 0; return s.slot_code; }
+function openSmo(id) {
+  if (!canEdit) return; var s = slots.filter(function (x) { return x.id === id; })[0]; if (!s) return; smSlot = s; var rl = rules[id];
+  document.getElementById('smoTitle').textContent = rackName(s.rack_id) + ' ' + s.slot_code + ' 슬롯 배정 기준';
+  document.getElementById('smoSub').textContent = (s.product_code && Number(s.quantity) > 0 ? '지금 ' + s.product_code + ' ' + num(s.quantity) + '개 적재 중' : '지금 비어 있음' + (s.product_code ? ' (마지막 사번 ' + s.product_code + ')' : ''));
+  document.getElementById('smProd').value = rl ? rl.product_code : (s.product_code || ''); document.getElementById('smMax').value = rl && rl.max_qty ? rl.max_qty : ''; document.getElementById('smMemo').value = rl ? (rl.memo || '') : '';
+  document.getElementById('btnSmClear').style.display = rl ? '' : 'none'; smProdHint(); smBoxHint();
+  document.getElementById('smo').classList.add('show'); setTimeout(function () { document.getElementById('smProd').focus(); }, 50);
+}
+function smProdHint() { var c = document.getElementById('smProd').value.trim(); document.getElementById('smProdName').textContent = c ? (prodMap[c] ? prodMap[c] : '제품 기준정보에 없는 사번이에요 (그래도 저장은 됩니다)') : '사번을 치면 품명이 보여요'; smBoxHint(); }
+function smBoxHint() { var c = document.getElementById('smProd').value.trim(), m = Number(document.getElementById('smMax').value.replace(/,/g, '')) || 0, p = plog[c]; document.getElementById('smBox').textContent = (m && p && p.box_qty) ? '박스당 ' + num(p.box_qty) + '개 → ' + Math.round(m / p.box_qty * 10) / 10 + '박스' : (m ? '' : '비우면 제한 없음'); }
+document.getElementById('smProd').addEventListener('input', smProdHint); document.getElementById('smMax').addEventListener('input', smBoxHint);
+function closeSmo() { if (busy) return; document.getElementById('smo').classList.remove('show'); smSlot = null; }
+async function saveRule() {
+  if (!smSlot || busy) return; var code = document.getElementById('smProd').value.trim(), mx = document.getElementById('smMax').value.replace(/,/g, '').trim();
+  if (!code) { showToast('기준 품번을 적어 주세요 (해제는 [기준 해제])', 'error'); return; }
+  if (mx && !(Number(mx) > 0)) { showToast('적입 상한은 1 이상(개)', 'error'); return; }
+  busy = true; var b = document.getElementById('btnSmSave'); b.disabled = true;
+  var r = await db.rpc('hkht_set_slot_rule', { p_slot_id: smSlot.id, p_product_code: code, p_max_qty: mx ? Number(mx) : null, p_memo: document.getElementById('smMemo').value.trim() || null });
+  busy = false; b.disabled = false; b.innerHTML = '저장 <span class="key">F8</span>';
+  if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
+  closeSmo(); showToast(smSlotLabel(r.data) + ' 기준 저장 ✓'); await loadAll();
+}
+function smSlotLabel(d) { return d && d.product_code ? d.product_code : ''; }
+async function clearRule() {
+  if (!smSlot || busy) return; if (!confirm(smSlot.slot_code + ' 슬롯의 배정 기준을 해제할까요? (적재된 물건은 그대로)')) return;
+  busy = true; var r = await db.rpc('hkht_set_slot_rule', { p_slot_id: smSlot.id, p_product_code: null, p_max_qty: null, p_memo: null }); busy = false;
+  if (r.error) { showToast('해제 실패: ' + r.error.message, 'error'); return; }
+  closeSmo(); showToast('기준을 해제했어요'); await loadAll();
+}
+function downloadSlotTemplate() {
+  var rid = Number(document.getElementById('sRack').value), rs = slots.filter(function (s) { return s.rack_id === rid; }).sort(function (a, b) { return (a.row_no - b.row_no) || (a.col_no - b.col_no); });
+  var out = rs.map(function (s) { var rl = rules[s.id]; return { '동': rackName(s.rack_id), '슬롯': s.slot_code, '기준품번': rl ? rl.product_code : '', '적입상한(개)': rl && rl.max_qty ? rl.max_qty : '', '메모': rl ? (rl.memo || '') : '', '현재품번': s.product_code || '', '현재수량': Number(s.quantity) || 0 }; });
+  var ws = XLSX.utils.json_to_sheet(out), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '슬롯기준'); XLSX.writeFile(wb, '슬롯배정기준_' + rackName(rid) + '.xlsx');
+}
+async function uploadSlotRules(inp) {
+  var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  var wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  var byName = {}; racks.forEach(function (r) { byName[r.rack_name] = r.id; });
+  var list = rows.map(function (r) { var rn = String(r['동'] || '').trim(), rid = byName[rn] || Number(document.getElementById('sRack').value); return { rack_id: rid, slot_code: String(r['슬롯'] || '').trim(), product_code: String(r['기준품번'] || '').trim(), max_qty: r['적입상한(개)'] !== '' && r['적입상한(개)'] != null ? Number(r['적입상한(개)']) : null, memo: String(r['메모'] || '').trim() || null }; }).filter(function (x) { return x.slot_code && x.product_code; });
+  if (!list.length) { showToast('읽을 행이 없어요 — 열 이름: 동 · 슬롯 · 기준품번 · 적입상한(개) · 메모 (기준품번 빈 행은 건너뜀)', 'error'); return; }
+  if (!confirm(list.length + '칸의 배정 기준을 엑셀 값으로 저장할까요? (있는 기준은 덮어씀)')) return;
+  var r = await db.rpc('hkht_set_slot_rules_bulk', { p_rows: list });
+  if (r.error) { showToast('일괄 지정 실패: ' + r.error.message, 'error'); return; }
+  var nf = (r.data && r.data.not_found) || [];
+  showToast((r.data ? r.data.saved : 0) + '칸 저장' + (nf.length ? ' · 못 찾은 슬롯 ' + nf.length + ' (' + nf.slice(0, 3).join(', ') + ')' : ''), nf.length ? 'error' : 'success'); await loadAll();
+}
+
+/* ── ② 품번 ── */
+function prodRows() {
+  var codes = {}; prodList.forEach(function (p) { codes[p.code] = 1; }); Object.keys(plog).forEach(function (c) { codes[c] = 1; }); Object.keys(stockBy).forEach(function (c) { codes[c] = 1; });
+  var ruleBy = {}; Object.keys(rules).forEach(function (id) { var r = rules[id]; (ruleBy[r.product_code] = ruleBy[r.product_code] || []).push(r); });
+  return Object.keys(codes).map(function (c) { var p = plog[c] || {}, rl = ruleBy[c] || []; var homeRack = p.home_rack_id ? rackName(p.home_rack_id) : (rl.length ? rackName(rl[0].rack_id) : ''); return { code: c, name: prodMap[c] || '', p: p, rules: rl, home: homeRack, slots: rl.map(function (r) { return r.slot_code; }).join(', '), stock: stockBy[c] || 0, safety: p.safety_qty != null ? Number(p.safety_qty) : null, low: p.safety_qty != null && (stockBy[c] || 0) < Number(p.safety_qty), has: !!(p.product_code) }; });
+}
+function renderProdSum() {
+  var rows = prodRows(), c = { all: rows.length, has: rows.filter(function (r) { return r.has; }).length, low: rows.filter(function (r) { return r.low; }).length, noHome: rows.filter(function (r) { return !r.home && r.stock > 0; }).length, fifo: rows.filter(function (r) { return r.p.fifo; }).length };
+  document.getElementById('pSum').innerHTML = [['품번', num(c.all) + '<small> 개</small>', ''], ['기준 있음', num(c.has) + '<small> 개</small>', 'color:#243bb2'], ['안전재고 미달', num(c.low) + '<small> 품번</small>', 'color:#b91c1c'], ['재고 있는데 기본 위치 없음', num(c.noHome) + '<small> 개</small>', ''], ['선입선출 지정', num(c.fifo) + '<small> 개</small>', '']]
+    .map(function (x) { return '<div class="c" style="cursor:default"><div class="l">' + x[0] + '</div><div class="n" style="' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
+}
+function pSort(k) { if (pSortK === k) pSortD = -pSortD; else { pSortK = k; pSortD = 1; } renderProd(); }
+function renderProd() {
+  sortInd('#panelProd', pSortK, pSortD);
+  var q = (document.getElementById('pQ').value || '').trim().toLowerCase(), rk = document.getElementById('pRack').value, onlyLow = document.getElementById('pOnlyLow').checked, onlyNone = document.getElementById('pOnlyNone').checked, onlyStock = document.getElementById('pOnlyStock').checked;
+  var rows = prodRows().filter(function (r) {
+    if (onlyStock && !(r.stock > 0 || r.has || r.rules.length)) return false; if (onlyLow && !r.low) return false; if (onlyNone && r.has) return false;
+    if (rk && String((r.p.home_rack_id) || (r.rules[0] && r.rules[0].rack_id) || '') !== rk) return false;
+    if (q && (r.code + ' ' + r.name).toLowerCase().indexOf(q) === -1) return false; return true;
+  }).sort(function (a, b) { var k = pSortK; var va = k === 'code' ? a.code : k === 'box' ? (a.p.box_qty != null ? Number(a.p.box_qty) : null) : k === 'safety' ? a.safety : a.stock; var vb = k === 'code' ? b.code : k === 'box' ? (b.p.box_qty != null ? Number(b.p.box_qty) : null) : k === 'safety' ? b.safety : b.stock; return cmpVal(va, vb, pSortD) || cmpVal(a.code, b.code, 1); });
+  var tb = document.getElementById('pTb');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="9" class="empty-msg">해당하는 품번이 없어요</td></tr>'; return; }
+  tb.innerHTML = rows.slice(0, 500).map(function (r) {
+    return '<tr><td><b>' + esc(r.code) + '</b></td><td class="sm">' + esc(r.name) + '</td><td style="text-align:right">' + (r.p.box_qty ? num(r.p.box_qty) : '') + '</td><td>' + (r.home ? esc(r.home) + (r.slots ? ' <span class="sm">· ' + esc(r.slots) + '</span>' : '') : '<span class="faint">(기본 위치 없음)</span>') + '</td><td style="text-align:right">' + (r.safety != null ? num(r.safety) : '') + '</td><td style="text-align:right">' + (r.safety != null ? '<span class="chip ' + (r.low ? 'bad' : 'ok') + '">' + num(r.stock) + (r.low ? ' 미달' : '') + '</span>' : num(r.stock)) + '</td><td>' + (r.p.fifo ? '<span class="chip b">선입선출</span>' : '') + '</td><td>' + (r.p.special ? '<span class="chip warn">특별관리</span>' : '') + '</td><td>' + (canEdit ? '<button type="button" class="mini" onclick="openPmo(\'' + esc(r.code) + '\')">' + (r.has ? '수정' : '지정') + '</button>' : '') + '</td></tr>';
+  }).join('') + (rows.length > 500 ? '<tr><td colspan="9" class="faint">… 외 ' + (rows.length - 500) + '개 — 검색으로 좁혀 주세요</td></tr>' : '');
+}
+function openPmo(code) {
+  if (!canEdit) return; pmCode = code; var p = plog[code] || {}; var rl = Object.keys(rules).map(function (id) { return rules[id]; }).filter(function (r) { return r.product_code === code; });
+  document.getElementById('pmoTitle').textContent = code + ' — 품번별 물류 기준'; document.getElementById('pmoSub').textContent = (prodMap[code] || '(제품 기준정보에 없는 사번)') + ' · 현재 재고 ' + num(stockBy[code] || 0) + '개';
+  document.getElementById('pmBox').value = p.box_qty || ''; document.getElementById('pmRack').value = p.home_rack_id || (rl[0] ? rl[0].rack_id : ''); document.getElementById('pmSlots').textContent = rl.length ? '기준 슬롯: ' + rl.map(function (r) { return rackName(r.rack_id) + ' ' + r.slot_code; }).join(', ') : '기준 슬롯 없음 — ①에서 지정';
+  document.getElementById('pmSafety').value = p.safety_qty != null ? p.safety_qty : ''; document.getElementById('pmFifo').checked = !!p.fifo; document.getElementById('pmSpecial').checked = !!p.special; document.getElementById('pmMemo').value = p.memo || '';
+  document.getElementById('pmNote').textContent = p.updated_at ? '마지막 수정 ' + (p.updated_by || '') + ' ' + String(p.updated_at).slice(0, 10) : '';
+  document.getElementById('pmo').classList.add('show'); setTimeout(function () { document.getElementById('pmBox').focus(); }, 50);
+}
+function closePmo() { if (busy) return; document.getElementById('pmo').classList.remove('show'); pmCode = null; }
+async function saveProd() {
+  if (!pmCode || busy) return; var box = document.getElementById('pmBox').value.replace(/,/g, '').trim(), sf = document.getElementById('pmSafety').value.replace(/,/g, '').trim();
+  if (box && !(Number(box) > 0)) { showToast('박스당 수량은 1 이상', 'error'); return; } if (sf && !(Number(sf) >= 0)) { showToast('안전재고는 0 이상', 'error'); return; }
+  busy = true; var b = document.getElementById('btnPmSave'); b.disabled = true;
+  var r = await db.rpc('hkht_set_product_logistics', { p_product_code: pmCode, p_patch: { box_qty: box ? Number(box) : null, home_rack_id: document.getElementById('pmRack').value || null, safety_qty: sf ? Number(sf) : null, fifo: document.getElementById('pmFifo').checked, special: document.getElementById('pmSpecial').checked, memo: document.getElementById('pmMemo').value.trim() || null } });
+  busy = false; b.disabled = false; b.innerHTML = '저장 <span class="key">F8</span>';
+  if (r.error) { showToast('저장 실패: ' + r.error.message, 'error'); return; }
+  closePmo(); showToast(pmCode + ' 기준 저장 ✓'); await loadAll();
+}
+function downloadProdTemplate() {
+  var out = prodRows().filter(function (r) { return r.stock > 0 || r.has; }).map(function (r) { return { '사번': r.code, '품명': r.name, '박스당수량': r.p.box_qty || '', '기본동': r.home || '', '안전재고': r.safety != null ? r.safety : '', '선입선출(Y/N)': r.p.fifo ? 'Y' : '', '특별관리(Y/N)': r.p.special ? 'Y' : '', '메모': r.p.memo || '' }; });
+  var ws = XLSX.utils.json_to_sheet(out.length ? out : [{ '사번': '', '품명': '', '박스당수량': '', '기본동': '', '안전재고': '', '선입선출(Y/N)': '', '특별관리(Y/N)': '', '메모': '' }]), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '품번기준'); XLSX.writeFile(wb, '품번별물류기준.xlsx');
+}
+async function uploadProd(inp) {
+  var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  var wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  var byName = {}; racks.forEach(function (r) { byName[r.rack_name] = r.id; });
+  var list = rows.map(function (r) { var code = String(r['사번'] || '').trim(); if (!code) return null; var patch = {}; if (r['박스당수량'] !== '') patch.box_qty = Number(r['박스당수량']) || null; if (r['기본동'] !== '') patch.home_rack_id = byName[String(r['기본동']).trim()] || null; if (r['안전재고'] !== '') patch.safety_qty = Number(r['안전재고']); if (r['선입선출(Y/N)'] !== '') patch.fifo = /^y/i.test(String(r['선입선출(Y/N)'])); if (r['특별관리(Y/N)'] !== '') patch.special = /^y/i.test(String(r['특별관리(Y/N)'])); if (r['메모'] !== '') patch.memo = String(r['메모']); return { code: code, patch: patch }; }).filter(Boolean);
+  if (!list.length) { showToast('읽을 행이 없어요 — 열 이름: 사번 · 박스당수량 · 기본동 · 안전재고 · 선입선출(Y/N) · 특별관리(Y/N) · 메모', 'error'); return; }
+  if (!confirm(list.length + '개 품번의 기준을 엑셀 값으로 저장할까요? (적힌 칸만 덮어씀)')) return;
+  var ok = 0, fail = [];
+  for (var i = 0; i < list.length; i++) { var r = await db.rpc('hkht_set_product_logistics', { p_product_code: list[i].code, p_patch: list[i].patch }); if (r.error) fail.push(list[i].code); else ok++; }
+  showToast(ok + '개 저장' + (fail.length ? ' · 실패 ' + fail.length + ' (' + fail.slice(0, 3).join(', ') + ')' : ''), fail.length ? 'error' : 'success'); await loadAll();
+}
+
+/* ── ③ 동 현황 ── */
+function renderRack() {
+  var tb = document.getElementById('rTb');
+  if (!racks.length) { tb.innerHTML = '<tr><td colspan="7" class="empty-msg">동이 없어요</td></tr>'; return; }
+  tb.innerHTML = racks.map(function (r) { var rs = slots.filter(function (s) { return s.rack_id === r.id; }); var occ = rs.filter(function (s) { return s.product_code && Number(s.quantity) > 0; }).length, rl = rs.filter(function (s) { return rules[s.id]; }).length, mis = rs.filter(function (s) { var st = slotState(s); return st === 'mis' || st === 'over'; }).length; return '<tr><td><b>' + esc(r.rack_name) + '</b> <span class="faint">' + esc(r.rack_code || '') + '</span></td><td style="text-align:right">' + num(rs.length) + '</td><td style="text-align:right">' + num(occ) + '</td><td style="text-align:right;color:#243bb2">' + num(rl) + '</td><td style="text-align:right;color:#b91c1c">' + (mis || '') + '</td><td style="text-align:right">' + num(rs.length - occ) + '</td><td class="sm">' + (r.total_rows || '') + '단 × ' + (r.total_cols || '') + '열</td></tr>'; }).join('');
+}
+
+function exportCurrent() { if (tab === 'slot') downloadSlotTemplate(); else if (tab === 'prod') downloadProdTemplate(); else { var out = racks.map(function (r) { var rs = slots.filter(function (s) { return s.rack_id === r.id; }); return { '동': r.rack_name, '슬롯': rs.length, '적재중': rs.filter(function (s) { return s.product_code && Number(s.quantity) > 0; }).length, '기준지정': rs.filter(function (s) { return rules[s.id]; }).length }; }); var ws = XLSX.utils.json_to_sheet(out), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '동현황'); XLSX.writeFile(wb, '동현황.xlsx'); } }
+
+document.addEventListener('keydown', function (e) {
+  var isGo = e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey));
+  if (document.getElementById('smo').classList.contains('show')) { if (isGo) { e.preventDefault(); saveRule(); } else if (e.key === 'Escape') { e.preventDefault(); closeSmo(); } return; }
+  if (document.getElementById('pmo').classList.contains('show')) { if (isGo) { e.preventDefault(); saveProd(); } else if (e.key === 'Escape') { e.preventDefault(); closePmo(); } return; }
+});
+</script>
+</body>
+</html>

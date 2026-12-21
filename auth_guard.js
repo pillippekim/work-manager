@@ -137,7 +137,7 @@ window.canShowMenuLink = function (u, perms, href) {
         }
         var allowedPages;
         if (isLogistics) {
-            allowedPages = ['inventory_layout.html', 'inventory_rack.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_zone.html'];
+            allowedPages = ['inventory_layout.html', 'inventory_rack.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_zone.html', 'inventory_master.html'];   // 2026-12-21 물류 기준정보
         } else {
             allowedPages = ['mold_layout.html', 'mold_dashboard.html', 'mes_data.html'];
             if (isWorker) { allowedPages.push('inspection_round.html'); allowedPages.push('inspection_round_viewer.html'); }

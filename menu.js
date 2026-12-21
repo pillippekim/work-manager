@@ -41,6 +41,7 @@
               { id: 'inventory_layout',  label: '적재대 배치도',   href: 'inventory_layout.html',  icon: '🗺️' },
               { id: 'inventory_rack',    label: '랙 상세',         href: 'inventory_rack.html',    icon: '🗄️' },
               { id: 'inventory_zone',    label: '대차 현황',       href: 'inventory_zone.html',    icon: '🛒' } ] },
+          { id: 'inventory_master',  label: '물류 기준정보',   href: 'inventory_master.html',  icon: '📐' },   // 2026-12-21 물류 기준정보 1단계: 슬롯 배정 기준·품번별 물류 기준·동 현황 (랙 상세 자동 배치 근거)
           { id: 'inventory_special', label: '특별관리 품목',   href: 'inventory_special.html', icon: '⭐', hide: true } ] },   // 저조: 메뉴 숨김, URL 유지
       { id: 'biz', label: '경영지원', items: [
           { id: 'notices',        label: '공지사항', href: 'notices.html',        icon: '📢' },
@@ -92,7 +93,7 @@
   window.MENU_STRUCTURE = {
     production: { name: '생산관리', pages: ['mold_dashboard.html', 'mold_layout.html', 'mold_detail.html'] },
     quality:    { name: '품질관리', pages: ['inspection_round_viewer.html', 'inspection_report.html', 'lot_trace.html', 'lot_upload.html'] },
-    logistics:  { name: '물류관리', pages: ['inventory_layout.html', 'inventory_rack.html', 'inventory_zone.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_special.html'] },
+    logistics:  { name: '물류관리', pages: ['inventory_layout.html', 'inventory_rack.html', 'inventory_zone.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_special.html', 'inventory_master.html'] },
     management: { name: '경영지원', pages: ['asset_manage.html', 'hr_admin.html', 'finance_admin.html'], sensitive: true },   // 12/17 셀프서비스: 인사관리·회계지원
     data:       { name: '데이터 관리', pages: ['data_viewer.html', 'safety_viewer.html', 'docs_manager.html', 'process_report.html', 'molding_condition.html'] },
     system:     { name: '시스템 관리', pages: ['master_data.html', 'users.html', 'permissions.html', 'change_master.html'] }
