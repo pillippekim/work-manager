@@ -201,7 +201,7 @@ async function loadAll() {
     db.from('rack_slot_rules').select('*').eq('cleared', false).limit(5000),
     db.from('product_logistics').select('*').limit(5000)
   ]);
-  rs.forEach(function (r) { if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) { document.getElementById('sNote').innerHTML = '<b>DB 준비 전</b> — 기준정보 표(008 마이그레이션)가 아직 적용되지 않았어요. 적용되면 이 화면이 그대로 동작합니다.'; } else showToast('조회 오류: ' + r.error.message, 'error'); } });   // 008 적용 전엔 조용히 안내
+  rs.forEach(function (r) { if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) { document.getElementById('sNote').innerHTML = '<b>DB 준비 전</b> — 기준정보 표(009 마이그레이션)가 아직 적용되지 않았어요. 적용되면 이 화면이 그대로 동작합니다.'; } else showToast('조회 오류: ' + r.error.message, 'error'); } });   // 008 적용 전엔 조용히 안내
   racks = rs[0].data || []; slots = rs[1].data || []; rules = {}; (rs[2].data || []).forEach(function (r) { rules[r.slot_id] = r; }); plog = {}; (rs[3].data || []).forEach(function (p) { plog[p.product_code] = p; });
   await loadProducts();
   stockBy = {}; slots.forEach(function (s) { if (s.product_code && Number(s.quantity) > 0) stockBy[s.product_code] = (stockBy[s.product_code] || 0) + Number(s.quantity); });
