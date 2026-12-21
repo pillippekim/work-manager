@@ -20,7 +20,11 @@
       display: flex; justify-content: space-between; align-items: center;
     }
     .waiting-panel-title .wp-count { font-size: 12px; color: #E74C3C; font-weight: 600; }
-    .waiting-list { max-height: 200px; overflow-y: auto; }
+    .waiting-list { max-height: 284px; overflow-y: auto; }   /* 2026-12-21 물류팀: 한 줄 행(36px+4px) × 7개 보이게 (전 200px·두 줄 행 = 3개) */
+    .waiting-panel.collapsed .waiting-list, .waiting-panel.collapsed .wp-search { display: none; }
+    .wp-toggle { padding: 4px 10px; border: 1px solid #fecaca; border-radius: 7px; background: #fff; font-size: 12px; cursor: pointer; font-family: inherit; color: #b91c1c; font-weight: 600; margin-left: 8px; }
+    .wp-toggle:hover { background: #fef2f2; }
+    .waiting-panel-title .wp-right { display: flex; align-items: center; gap: 4px; }
     .wp-search { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
     .wp-search input { width: 280px; max-width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 7px; font-size: 13px; font-family: inherit; outline: none; }
     .wp-search input:focus { border-color: #243bb2; box-shadow: 0 0 0 2px rgba(36,59,178,0.1); }
@@ -39,14 +43,15 @@
     .grid-scroll input[type=range] { flex: 1; height: 28px; accent-color: #243bb2; cursor: pointer; }
     .grid-scroll button { width: 34px; height: 30px; border: 1px solid #d1d5db; border-radius: 7px; background: #fff; cursor: pointer; font-size: 13px; font-family: inherit; color: #334155; }
     .waiting-item {
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-      background: #fafafa; border-radius: 6px; margin-bottom: 6px;
-      border: 1px solid #eee; font-size: 13px;
-    }
+      display: flex; align-items: center; gap: 10px; padding: 5px 10px;
+      background: #fafafa; border-radius: 6px; margin-bottom: 4px;
+      border: 1px solid #eee; font-size: 13px; min-height: 32px;
+    }   /* 2026-12-21 물류팀: 사번·LOT·제품명을 한 줄로 (상하 칸 줄임) */
     .waiting-item:last-child { margin-bottom: 0; }
-    .waiting-item .wi-info { flex: 1; }
-    .waiting-item .wi-code { font-weight: 700; color: #1a1a2e; }
-    .waiting-item .wi-detail { font-size: 11px; color: #888; margin-top: 1px; }
+    .waiting-item .wi-info { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+    .waiting-item .wi-code { font-weight: 700; color: #1a1a2e; white-space: nowrap; }
+    .waiting-item .wi-lot { font-size: 11.5px; color: #475569; background: #f1f5f9; border-radius: 5px; padding: 1px 7px; white-space: nowrap; }
+    .waiting-item .wi-name { font-size: 11.5px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .waiting-item .wi-qty { font-weight: 700; color: #333; min-width: 50px; text-align: right; }
     .waiting-item .wi-btn {
       padding: 4px 10px; border-radius: 4px; border: none;
@@ -249,8 +254,8 @@
       <div class="waiting-panel" id="waitingPanel" style="display:none;">
         <div class="waiting-panel-title">
           <span>&#128680; 입고대기 LOT</span>
-          <span class="wp-count" id="wpCount"></span>
-        </div>
+          <span class="wp-right"><span class="wp-count" id="wpCount"></span><button type="button" class="wp-toggle" id="wpToggle" onclick="toggleWaitingPanel()">접기 ▴</button></span>
+        </div><!-- 2026-12-21 물류팀: 펼치기/접기 (기억: localStorage) -->
         <div class="wp-search"><!-- 2026-12-17 사장님: 입고대기 검색 -->
           <input type="text" id="wpQ" placeholder="사번 · LOT · 제품명 검색" oninput="wpFilter=this.value; renderWaitingPanel()">
           <button type="button" class="wp-clear" onclick="wpFilter=''; document.getElementById('wpQ').value=''; renderWaitingPanel()">초기화</button>
@@ -1042,6 +1047,14 @@
     }
 
     var wpFilter = '';   // 2026-12-17: 입고대기 검색어
+    // 2026-12-21 물류팀: 입고대기 칸 펼치기/접기 (이 기기에 기억)
+    function toggleWaitingPanel(force) {
+      var panel = document.getElementById('waitingPanel'), col = typeof force === 'boolean' ? force : !panel.classList.contains('collapsed');
+      panel.classList.toggle('collapsed', col);
+      var b = document.getElementById('wpToggle'); if (b) b.textContent = col ? '펼치기 ▾' : '접기 ▴';
+      try { localStorage.setItem('hkht_rack_wp_collapsed', col ? '1' : '0'); } catch (e) {}
+    }
+    try { if (localStorage.getItem('hkht_rack_wp_collapsed') === '1') toggleWaitingPanel(true); } catch (e) {}
     function renderWaitingPanel() {
       var panel = document.getElementById('waitingPanel');
       if (waitingLots.length === 0) {
@@ -1062,8 +1075,9 @@
         var lot = list[i];
         h += '<div class="waiting-item">';
         h += '<div class="wi-info">';
-        h += '<div class="wi-code">' + (lot.product_code || '-') + '</div>';
-        h += '<div class="wi-detail">LOT: ' + (lot.lot_no || '-') + ' | ' + (lot.product_name || '') + '</div>';
+        h += '<span class="wi-code">' + (lot.product_code || '-') + '</span>';
+        h += '<span class="wi-lot">LOT ' + (lot.lot_no || '-') + '</span>';
+        h += '<span class="wi-name" title="' + String(lot.product_name || '').replace(/"/g, '&quot;') + '">' + (lot.product_name || '') + '</span>';
         h += '</div>';
         h += '<div class="wi-qty">' + (lot.quantity || 0).toLocaleString() + '</div>';
         h += '<button class="wi-btn" onclick="quickInboundFromWaiting(' + lot.id + ')">이 랙에 입고</button>';
