@@ -16,7 +16,7 @@
    · 답변이 새로 달리면 🎧 에 빨간 배지 숫자 → [내 요청] 열면 사라짐
    · 모달: [요청하기] 유형·내용·스크린샷(자동 축소 ≤1280px·JPEG) / [내 요청] 상태·회신 확인
    · 페이지명·사용자·출처(portal/field)는 자동 기록
-   · 언어: localStorage.hkht_lang (ko/id/en, 현장 i18n 과 동일 키) — 현장(field)만. 포털은 항상 ko
+   · 언어: localStorage.hkht_lang (ko/id/en, 현장 i18n 과 동일 키 · vi 는 en 으로) — 현장(field)만. 포털은 항상 ko
    · 의존: window.supabase (supabase-js v2). agClient() 있으면 재사용, 없으면 자체 생성
    ===================================================================== */
 (function () {
@@ -33,7 +33,7 @@
   // ── 다국어 ──
   var LANG = (function () {
     if (SOURCE === 'portal') return 'ko';   // 포털은 한국어 전용 (v7.2)
-    try { var l = localStorage.getItem('hkht_lang'); return (l === 'id' || l === 'en') ? l : 'ko'; } catch (e) { return 'ko'; }
+    try { var l = localStorage.getItem('hkht_lang'); return (l === 'id' || l === 'en') ? l : (l === 'vi' ? 'en' : 'ko'); } catch (e) { return 'ko'; }   // 2026-12-22 크로스: 베트남어(vi)는 위젯 사전이 없어 영어로(빈 번역 → en 규칙)
   })();
   var T = {
     btn:        { ko: '문의·요청',           id: 'Bantuan',              en: 'Support' },

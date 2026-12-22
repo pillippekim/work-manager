@@ -191,7 +191,7 @@
 
   // ── 2026-12-21 사장님: 언어 선택은 상단바 한 자리(현장만) + 상단 메뉴 글자 번역 — hkht-ops FIELD_TOPNAV_PLAN_D.md 6절 · 용어 I18N_GLOSSARY.md 1절. 포털(wm)은 항상 한국어 ──
   var LANGS = [{ code: 'ko', flag: '🇰🇷', name: '한국어', short: 'KO' }, { code: 'en', flag: '🇬🇧', name: 'English', short: 'EN' }, { code: 'id', flag: '🇮🇩', name: 'Bahasa Indonesia', short: 'ID' }];
-  if (window.HKHT_LANG_VI) LANGS.push({ code: 'vi', flag: '🇻🇳', name: 'Tiếng Việt', short: 'VI' });   // i18n.js 가 베트남어 사전을 갖추면 window.HKHT_LANG_VI = true 로 켠다
+  if (window.HKHT_LANG_VI !== false) LANGS.push({ code: 'vi', flag: '🇻🇳', name: 'Tiếng Việt', short: 'VI' });   // 2026-12-22 크로스(사장님 12/22 '진행'): i18n.js 가 vi 사전을 갖춰 기본 켬 — 스크립트 순서(topnav.js 가 i18n.js 보다 앞인 페이지)·i18n.js 없는 조회 페이지와 무관하게 vi 를 인정, 글자는 TN_I18N vi 없으면 영어. 끄려면 topnav.js 앞에서 window.HKHT_LANG_VI = false
   function lang() { if (!isField) return 'ko'; try { var l = localStorage.getItem('hkht_lang') || 'ko'; return LANGS.some(function (x) { return x.code === l; }) ? l : 'ko'; } catch (e) { return 'ko'; } }
   // 상단바 글자 사전 — 영어 먼저(사장님 12/18), 인니·베트남은 2차에 채움(없으면 영어로)
   var TN_I18N = {
