@@ -179,13 +179,7 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
     <h3 id="moTitle">연차·휴가 신청</h3>
     <div class="sub" id="moSub"></div>
     <!-- 결재선 부분 지정 (2026-12-21): 자동 결재선 + 팀장·부문장 단계 교체 + 참조 -->
-    <div class="line" id="lineBox">
-      <div class="hd"><span>결재선<span class="tag">부분 지정</span></span><span class="faint" id="lineBase"></span></div>
-      <div class="lsteps" id="lineSteps"><span class="faint">확인 중…</span></div>
-      <div class="lpop" id="linePop" style="display:none"></div>
-      <div class="ccrow"><span class="lbl">참조</span><span id="ccChips"></span><span class="q"><input type="text" id="ccQ" placeholder="이름·사번으로 검색해 추가 (최대 3명)" autocomplete="off"><div class="lpop" id="ccPop" style="display:none"></div></span></div>
-      <div class="hint">참조자는 신청을 볼 수만 있고 결재 버튼은 없어요 · 경영지원팀장은 자동으로 참조됩니다 · 결재자를 바꾸면 결재 진행에 "신청자 지정 (원 결재자 ○○)"으로 남아요</div>
-    </div>
+    <div id="lineBox"></div><!-- 결재선·참조: appr_line.js 가 채움 (2026-12-22 자유 결재선) -->
 
     <!-- 휴가 -->
     <div id="fLeave">
@@ -250,8 +244,9 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 <div class="toast" id="toast"></div>
 
 <script src="topnav.js?v=20261218a"></script>
+<script src="appr_line.js?v=20261222a"></script><!-- 자유 결재선 칸 -->
 <script>
-var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' };
+var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' , report: '보고' };
 var CERT_TYPES = ['재직증명서','경력증명서'], CERT_USES = ['은행','관공서','기타'], CERT_RECV = ['PDF','종이'];
 var certType = '재직증명서', certUse = '은행', certRecv = 'PDF';
 function segHtml(id, list, cur, fn) { return list.map(function (x) { return '<button type="button" class="' + (x === cur ? 'on' : '') + '" onclick="' + fn + '(\'' + x + '\')">' + x + '</button>'; }).join(''); }
@@ -266,8 +261,8 @@ var MAX_FILE = 5 * 1024 * 1024;   // 첨부 1장 5MB (사진은 긴 변 1,600px 
 
 var me = null, db = null;
 var reqs = [], leaveMap = {}, apprMap = {}, itemMap = {}, holidays = {}, balance = null, filter = 'all';
-var formKind = null, leaveType = '연차', parentId = null, approverLine = [], submitting = false;
-var lineOverride = {}, ccList = [], hrAuto = [], ccMap = {}, candCache = {}, popStep = null;   // 2026-12-21 결재선 부분 지정: {step: {emp_code,name,role_title}} · 참조 [{emp_code,name,org}] · 경영지원팀장(자동 참조) · request_cc 행
+var formKind = null, leaveType = '연차', parentId = null, submitting = false;
+var ccMap = {}, HL = null;   // 2026-12-22 자유 결재선: HL = HkhtLine 위젯(appr_line.js) · ccMap = 신청별 참조 · 경영지원팀장(자동 참조) · request_cc 행
 var lFiles = [], iFiles = [], rowFiles = {};   // File 객체 (상신 때 올림)
 
 function showToast(msg, type) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast toast-' + (type || 'success') + ' show'; setTimeout(function () { t.classList.remove('show'); }, 3500); }
@@ -461,93 +456,10 @@ async function openForm(kind, prefill) {
   document.getElementById('btnSubmit').disabled = false; document.getElementById('btnSubmit').innerHTML = '상신 <span class="key">F8</span>';
   document.getElementById('mo').classList.add('show');
   setTimeout(function () { var f = document.querySelector(kind === 'leave' ? '#lStart' : '#itemsBody input'); if (f) f.focus(); }, 50);
-  // 결재선 (DB 함수 — 상신 때와 같은 규칙) → 단계 칸으로 그리고, 재상신이면 이전 건의 지정·참조를 따라옴 (2026-12-21 부분 지정)
-  approverLine = []; lineOverride = {}; popStep = null; document.getElementById('linePop').style.display = 'none'; document.getElementById('ccQ').value = '';
-  ccList = (prefill && prefill.cc) ? prefill.cc.slice(0, 3) : [];
-  document.getElementById('lineBase').textContent = '기본 양식: ' + ({ leave: '부서팀장 → 부문장 → 대표이사', expense: '부문장 → 대표이사', purchase: '부문장 → 대표이사', certificate: '경영지원팀장 → 대표이사' })[kind];
-  renderLine(); renderCc();
-  if (!hrAuto.length) { try { var hr = await db.rpc('hkht_approver_candidates', { p_kind: 'certificate', p_step_role: '경영지원팀장' }); hrAuto = (hr.data || []); renderCc(); } catch (e) {} }
-  var r = await db.rpc('hkht_resolve_approvers', { p_emp_code: me.emp_code, p_kind: kind });
-  if (formKind !== kind) return;
-  if (r.error) { document.getElementById('lineSteps').innerHTML = '<span class="faint">(확인 실패: ' + esc(r.error.message) + ')</span>'; return; }
-  approverLine = Array.isArray(r.data) ? r.data : [];
-  if (prefill && prefill.line) prefill.line.forEach(function (o) { var a = approverLine.filter(function (x) { return x.step === o.step && x.role_title !== '대표이사'; })[0]; if (a && (a.approver_emp_code !== o.emp_code || o.absent)) lineOverride[o.step] = o; });   // 부재 지정은 같은 사람이어도 따라옴
-  renderLine();
+  // 결재선·참조 (2026-12-22 자유 결재선): 기본 양식을 채워 두고 자유롭게 — 재상신이면 이전 건의 줄·참조를 따라옴
+  if (HL) HL.destroy(); HL = HkhtLine.mount(document.getElementById('lineBox'), { db: db, me: me, kind: kind, prefill: prefill ? { line: prefill.line || [], cc: prefill.cc || [] } : null });
 }
-// ── 결재선 칸 그리기: 단계마다 역할·이름, 팀장·부문장 단계만 [변경]/[되돌리기], 대표이사 고정 ──
-function renderLine() {
-  var el = document.getElementById('lineSteps');
-  if (!approverLine.length) { el.innerHTML = '<span class="faint">' + (formKind ? '결재자 없음 → 상신 즉시 승인' : '확인 중…') + '</span>'; return; }
-  var circ = ['①','②','③','④','⑤'];
-  el.innerHTML = approverLine.map(function (a, i) {
-    var ov = lineOverride[a.step], fixed = a.role_title === '대표이사';
-    var nm = ov ? ov.name : a.approver_name, role = ov ? (ov.role_title || a.role_title) : a.role_title;
-    var h;
-    if (ov && ov.absent) {   // 2026-12-21 대표님 ②: 부재 지정 → 대결자에게 / 건너뜀
-      h = '<span class="lstep absent' + (popStep === a.step ? ' on' : '') + '" data-step="' + a.step + '">'
-        + '<span class="role">' + (circ[i] || (i + 1)) + ' ' + esc(role) + '</span><b>' + esc(nm) + ' 부재</b>'
-        + '<span class="orig">→ ' + (ov.deputy_name ? esc(ov.deputy_name) + ' 대결' : '이 단계 건너뜀') + '</span>'
-        + '<button type="button" onclick="revertStep(' + a.step + ')">되돌리기</button></span>';
-    } else h = '<span class="lstep' + (fixed ? ' fixed' : '') + (ov ? ' changed' : '') + (popStep === a.step ? ' on' : '') + '" data-step="' + a.step + '">'
-      + '<span class="role">' + (circ[i] || (i + 1)) + ' ' + esc(role) + '</span><b>' + esc(nm) + '</b>'
-      + (!ov && a.deputy_of ? '<span class="orig">(대결)</span>' : '')
-      + (ov ? '<span class="orig">(원 결재자 ' + esc(a.approver_name) + ')</span><button type="button" onclick="revertStep(' + a.step + ')">되돌리기</button>' : '')
-      + (fixed ? '<span class="lock">🔒 고정</span>' : '<button type="button" onclick="pickStep(' + a.step + ')">' + (ov ? '다시 변경' : '변경') + '</button>')
-      + '</span>';
-    return (i ? '<span class="arrow">→</span>' : '') + h;
-  }).join('');
-}
-// 같은 역할군 후보 목록 (DB 함수 hkht_approver_candidates — 상신 때 서버가 같은 규칙으로 다시 검증)
-async function pickStep(step) {
-  var a = approverLine.filter(function (x) { return x.step === step; })[0]; if (!a || a.role_title === '대표이사') return;
-  var pop = document.getElementById('linePop');
-  if (popStep === step) { popStep = null; pop.style.display = 'none'; renderLine(); return; }
-  popStep = step; renderLine();
-  pop.style.display = ''; pop.innerHTML = '<div class="t">불러오는 중…</div>';
-  var key = formKind + '|' + a.role_title, list = candCache[key];
-  if (!list) { var r = await db.rpc('hkht_approver_candidates', { p_kind: formKind, p_step_role: a.role_title }); if (r.error) { pop.innerHTML = '<div class="t">후보를 불러오지 못했어요: ' + esc(r.error.message) + '</div>'; return; } list = candCache[key] = r.data || []; }
-  if (popStep !== step) return;
-  var cur = lineOverride[step] ? lineOverride[step].emp_code : a.approver_emp_code, curName = lineOverride[step] ? lineOverride[step].name : a.approver_name;
-  var rows = list.filter(function (c) { return c.emp_code !== me.emp_code; });
-  pop.innerHTML = '<div class="t">' + esc(a.role_title) + ' 단계 — 같은 역할만 고를 수 있어요' + (formKind === 'leave' && (a.role_title === '부서팀장' || a.role_title === '경영지원팀장') ? ' (부서팀장·경영지원팀장)' : '') + '</div>'
-    + (rows.length ? rows.map(function (c) { return '<div class="o' + (c.emp_code === cur ? ' now' : '') + '" onclick="chooseStep(' + step + ',\'' + esc(c.emp_code) + '\')"><span>' + esc(c.name) + ' <span class="sm">' + esc(c.role_title) + (c.org ? ' · ' + esc(c.org) : '') + '</span></span>' + (c.absent ? '<span class="sm">부재 중 → 대리인이 결재</span>' : (c.emp_code === a.approver_emp_code ? '<span class="sm">기본</span>' : '')) + '</div>'; }).join('') : '<div class="t">고를 수 있는 사람이 없어요</div>')
-    + '<div class="o ab" id="lineAbsent" onclick="chooseAbsent(' + step + ')"><span>🚫 ' + esc(curName) + ' 부재</span><span class="sm" id="lineAbsentHint">확인 중…</span></div>';   // 2026-12-21 대표님 ②: 부재 → 대결자/건너뜀
-  var di = await db.rpc('hkht_deputy_info', { p_emp_code: cur });   // 008c — 함수 없으면(적용 전) 안내만
-  if (popStep !== step) return; var hint = document.getElementById('lineAbsentHint'); if (!hint) return;
-  if (di.error) { hint.textContent = '(준비 전)'; document.getElementById('lineAbsent').onclick = null; return; }
-  var d = di.data || {}; absentInfo[cur] = d;
-  hint.textContent = d.deputy_name ? '→ 대결자 ' + d.deputy_name + '에게' : '→ 이 단계 건너뜀 (대결자 없음)';
-}
-var absentInfo = {};
-function chooseAbsent(step) {   // 부재: 지금 그 단계에 있는 사람(교체했으면 교체한 사람)을 부재로 → 서버가 대결자/건너뜀 처리
-  var a = approverLine.filter(function (x) { return x.step === step; })[0]; if (!a) return;
-  var ov = lineOverride[step] || {}, code = ov.emp_code || a.approver_emp_code, d = absentInfo[code] || {};
-  lineOverride[step] = { step: step, emp_code: code, name: ov.name || a.approver_name, role_title: ov.role_title || a.role_title, absent: true, deputy_name: d.deputy_name || null };
-  popStep = null; document.getElementById('linePop').style.display = 'none'; renderLine();
-}
-function chooseStep(step, code) {
-  var a = approverLine.filter(function (x) { return x.step === step; })[0]; if (!a) return;
-  var c = (candCache[formKind + '|' + a.role_title] || []).filter(function (x) { return x.emp_code === code; })[0]; if (!c) return;
-  if (code === a.approver_emp_code) delete lineOverride[step]; else lineOverride[step] = { step: step, emp_code: c.emp_code, name: c.name, role_title: c.role_title };
-  popStep = null; document.getElementById('linePop').style.display = 'none'; renderLine();
-}
-function revertStep(step) { delete lineOverride[step]; if (popStep === step) { popStep = null; document.getElementById('linePop').style.display = 'none'; } renderLine(); }
-// ── 참조: 칩(지정 최대 3 + 경영지원팀장 자동) + 검색 ──
-function renderCc() {
-  var h = ccList.map(function (c, i) { return '<span class="chip">' + esc(c.name) + (c.org ? ' · ' + esc(c.org) : '') + '<i title="빼기" onclick="removeCc(' + i + ')">✕</i></span>'; }).join('');
-  hrAuto.forEach(function (u) { if (u.emp_code === me.emp_code) return; if (ccList.some(function (c) { return c.emp_code === u.emp_code; })) return; h += '<span class="chip auto" title="모든 신청에 자동 참조">' + esc(u.name) + ' · 경영지원팀장 (자동)</span>'; });
-  document.getElementById('ccChips').innerHTML = h;
-  document.getElementById('ccQ').disabled = ccList.length >= 3; document.getElementById('ccQ').placeholder = ccList.length >= 3 ? '참조는 최대 3명' : '이름·사번으로 검색해 추가 (최대 3명)';
-}
-function removeCc(i) { ccList.splice(i, 1); renderCc(); }
-var ccTimer = null;
-document.getElementById('ccQ').addEventListener('input', function () { clearTimeout(ccTimer); var q = this.value.trim(); var pop = document.getElementById('ccPop'); if (!q) { pop.style.display = 'none'; return; } ccTimer = setTimeout(async function () {
-  var r = await db.rpc('hkht_cc_candidates', { p_q: q }); if (r.error) { pop.style.display = ''; pop.innerHTML = '<div class="t">' + esc(r.error.message) + '</div>'; return; }
-  var rows = (r.data || []).filter(function (u) { return u.emp_code !== me.emp_code && !ccList.some(function (c) { return c.emp_code === u.emp_code; }) && !hrAuto.some(function (h) { return h.emp_code === u.emp_code; }); });
-  pop.style.display = ''; pop.innerHTML = rows.length ? rows.map(function (u) { return '<div class="o" onclick="addCc(\'' + esc(u.emp_code) + '\',\'' + esc(u.name) + '\',\'' + esc(u.org || '') + '\')"><span>' + esc(u.name) + ' <span class="sm">' + esc(u.emp_code) + (u.org ? ' · ' + esc(u.org) : '') + '</span></span></div>'; }).join('') : '<div class="t">찾는 사람이 없어요</div>';
-}, 250); });
-function addCc(code, name, org) { if (ccList.length >= 3) return; ccList.push({ emp_code: code, name: name, org: org }); document.getElementById('ccQ').value = ''; document.getElementById('ccPop').style.display = 'none'; renderCc(); }
-document.addEventListener('click', function (e) { if (!e.target.isConnected) return;   /* 누른 버튼이 다시 그려져 떨어진 경우(변경 버튼) — 바깥 클릭으로 오인 금지 */ if (!e.target.closest('.ccrow')) document.getElementById('ccPop').style.display = 'none'; if (popStep !== null && !e.target.closest('#lineBox')) { popStep = null; document.getElementById('linePop').style.display = 'none'; renderLine(); } });
+// 결재선·참조 칸은 appr_line.js(HkhtLine) — 2026-12-22 자유 결재선
 function closeMo() { if (submitting) return; document.getElementById('mo').classList.remove('show'); formKind = null; }
 
 // ── 휴가 ──
@@ -675,6 +587,7 @@ async function uploadFiles(files, tag) {
 
 // ── 상신 ──
 async function submitForm() {
+  var lp = { line: [], cc: [] };
   if (!formKind || submitting) return;
   var payload = { source: 'portal', parent_id: parentId }, kind = formKind;
   try {
@@ -703,9 +616,10 @@ async function submitForm() {
       payload.items = items; payload.memo = memo || null;
       payload.title = (items[0].item + (items.length > 1 ? ' 외 ' + (items.length - 1) + '건' : '')) + (kind === 'purchase' ? '' : '');
     }
-    // 결재선 부분 지정 · 참조 (2026-12-21) — 서버(submit_request)가 같은 역할·본인 아님·최대 3명을 다시 검증
-    payload.line = Object.keys(lineOverride).map(function (k) { var o = lineOverride[k]; var e = { step: Number(k), approver_emp_code: o.emp_code }; if (o.absent) e.absent = true; return e; });   // absent: 008c 부재 지정
-    payload.cc = ccList.map(function (c) { return c.emp_code; });
+    // 결재선·참조 (2026-12-22 자유 결재선) — 전체 줄을 보냄, 서버(submit_request)가 본인·연속 중복·최대 5·부재를 다시 검증
+    if (!HL || !HL.loaded()) throw new Error('결재선을 아직 불러오는 중이에요 — 잠시 뒤 다시');
+    if (!HL.line().length) throw new Error('결재자가 없어요 — [기본 양식으로]를 누르거나 단계를 추가해 주세요');
+    lp = HL.getPayload(); payload.line = lp.line; payload.cc = lp.cc;
   } catch (err) { showToast(err.message, 'error'); return; }
 
   submitting = true; var btn = document.getElementById('btnSubmit'); btn.disabled = true; btn.textContent = '올리는 중…';
@@ -721,7 +635,7 @@ async function submitForm() {
     var res = r.data || {};
     submitting = false; btn.disabled = false; btn.innerHTML = '상신 <span class="key">F8</span>';
     closeMo();
-    showToast((res.no || '') + ' 상신 완료' + (res.status === '승인' ? ' — 결재선이 없어 바로 승인됐어요' : ' — 결재선 ' + res.steps + '단계로 올라갔어요') + (Object.keys(lineOverride).length ? ' · 결재자 ' + Object.keys(lineOverride).length + '단계 지정' + (Object.keys(lineOverride).filter(function (k) { return lineOverride[k].absent; }).length ? '(부재 ' + Object.keys(lineOverride).filter(function (k) { return lineOverride[k].absent; }).length + ')' : '') : '') + (ccList.length ? ' · 참조 ' + ccList.length + '명' : ''));
+    showToast((res.no || '') + ' 상신 완료' + (res.status === '승인' ? ' — 결재선이 없어 바로 승인됐어요' : ' — 결재선 ' + res.steps + '단계로 올라갔어요') + (res.line_note ? ' · 기본 양식과 다름(' + res.line_note + ')' : '') + (lp.cc.length ? ' · 참조 ' + lp.cc.length + '명' : ''));
     await Promise.all([loadBalance(), loadList()]); renderNums();
   } catch (err) {
     submitting = false; btn.disabled = false; btn.innerHTML = '상신 <span class="key">F8</span>';
@@ -740,7 +654,12 @@ async function withdraw(id) {
 function resubmit(id) {
   var q = reqs.filter(function (x) { return x.id === id; })[0]; if (!q) return;
   var pre = { parent_id: q.id, memo: q.memo, pay_method: q.pay_method || null, title: q.title };
-  pre.line = (apprMap[q.id] || []).filter(function (a) { return a.picked_by; }).map(function (a) { var ab = a.status === '건너뜀' && /부재/.test(String(a.memo || '')) || (a.deputy_of && a.orig_emp_code && a.deputy_of === a.orig_emp_code); return { step: a.step, emp_code: ab ? (a.orig_emp_code || a.approver_emp_code) : (a.deputy_of || a.approver_emp_code), name: ab ? (a.orig_name || a.approver_name) : a.approver_name, role_title: a.role_title, absent: !!ab, deputy_name: ab && a.deputy_of ? a.approver_name : null }; });
+  pre.line = (apprMap[q.id] || []).slice().sort(function (a, b) { return a.step - b.step; }).map(function (a) {   // 2026-12-22: 이전 건의 줄 그대로(부재 포함)
+    var absSkip = a.status === '건너뜀' && /부재/.test(String(a.memo || '')), absDep = !!a.deputy_of && /부재 → 대결/.test(String(a.memo || '')), absCeo = /대표 부재/.test(String(a.memo || ''));
+    if (absSkip || absCeo) return { emp_code: a.orig_emp_code || a.approver_emp_code, name: a.orig_name || a.approver_name, role_title: a.role_title, absent: true };
+    if (absDep) return { emp_code: a.deputy_of, name: a.orig_name || '', role_title: a.role_title, absent: true, deputy_name: a.approver_name };
+    return { emp_code: a.deputy_of || a.approver_emp_code, name: a.deputy_of ? (a.orig_name || a.approver_name) : a.approver_name, role_title: a.role_title };
+  });
   pre.cc = (ccMap[q.id] || []).filter(function (c) { return !c.auto; }).map(function (c) { return { emp_code: c.emp_code, name: c.name, org: '' }; });
   if (q.kind === 'leave') pre.leave = leaveMap[q.id] || null;
   else pre.items = (itemMap[q.id] || []).map(function (it) { return Object.assign({}, it); });
@@ -763,6 +682,7 @@ async function openDetail(id) {
   var atts = Array.isArray(q.attachments) ? q.attachments : [];
   if (atts.length) h += '<div class="att" style="margin-bottom:12px"><span class="sm">첨부 </span>' + atts.map(function (a) { return '<a href="#" data-p="' + esc(a.path) + '" onclick="return openFile(this)">📎 ' + esc(a.name || a.path) + '</a>'; }).join('') + '</div>';
   var as = apprMap[q.id] || [];
+  if (q.line_note) h += '<div class="sm" style="color:#92400e;margin:-4px 0 8px">⚠ 기본 양식과 다름 — ' + esc(q.line_note) + '</div>';   // 2026-12-22 자유 결재선
   h += '<div class="sm" style="margin-bottom:6px">결재 진행</div><div class="steps">' + (as.length ? as.map(function (a) {
     var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : 'skip';
     var mark = a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step;

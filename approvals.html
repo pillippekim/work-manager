@@ -28,7 +28,7 @@
 .ap-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .who { font-weight:800; color:var(--c-ink); } .who small { font-weight:600; color:var(--c-muted); margin-left:4px; }
 .kind { font-size:11.5px; font-weight:800; padding:2px 8px; border-radius:999px; white-space:nowrap; }
-.kind.leave { background:#dbeafe; color:#1d4ed8; } .kind.expense { background:#fef3c7; color:#b45309; } .kind.purchase { background:#ede9fe; color:#6d28d9; } .kind.certificate { background:#ccfbf1; color:#0f766e; }
+.kind.leave { background:#dbeafe; color:#1d4ed8; } .kind.report { background:#ecfeff; color:#0e7490; } .kind.expense { background:#fef3c7; color:#b45309; } .kind.purchase { background:#ede9fe; color:#6d28d9; } .kind.certificate { background:#ccfbf1; color:#0f766e; }
 .ap-title { font-size:14px; color:var(--c-text); margin-top:4px; }
 .ap-meta { font-size:12px; color:var(--c-muted); margin-top:4px; display:flex; gap:12px; flex-wrap:wrap; }
 .ap-meta b { color:var(--c-text); }
@@ -132,7 +132,7 @@
 
 <script src="topnav.js?v=20261218a"></script>
 <script>
-var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' };
+var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서', report: '보고' };   // 2026-12-22 report = 생산보고서
 var LEAVE_LABEL = { '연차':'연차', '반차오전':'반차 오전', '반차오후':'반차 오후', '경조':'경조', '병가':'병가', '기타':'기타' };
 var me = null, db = null, tab = 'todo', kindF = 'all';
 var reqs = {}, leaveMap = {}, apprMap = {}, itemMap = {}, balMap = {}, myAppr = [], ccIds = [], thumbs = {}, ccMap = {};   // ccMap: request_cc (2026-12-21)
@@ -237,6 +237,11 @@ function sameDayLeave(q, l) {   // 같은 기간에 휴가인 같은 부서/공�
   var out = []; Object.keys(reqs).forEach(function (id) { var o = reqs[id], ol = leaveMap[id]; if (!ol || o.id === q.id || o.dept !== q.dept || ['대기','승인'].indexOf(o.status) === -1) return; if (ol.start_date <= l.end_date && ol.end_date >= l.start_date) out.push(o.requester_name + (o.status === '대기' ? '(대기)' : '')); });
   return out;
 }
+function reportLine(q) {   // 생산보고서 스냅샷 (requests.report)
+  var r = q.report || {}; var n = function (v) { return (Number(v) || 0).toLocaleString('ko-KR'); };
+  var cells = Array.isArray(r.cards) && r.cards.length ? r.cards.slice(0, 5).map(function (c) { return '<span>' + esc(c.l) + ' <b>' + esc(c.n) + '</b></span>'; }).join('') : '<span>생산 <b>' + n(r.prod) + '</b></span><span>불량 <b>' + n(r.defect) + '</b>' + (r.rate != null ? ' (' + esc(r.rate) + ')' : '') + '</span>';
+  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>일지 ' + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="' + esc(r.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
+}
 function cardHtml(q, a) {
   var l = leaveMap[q.id], its = itemMap[q.id] || [], body = '';
   var mineNow = a && a.status === '대기' && q.status === '대기' && a.step === q.current_step;
@@ -260,9 +265,12 @@ function cardHtml(q, a) {
     }
     var paths = []; its.forEach(function (it) { if (it.receipt_path) paths.push({ p: it.receipt_path, n: '영수증' + it.line_no }); }); (Array.isArray(q.attachments) ? q.attachments : []).forEach(function (f, i) { paths.push({ p: f.path, n: f.name || ('첨부' + (i + 1)) }); });
     if (paths.length) body += '<div class="ap-att">' + paths.slice(0, 6).map(function (f) { return '<a href="#" data-p="' + esc(f.p) + '" title="' + esc(f.n) + '" onclick="return openFile(this)">' + esc(f.n.slice(0, 5)) + '</a>'; }).join('') + '</div>';
+  } else if (q.kind === 'report' && q.report) {   // 2026-12-22 생산보고서: 스냅샷 한 줄 + 보고서 열기
+    body += '<div class="ap-title">' + esc(q.title) + '</div>' + reportLine(q);
   } else {
     body += '<div class="ap-title">' + esc(q.title) + (q.memo ? ' · ' + esc(q.memo) : '') + '</div>';
   }
+  if (q.line_note) body += '<div class="sm" style="color:#92400e;margin-top:2px">⚠ 기본 양식과 다름 — ' + esc(q.line_note) + '</div>';   // 2026-12-22 자유 결재선
   body += flowHtml(q);
   var ccs = ccMap[q.id] || []; if (ccs.length) body += '<div class="sm" style="margin-top:2px">참조: ' + ccs.map(function (c) { return esc(c.name) + (c.emp_code === me.emp_code ? '(나)' : '') + (c.auto ? '<span class="faint">(자동)</span>' : ''); }).join(', ') + '</div>';
   var acts = '';
@@ -322,6 +330,7 @@ function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼
   document.getElementById('dTitle').textContent = (q.no || '') + ' · ' + (KIND_KO[q.kind] || q.kind);
   document.getElementById('dSub').innerHTML = esc(q.requester_name) + ' (' + esc(q.dept || '') + ' · ' + esc(q.emp_code) + ') · 신청 ' + dt(q.created_at) + (q.source === 'field' ? ' · 현장 프로그램' : '') + ' — ' + stHtml(q);
   if (l) h += '<dl class="dl"><dt>종류</dt><dd>' + esc(LEAVE_LABEL[l.leave_type] || l.leave_type) + '</dd><dt>기간</dt><dd>' + esc(md(l.start_date)) + (l.end_date !== l.start_date ? ' ~ ' + esc(md(l.end_date)) : '') + ' · ' + esc(l.days) + '일</dd>' + (l.reason ? '<dt>사유</dt><dd>' + esc(l.reason) + '</dd>' : '') + (l.emergency_phone ? '<dt>비상연락처</dt><dd>' + esc(l.emergency_phone) + '</dd>' : '') + '</dl>';
+  else if (q.kind === 'report' && q.report) h += '<dl class="dl"><dt>보고서</dt><dd>' + esc(q.title) + '</dd><dt>기간 · 공정</dt><dd>' + esc((q.report.from || '') + (q.report.to && q.report.to !== q.report.from ? ' ~ ' + q.report.to : '') + ' · ' + (q.report.proc || '')) + '</dd><dt>집계</dt><dd>' + reportLine(q).replace(/<div class="sm"[^>]*>.*$/, '') + '</dd>' + (q.memo ? '<dt>메모</dt><dd>' + esc(q.memo) + '</dd>' : '') + '</dl>';
   else h += '<dl class="dl"><dt>제목</dt><dd>' + esc(q.title) + '</dd>' + (q.memo ? '<dt>' + (q.kind === 'purchase' ? '용도' : '메모') + '</dt><dd>' + esc(q.memo) + '</dd>' : '') + (q.pay_method ? '<dt>결제 수단</dt><dd>' + esc(q.pay_method) + '</dd>' : '') + '</dl>';
   if (its.length) {
     h += '<table class="items"><thead><tr><th>#</th><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>' + (q.kind === 'purchase' ? '필요일' : '지출일 · 계정') + '</th><th>거래처</th><th>영수증</th></tr></thead><tbody>';
@@ -331,6 +340,7 @@ function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼
   var atts = Array.isArray(q.attachments) ? q.attachments : [];
   if (atts.length) h += '<div class="att" style="margin-bottom:12px"><span class="sm">첨부 </span>' + atts.map(function (a) { return '<a href="#" data-p="' + esc(a.path) + '" onclick="return openFile(this)">📎 ' + esc(a.name || a.path) + '</a>'; }).join('') + '</div>';
   var as = apprMap[id] || [];
+  if (q.line_note) h += '<div class="sm" style="color:#92400e;margin:-4px 0 8px">⚠ 신청자가 결재선을 바꿨어요 — ' + esc(q.line_note) + '</div>';   // 2026-12-22
   h += '<div class="sm" style="margin-bottom:6px">결재 진행</div><div class="steps">' + (as.length ? as.map(function (a) {
     var cls = a.status === '확인' ? 'done' : a.status === '반려' ? 'no' : (a.status === '대기' && q.status === '대기' && a.step === q.current_step) ? 'now' : 'skip';
     var mark = a.status === '확인' ? '✓' : a.status === '반려' ? '✕' : a.step;

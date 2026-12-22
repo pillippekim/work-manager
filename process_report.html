@@ -37,6 +37,16 @@
 
 /* ── 결재란: 컴팩트 · 우측상단 고정(absolute → 본문 밀지 않음) ── */
 .sign-box { position:absolute; top:12px; right:16px; }
+/* 2026-12-22 생산보고서 결재 상신 */
+.rs-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:900;padding:12px}.rs-ov.show{display:flex}
+.rs-box{background:#fff;border-radius:16px;width:720px;max-width:100%;max-height:92vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-size:13px;text-align:left}
+.rs-box h3{font-size:17px;font-weight:800;margin:0 0 4px;color:#0f172a}.rs-sub{font-size:12px;color:#64748b;margin-bottom:14px;line-height:1.5}
+.rs-fg{margin-bottom:12px}.rs-fg label{display:block;font-size:12px;color:#64748b;font-weight:600;margin-bottom:5px}.rs-fg input,.rs-fg textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:9px 10px;font-size:14px;font-family:inherit;box-sizing:border-box}
+.rs-snap{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px}.rs-snap div{border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center}.rs-snap b{display:block;font-size:17px}.rs-snap span{font-size:11px;color:#64748b}
+.rs-act{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap}.rs-act .r{display:flex;gap:8px}.rs-act button{height:40px;padding:0 16px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:700;font-family:inherit;font-size:13.5px;cursor:pointer}.rs-act .go{background:#243bb2;color:#fff;border-color:#243bb2}.rs-act button:disabled{opacity:.6}
+.rs-link{font-size:12px;color:#64748b;word-break:break-all}
+@media print { #rsBanner, #btnRs { display:none !important; } }
+@media(max-width:768px){ .rs-snap{grid-template-columns:repeat(2,1fr)} }
 .sign-box table { border-collapse:collapse; }
 .sign-box th, .sign-box td { border:1px solid #999; font-size:10px; text-align:center; }
 .sign-box th { background:#f3f4f8; padding:2px 0; width:46px; font-weight:600; }
@@ -97,6 +107,7 @@ table.det td.left { text-align:left; }
         <div class="sub">작업일지를 공정별·기간별로 자동 집계 · 결재란 · 엑셀 · 인쇄</div>
       </div>
       <div class="header-actions">
+        <button id="btnRs" style="display:none;background:#243bb2;color:#fff;border-color:#243bb2" onclick="openReportSubmit()">📝 결재 상신</button><!-- 2026-12-22 생산보고서 결재(생산관리팀·관리자) -->
         <button class="btn-excel" onclick="downloadXlsx()">📥 엑셀</button>
         <button onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
       </div>
@@ -120,6 +131,7 @@ table.det td.left { text-align:left; }
       <button class="btn-secondary" id="btnExpand" onclick="toggleAllDetails()">전체 펼치기</button>
     </div>
 
+    <div id="rsBanner" class="no-print" style="display:none"></div><!-- 2026-12-22 전자결재 확인 띠 -->
     <div class="paper" id="paper">
       <div class="sign-box">
         <table>
@@ -293,6 +305,7 @@ async function loadReport(force){
   else if (curProc === 'mixing') await renderMesMixing(rows);
   else if (curProc === 'weighing') await renderMesWeighing(rows);
   else if (curProc === 'molding') await renderMolding(rows);
+  afterReportLoaded(s, e, rows);   // 2026-12-22 결재 상신 버튼·결재란 자동 표기
 }
 
 /* ════════════════════ 포장 (packaging) ════════════════════ */
@@ -2411,14 +2424,91 @@ document.addEventListener('DOMContentLoaded', async function(){
     var params = new URLSearchParams(location.search);
     var q = params.get('proc');
     if (q && procOf(q)) curProc = q;
+    var pf = params.get('from'), pt = params.get('to');   // 2026-12-22 결재·보고함 "보고서 열기" 링크
+    if (pf && /^\d{4}-\d{2}-\d{2}$/.test(pf)) { window.__rsFrom = pf; window.__rsTo = (pt && /^\d{4}-\d{2}-\d{2}$/.test(pt)) ? pt : pf; }
   } catch(e){}
   renderTabs();
   if (typeof checkAuth === 'function') {
     myInfo = await checkAuth();
     if (!myInfo) return;
   }
-  quick('today');
+  if (window.__rsFrom) { document.getElementById('sDate').value = window.__rsFrom; document.getElementById('eDate').value = window.__rsTo; loadReport(false); } else quick('today');
 });
+</script>
+<!-- 2026-12-22 생산보고서 결재 상신 (design/free_line_report ③) -->
+<div class="rs-ov" id="rsModal">
+  <div class="rs-box">
+    <h3>생산보고서 결재 상신</h3>
+    <div class="rs-sub">지금 화면의 집계(기간·공정)를 그대로 올립니다 · 결재자는 결재·보고함에서 "보고"로 확인 · 최종 확인되면 이 보고서의 결재란에 이름·일시가 자동으로 찍힙니다</div>
+    <div class="rs-fg"><label>제목</label><input type="text" id="rsTitle"></div>
+    <div class="rs-fg"><label>집계 스냅샷 <span class="rs-link">(상신 시점 숫자 — 나중에 일지가 바뀌어도 이 숫자가 남습니다)</span></label><div class="rs-snap" id="rsSnap"></div><div class="rs-link" id="rsLink"></div></div>
+    <div class="rs-fg"><label>메모 (선택)</label><textarea id="rsMemo" rows="2" placeholder="예: 2호기 금형 교체로 오후 생산 감소"></textarea></div>
+    <div id="rsLine"></div>
+    <div class="rs-act"><span class="rs-link" id="rsNote">반려되면 같은 기간으로 다시 상신할 수 있어요</span><span class="r"><button type="button" onclick="closeReportSubmit()">취소 <small>Esc</small></button><button type="button" class="go" id="rsGo" onclick="submitReport()">상신 <small>F8</small></button></span></div>
+  </div>
+</div>
+<script src="appr_line.js?v=20261222a"></script>
+<script>
+/* ── 2026-12-22 생산보고서 결재 상신 + 결재란 자동 표기 (DB 010: submit_request kind=report · hkht_report_approval) ── */
+var rsHL = null, rsBusy = false, rsCur = null;   // rsCur = {key, proc, label, from, to, rows}
+function rsDb(){ return (typeof agClient === 'function') ? agClient() : db; }
+function rsCanSubmit(){ return !!myInfo && (myInfo.user_type === 'super' || myInfo.user_type === 'admin' || String(myInfo.department || '').indexOf('생산관리') === 0); }
+function rsSnapshot(){   // 화면의 요약 카드를 그대로 스냅샷으로
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#rpBody .sum-card')).map(function (c) { var n = c.querySelector('.n'), l = c.querySelector('.l'); return { l: (l ? l.textContent : '').replace(/\s+/g, ' ').trim(), n: (n ? n.textContent : '').trim() }; }).filter(function (x) { return x.l; });
+  var pick = function (re) { var c = cards.filter(function (x) { return re.test(x.l); })[0]; return c ? c.n : null; };
+  var toNum = function (v) { if (v == null) return null; var t = String(v).replace(/[^0-9.\-]/g, ''); return t === '' ? null : Number(t); };
+  return { cards: cards.slice(0, 8), prod: toNum(pick(/^총 (생산|포장|작업|투입|재단|검사)/)), defect: toNum(pick(/^불량$/)), rate: pick(/불량률|합격률/), logs: rsCur && rsCur.rows ? rsCur.rows.length : null };
+}
+function afterReportLoaded(s, e, rows){   // loadReport 끝에서 호출
+  var p = procOf(curProc); rsCur = { key: p.label + '|' + s + '|' + e, proc: p.k, label: p.label, from: s, to: e, rows: rows || [] };
+  var b = document.getElementById('btnRs'); if (b) b.style.display = rsCanSubmit() ? '' : 'none';
+  refreshReportApproval();
+}
+async function refreshReportApproval(){
+  var banner = document.getElementById('rsBanner'), tb = document.querySelector('.sign-box table'); if (!rsCur || !tb) return;
+  tb.innerHTML = '<tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr>'; banner.style.display = 'none';
+  var r = await rsDb().rpc('hkht_report_approval', { p_key: rsCur.key });
+  if (r.error || !r.data) return;   // 010 적용 전이거나 상신 건 없음 → 빈 결재란
+  var a = r.data, steps = (a.steps || []).filter(function (x) { return x.status !== '건너뜀'; });
+  var cell = function (name, when) { return '<td style="padding:2px 4px;line-height:1.3"><b>' + esc(name) + '</b><br><span style="font-size:9px;color:#555">' + (when ? esc(when) : '&nbsp;') + '</span></td>'; };
+  var fmt = function (t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+  var ths = '<th style="width:58px">작성</th>' + steps.map(function (x, i) { return '<th style="width:58px">' + (i === steps.length - 1 ? '승인' : '검토') + '</th>'; }).join('');
+  var tds = cell(a.requester_name || '', fmt(a.created_at)) + steps.map(function (x) { return cell(x.approver_name + (x.deputy_of ? '(대결)' : ''), x.status === '확인' ? fmt(x.decided_at) : (x.status === '반려' ? '반려' : '대기')); }).join('');
+  tb.innerHTML = '<tr>' + ths + '</tr><tr>' + tds + '</tr>';
+  var done = a.status === '승인';
+  banner.style.display = ''; banner.style.cssText = 'display:flex;align-items:center;gap:10px;border-radius:10px;padding:9px 14px;font-size:12.5px;margin:0 0 10px;' + (done ? 'background:#ecfdf5;border:1px solid #86efac;color:#166534' : 'background:#eef2ff;border:1px solid #c7d2fe;color:#1e3a8a');
+  banner.innerHTML = '<span>' + (done ? '✓ 이 기간·공정 보고서는 전자결재 <b>' + esc(a.no) + '</b>로 <b>최종 확인</b>되었습니다 (' + fmt(a.updated_at) + ') — 결재란이 자동으로 채워졌어요' : '⏳ 전자결재 <b>' + esc(a.no) + '</b> 결재 진행 중 — ' + steps.filter(function (x) { return x.status === '확인'; }).length + '/' + steps.length + ' 확인') + '</span><a href="my_requests.html" style="margin-left:auto;color:#243bb2;font-weight:700">결재 내역 보기 ↗</a>';
+  var rb = document.getElementById('btnRs'); if (rb && !done && a.status === '대기') { rb.textContent = '📝 결재 진행 중 (' + a.no + ')'; rb.disabled = true; } else if (rb) { rb.textContent = done ? '📝 다시 상신' : '📝 결재 상신'; rb.disabled = false; }
+}
+function openReportSubmit(){
+  if (!rsCur) { alert('먼저 조회해 주세요.'); return; } if (!rsCanSubmit()) return;
+  var snap = rsSnapshot(); if (!snap.cards.length) { alert('집계가 없는 기간이에요 — 조회 결과가 있어야 상신할 수 있어요.'); return; }
+  var d = new Date(rsCur.from + 'T00:00:00'), wd = ['일','월','화','수','목','금','토'][d.getDay()];
+  document.getElementById('rsTitle').value = (rsCur.from === rsCur.to ? (d.getMonth() + 1) + '/' + d.getDate() + ' (' + wd + ')' : rsCur.from + ' ~ ' + rsCur.to) + ' ' + rsCur.label + ' 생산보고서';
+  document.getElementById('rsSnap').innerHTML = snap.cards.slice(0, 5).map(function (c) { return '<div><b>' + esc(c.n) + '</b><span>' + esc(c.l) + '</span></div>'; }).join('');
+  document.getElementById('rsLink').textContent = '보고서 열기 ↗ ' + rsLinkOf() + ' (결재자가 상세에서 같은 화면을 엽니다)' + (snap.logs != null ? ' · 일지 ' + snap.logs + '건' : '');
+  document.getElementById('rsMemo').value = '';
+  if (rsHL) rsHL.destroy(); rsHL = HkhtLine.mount(document.getElementById('rsLine'), { db: rsDb(), me: myInfo, kind: 'report' });
+  document.getElementById('rsModal').classList.add('show'); setTimeout(function(){ document.getElementById('rsTitle').focus(); }, 50);
+}
+function rsLinkOf(){ return 'process_report.html?proc=' + encodeURIComponent(rsCur.proc) + '&from=' + rsCur.from + '&to=' + rsCur.to; }
+function closeReportSubmit(){ if (rsBusy) return; document.getElementById('rsModal').classList.remove('show'); }
+async function submitReport(){
+  if (rsBusy || !rsCur) return; var title = document.getElementById('rsTitle').value.trim(); if (!title) { alert('제목을 적어 주세요.'); return; }
+  if (!rsHL || !rsHL.loaded()) { alert('결재선을 아직 불러오는 중이에요.'); return; } if (!rsHL.line().length) { alert('결재자가 없어요 — [기본 양식으로]를 누르거나 단계를 추가해 주세요.'); return; }
+  var snap = rsSnapshot(), lp = rsHL.getPayload();
+  var payload = { source: 'portal', title: title, memo: document.getElementById('rsMemo').value.trim() || null, line: lp.line, cc: lp.cc,
+    report: { key: rsCur.key, proc: rsCur.label, proc_k: rsCur.proc, from: rsCur.from, to: rsCur.to, prod: snap.prod, defect: snap.defect, rate: snap.rate, logs: snap.logs, cards: snap.cards, link: rsLinkOf() } };
+  rsBusy = true; var g = document.getElementById('rsGo'); g.disabled = true; g.textContent = '상신 중…';
+  var r = await rsDb().rpc('submit_request', { p_kind: 'report', p_payload: payload });
+  rsBusy = false; g.disabled = false; g.innerHTML = '상신 <small>F8</small>';
+  if (r.error) { alert('상신 실패: ' + r.error.message); return; }
+  document.getElementById('rsModal').classList.remove('show');
+  var res = r.data || {}; alert((res.no || '') + ' 상신 완료 — 결재선 ' + (res.steps || 0) + '단계' + (res.line_note ? ' (기본 양식과 다름: ' + res.line_note + ')' : ''));
+  refreshReportApproval();
+}
+document.addEventListener('keydown', function (e) { if (!document.getElementById('rsModal').classList.contains('show')) return; if (e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); submitReport(); } else if (e.key === 'Escape' && !e.target.closest('.hl .pop')) { e.preventDefault(); closeReportSubmit(); } });
+document.getElementById('rsModal').addEventListener('click', function (e) { if (e.target === this) closeReportSubmit(); });
 </script>
 <script src="topnav.js?v=20261218a"></script>
 </body>
