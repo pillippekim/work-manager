@@ -382,13 +382,14 @@
       var tabs = kids.filter(function (k) { return !k.hidden && k.allowed; });
       if (tabs.length > 1) {
         var nav = document.createElement('nav'); nav.className = 'ph-tabs'; nav.setAttribute('aria-label', parent.label);
-        nav.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label.indexOf(parent.label + ' ') === 0 ? k.label.slice(parent.label.length + 1) : k.label) + '</a>'; }).join('');   // 2026-12-17: '금형 상세관리'→'상세관리', '공정검사 조회'→'조회'
+        nav.innerHTML = tabs.map(function (k) { return '<a class="ph-tab' + (k.id === cur.id ? ' on' : '') + '" href="' + esc(k.href) + '">' + esc(k.label.indexOf(parent.label + ' ') === 0 ? k.label.slice(parent.label.length + 1) : k.label) + (k.id === 'approvals' ? '<span class="ph-tabn" id="ph-apprn" style="display:none"></span>' : '') + '</a>'; }).join('');   // 2026-12-17: '금형 상세관리'→'상세관리', '공정검사 조회'→'조회'
         row.insertBefore(nav, after.nextSibling); after = nav;
       }
     }
     var sub = qs('.sub', box);
     if (sub) { sub.classList.add('ph-desc'); sub.classList.remove('sub'); row.insertBefore(sub, after.nextSibling); h1.title = sub.textContent.trim(); }
     ph.setAttribute('data-ph', '1');
+    if (apprLast) showApprBadge(apprLast);   // 탭 배지에 이미 센 숫자 반영
   }
 
   // ── 그리기: 현장 공정 탭 줄 ──
@@ -482,6 +483,7 @@
     var title = '결재할 ' + (c.todo || 0) + ' · 참조 새 ' + (c.cc_new || 0) + ' · 내 신청 결과 ' + (c.mine_new || 0);
     var a = qs('#tn-appr', header); if (a) { var b = qs('.tn-badge', a); if (b) { b.textContent = total; b.style.display = total ? '' : 'none'; } a.title = '전자결재 — ' + title; a.href = apprHref(c); }
     var e2 = qs('#tn-reqn', header); if (e2) { e2.textContent = total; e2.style.display = total ? '' : 'none'; e2.title = title; }
+    var e3 = document.getElementById('ph-apprn'); if (e3) { e3.textContent = '결재할 것 ' + (c.todo || 0); e3.style.display = c.todo ? '' : 'none'; }   // 2026-12-23 전자결재 묶음 탭 배지(결재·보고함)
   }
   function scheduleAppr() { clearTimeout(apprTimer); apprTimer = setTimeout(function () { if (document.hidden) scheduleAppr(); else renderApprCount(true); }, 5 * 60 * 1000); }
   async function renderApprCount(force) {

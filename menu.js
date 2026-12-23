@@ -14,8 +14,9 @@
       { id: 'work', label: '업무관리', items: [
           { id: 'home',     label: '내 업무 (홈)', href: 'index.html',    icon: '🏠' },
           { id: 'calendar', label: '일정관리',     href: 'calendar.html', icon: '📅' },  // 12/16 2차: 달력 전체 화면
-          { id: 'my_requests', label: '전자결재', href: 'my_requests.html', icon: '🗂️' },  // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청·증명서 (12/18 사장님: '내 신청' → '전자결재')
-          { id: 'approvals',   label: '결재·보고함', href: 'approvals.html', icon: '✅' }    // 12/17 셀프서비스 P1-c: 결재 역할·참조 지정자만 (auth_guard)
+          { id: 'eappr', label: '전자결재', icon: '🗂️', children: [   // 2026-12-23 사장님 '②로 가자': 전자결재 부모 + 결재 신청·결재·보고함 형제 탭(renderPageHead), 결재·보고함 탭에 '결재할 것 N' 배지
+              { id: 'my_requests', label: '결재 신청',   href: 'my_requests.html', icon: '📝' },   // 12/17 셀프서비스 P1-b: 휴가·지출결의·구매신청·증명서·보고
+              { id: 'approvals',   label: '결재·보고함', href: 'approvals.html',   icon: '✅' } ] },   // 12/17 셀프서비스 P1-c: 결재 역할·참조 지정자만 (auth_guard)
         ] },
       { id: 'prod', label: '생산관리', items: [
           { id: 'mold', label: '금형', icon: '🔧', children: [

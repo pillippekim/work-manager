@@ -184,6 +184,8 @@ body.tn-drawer-open .tn-drawer{display:flex;}
 .tn-tabcur{font-size:12px;font-weight:800;color:#fff;background:var(--tn-navy);border-radius:6px;padding:2px 7px;margin-left:4px;line-height:1.3;}   /* 공정 ▾ 뒤 현재 공정 */
 .tn-tabn{font-size:11px;font-weight:800;color:#fff;background:#ea580c;border-radius:999px;padding:1px 7px;margin-left:4px;line-height:1.5;}   /* 전자결재 대기 N → 2026-12-21 알림 합계(결재할·참조 새·내 신청 결과) */
 .tn-tab.on .tn-tabn{background:#fff;color:#ea580c;}
+.ph-tabn{font-size:11px;font-weight:800;color:#fff;background:#ea580c;border-radius:999px;padding:1px 8px;margin-left:6px;line-height:1.5;}   /* 2026-12-23 전자결재 묶음 탭: 결재·보고함 '결재할 것 N' */
+.ph-tab.on .ph-tabn{background:#fff;color:#ea580c;}
 /* 2026-12-21 포털 오른쪽 묶음 📋 전자결재 배지 — 1365px 이하는 아이콘만(개선 요청 위젯과 같은 규칙) */
 @media (max-width:1560px){#topnav:not([data-field]) .tn-appr .tn-lbl{display:none;}#topnav:not([data-field]) .tn-appr .tn-fbico{display:inline;}#topnav:not([data-field]) .tn-appr{padding:0 10px;}}   /* 1560 이하(날짜·회사명이 숨는 폭)는 아이콘+배지만 — 1단 7개 한 줄 유지 */
 @media (max-width:1365px){#topnav:not([data-field]) .tn-right>.tn-fb:not(.tn-fieldlink):not(.tn-portal) .tn-lbl{display:none;}#topnav:not([data-field]) .tn-right>.tn-fb:not(.tn-fieldlink):not(.tn-portal) .tn-fbico{display:inline;}#topnav:not([data-field]) .tn-right>.tn-fb:not(.tn-fieldlink):not(.tn-portal){padding:0 10px;}}   /* 1280 태블릿·1300대 창: 📋 가 들어오며 1단 7개가 20px 넘쳐 '개선 요청'도 🎧 위젯처럼 아이콘(💬)만 — 12/21 */
