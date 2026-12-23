@@ -33,17 +33,17 @@
 
   function mount(root, opt) {
     ensureCss();
-    var db = opt.db, me = opt.me, kind = opt.kind;
+    var db = opt.db, me = opt.me, kind = opt.kind, CC_MAX = opt.ccMax || 5, noAutoCc = !!opt.noAutoCc;   // 2026-12-23: 참조 최대 5 · 보고는 경영지원팀장 자동 참조 없음
     var def = [];          // 기본 양식 [{emp_code,name,role_title,deputy_of}]
     var line = [];         // 현재 줄 [{emp_code,name,role_title,absent,deputy_name,info}]
-    var cc = (opt.prefill && opt.prefill.cc ? opt.prefill.cc.slice(0, 3) : []);
+    var cc = (opt.prefill && opt.prefill.cc ? opt.prefill.cc.slice(0, CC_MAX) : []);
     var hrAuto = [], pop = null, popStep = null, candCache = {}, depCache = {}, timer = null, loaded = false, dragFrom = null;
     var uid = 'hl' + Math.random().toString(36).slice(2, 7);
     root.className = (root.className || '').replace(/\bhl\b/, '') + ' hl'; root.setAttribute('data-hl', uid);
     root.innerHTML = '<div class="hd"><b>결재선</b><span class="tag">자유 설정</span><span class="guide">기본 양식: <span class="g">' + esc(GUIDE[kind] || '') + '</span><button type="button" data-act="reset">기본 양식으로</button></span></div>'
       + '<div class="steps" data-r="steps"><span style="color:#94a3b8">확인 중…</span></div><div data-r="diff"></div>'
-      + '<div class="cc"><span class="lbl">참조</span><span data-r="chips"></span><span class="q"><input type="text" data-r="ccq" placeholder="이름·사번으로 검색해 추가 (최대 3명)" autocomplete="off"><div class="pop" data-r="ccpop" style="display:none"></div></span></div>'
-      + '<div class="note">기본 양식에서 시작합니다 · 사람 바꾸기(같은 역할 먼저, 전 직원 검색 가능)·단계 추가/삭제·순서(⋮⋮ 끌기 또는 ↑↓) 자유 · 본인 제외 · 같은 사람 연속 불가 · 최대 5단계 · 부재는 대결자(인사관리)에게, 대결자 없으면 건너뜀(대표이사는 복귀 후 확인) · 기본 양식과 다르면 결재자와 경영지원팀장에게 표시 · 참조는 볼 수만 있음</div>';
+      + '<div class="cc"><span class="lbl">참조</span><span data-r="chips"></span><span class="q"><input type="text" data-r="ccq" placeholder="이름·사번으로 검색해 추가 (최대 5명)" autocomplete="off"><div class="pop" data-r="ccpop" style="display:none"></div></span></div>'
+      + '<div class="note">기본 양식에서 시작합니다 · 사람 바꾸기(같은 역할 먼저, 전 직원 검색 가능)·단계 추가/삭제·순서(⋮⋮ 끌기 또는 ↑↓) 자유 · 본인 제외 · 같은 사람 연속 불가 · 최대 5단계 · 부재는 대결자(인사관리)에게, 대결자 없으면 건너뜀(대표이사는 복귀 후 확인) · 기본 양식과 다르면 결재자와 경영지원팀장에게 표시 · 참조는 볼 수만 있음' + (noAutoCc ? ' · 보고는 자동 참조 없음 — 참조는 직접 고르고, 다음 상신 때 같은 참조가 미리 채워져요' : '') + '</div>';
     var $ = function (r) { return root.querySelector('[data-r="' + r + '"]'); };
 
     function fromDef() { line = def.map(function (a) { return { emp_code: a.approver_emp_code, name: a.approver_name, role_title: a.role_title, deputy_of: a.deputy_of || null, absent: false, deputy_name: null }; }); }
@@ -80,8 +80,8 @@
     }
     function renderCc() {
       var h = cc.map(function (c, i) { return '<span class="chip">' + esc(c.name) + (c.org ? ' · ' + esc(c.org) : '') + '<i data-act="rmcc" data-i="' + i + '" title="빼기">✕</i></span>'; }).join('');
-      hrAuto.forEach(function (u) { if (u.emp_code === me.emp_code) return; if (cc.some(function (c) { return c.emp_code === u.emp_code; })) return; if (line.some(function (s) { return s.emp_code === u.emp_code; })) return; h += '<span class="chip auto" title="모든 신청에 자동 참조">' + esc(u.name) + ' · 경영지원팀장 (자동)</span>'; });
-      $('chips').innerHTML = h; var q = $('ccq'); q.disabled = cc.length >= 3; q.placeholder = cc.length >= 3 ? '참조는 최대 3명' : '이름·사번으로 검색해 추가 (최대 3명)';
+      if (!noAutoCc) hrAuto.forEach(function (u) { if (u.emp_code === me.emp_code) return; if (cc.some(function (c) { return c.emp_code === u.emp_code; })) return; if (line.some(function (s) { return s.emp_code === u.emp_code; })) return; h += '<span class="chip auto" title="모든 신청에 자동 참조">' + esc(u.name) + ' · 경영지원팀장 (자동)</span>'; });
+      $('chips').innerHTML = h; var q = $('ccq'); q.disabled = cc.length >= CC_MAX; q.placeholder = cc.length >= CC_MAX ? '참조는 최대 ' + CC_MAX + '명' : '이름·사번으로 검색해 추가 (최대 ' + CC_MAX + '명)';
     }
     function closePop() { if (pop && pop.parentNode) pop.parentNode.removeChild(pop); pop = null; popStep = null; render(); }
     function openPop(i) {   // i = 단계 번호 또는 'add'
@@ -136,7 +136,7 @@
         else { var at = popStep; if (dupWarn(code, at)) return; var defAt = def[at]; line[at] = { emp_code: code, name: name, role_title: role || (defAt && defAt.approver_emp_code === code ? defAt.role_title : '지정'), deputy_of: defAt && defAt.approver_emp_code === code ? defAt.deputy_of : null, absent: false, deputy_name: null }; }
         closePop(); return;
       }
-      if (act === 'addcc') { if (cc.length >= 3) return; cc.push({ emp_code: t.getAttribute('data-code'), name: t.getAttribute('data-name'), org: t.getAttribute('data-org') || '' }); $('ccq').value = ''; $('ccpop').style.display = 'none'; renderCc(); return; }
+      if (act === 'addcc') { if (cc.length >= CC_MAX) return; cc.push({ emp_code: t.getAttribute('data-code'), name: t.getAttribute('data-name'), org: t.getAttribute('data-org') || '' }); $('ccq').value = ''; $('ccpop').style.display = 'none'; renderCc(); return; }
     });
     // 끌어서 순서 바꾸기
     root.addEventListener('dragstart', function (e) { var st = e.target.closest('.st'); if (!st) return; dragFrom = Number(st.getAttribute('data-i')); st.classList.add('drag'); try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (x) {} });
@@ -153,7 +153,7 @@
 
     // 불러오기: 기본 양식 + 경영지원팀장 자동 참조 + 재상신 prefill
     (async function load() {
-      try { var hr = await db.rpc('hkht_approver_candidates', { p_kind: 'certificate', p_step_role: '경영지원팀장' }); hrAuto = hr.error ? [] : (hr.data || []); } catch (e) {}
+      if (!noAutoCc) { try { var hr = await db.rpc('hkht_approver_candidates', { p_kind: 'certificate', p_step_role: '경영지원팀장' }); hrAuto = hr.error ? [] : (hr.data || []); } catch (e) {} }
       var r = await db.rpc('hkht_resolve_approvers', { p_emp_code: me.emp_code, p_kind: kind });
       if (!root.isConnected) return;
       if (r.error) { loaded = true; def = []; line = []; render(); $('steps').innerHTML = '<span style="color:#b91c1c;font-size:12px">기본 양식을 불러오지 못했어요: ' + esc(r.error.message) + '</span>'; return; }
@@ -166,7 +166,7 @@
 
     return {
       getPayload: function () { return { line: line.map(function (s) { var e = { emp_code: s.emp_code }; if (s.absent) e.absent = true; return e; }), cc: cc.map(function (c) { return c.emp_code; }) }; },
-      note: note, cc: function () { return cc; }, line: function () { return line; }, loaded: function () { return loaded; },
+      note: note, cc: function () { return cc; }, line: function () { return line; }, loaded: function () { return loaded; }, hasAutoCc: function () { return !noAutoCc && hrAuto.length > 0; },
       summary: function () { var n = note(); return '결재선 ' + line.length + '단계' + (n ? ' (기본 양식과 다름)' : '') + (cc.length ? ' · 참조 ' + cc.length + '명' : ''); },
       destroy: function () { closePop(); root.innerHTML = ''; }
     };

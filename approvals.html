@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><!-- 2026-12-17 CSP -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self'"><!-- 2026-12-17 CSP -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>결재·보고함 - 업무포탈</title>
 <link rel="stylesheet" href="topnav.css?v=20261223a"><!-- 상단 메뉴 -->
@@ -78,6 +78,7 @@
 .att a { display:inline-block; margin:0 8px 6px 0; font-size:12.5px; color:var(--c-navy); }
 .summary { background:#f8fafc; border:1px solid var(--c-line); border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:12px; line-height:1.7; }
 @media(max-width:768px){ .mo-box { padding:16px; } .ap-card { grid-template-columns:1fr; } .ap-act { flex-direction:row; } }
+.mini { height:30px; padding:0 10px; border:1px solid var(--c-line); border-radius:7px; background:#fff; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; color:#334155; }
 </style>
 </head>
 <body>
@@ -128,6 +129,13 @@
   </div>
 </div>
 
+<!-- 2026-12-23 보고서 보기 (페이지 안 팝업, iframe embed=1) -->
+<div class="mo" id="rvmo" style="z-index:600">
+  <div class="mo-box" style="width:1200px;max-width:98vw;height:92vh;padding:12px 14px;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h3 id="rvTitle" style="font-size:15px">보고서</h3><a id="rvNew" href="#" target="_blank" rel="noopener" class="sm" style="color:#243bb2">새 창으로 ↗</a><span style="flex:1"></span><button type="button" class="mini" onclick="closeReportView()">닫기 <span class="key">Esc</span></button></div>
+    <iframe id="rvFrame" title="생산보고서" style="flex:1;border:1px solid #e2e8f0;border-radius:10px;background:#fff" src="about:blank"></iframe>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="topnav.js?v=20261223a"></script>
@@ -240,7 +248,7 @@ function sameDayLeave(q, l) {   // 같은 기간에 휴가인 같은 부서/공�
 function reportLine(q) {   // 생산보고서 스냅샷 (requests.report)
   var r = q.report || {}; var n = function (v) { return (Number(v) || 0).toLocaleString('ko-KR'); };
   var cells = Array.isArray(r.cards) && r.cards.length ? r.cards.slice(0, 5).map(function (c) { return '<span>' + esc(c.l) + ' <b>' + esc(c.n) + '</b></span>'; }).join('') : '<span>생산 <b>' + n(r.prod) + '</b></span><span>불량 <b>' + n(r.defect) + '</b>' + (r.rate != null ? ' (' + esc(r.rate) + ')' : '') + '</span>';
-  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>일지 ' + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="' + esc(r.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
+  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>일지 ' + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="#" data-rl="' + esc(r.link) + '" onclick="return openReportView(this)" style="color:#243bb2;font-weight:700">보고서 보기</a> <a href="' + esc(r.link) + '" target="_blank" rel="noopener" class="faint" title="새 창">↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
 }
 function cardHtml(q, a) {
   var l = leaveMap[q.id], its = itemMap[q.id] || [], body = '';
@@ -324,6 +332,15 @@ async function decide() {
   await load();
 }
 
+// ── 보고서 보기: 결재·보고함 안에서 생산보고서를 그대로(iframe, embed=1 → 상단바·도구줄 없이) ──
+function openReportView(a) {
+  var link = a.getAttribute('data-rl') || ''; if (!link) return false;
+  var src = link + (link.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
+  document.getElementById('rvFrame').src = src; document.getElementById('rvNew').href = link; document.getElementById('rvTitle').textContent = (a.closest('.ap-card, .mo-box') && (a.closest('.ap-card, .mo-box').querySelector('.ap-title, #dTitle') || {}).textContent) || '보고서';
+  document.getElementById('rvmo').classList.add('show'); return false;
+}
+function closeReportView() { document.getElementById('rvmo').classList.remove('show'); document.getElementById('rvFrame').src = 'about:blank'; }
+document.getElementById('rvmo').addEventListener('click', function (e) { if (e.target === this) closeReportView(); });
 // ── 상세 ──
 function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼에서 열 때 사유 칸에 바로 초점
   var q = reqs[id]; if (!q) return; var l = leaveMap[id], its = itemMap[id] || [], h = '';
@@ -373,6 +390,7 @@ function closeDetail() { if (submitting) return; document.getElementById('dmo').
 // ── 키보드: 확인 창 F8 = 승인/반려 확정, Esc = 닫기 · 상세 창 F8 = 승인 창 · 목록에서 F8 = 고른(또는 첫) 카드 승인 창 ──
 document.addEventListener('keydown', function (e) {
   var isGo = e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey));
+  if (document.getElementById('rvmo').classList.contains('show')) { if (e.key === 'Escape') { e.preventDefault(); closeReportView(); } return; }
   if (document.getElementById('mo').classList.contains('show')) {
     if (isGo) { e.preventDefault(); if (!document.getElementById('btnGo').disabled) decide(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeMo(); }

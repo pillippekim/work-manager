@@ -46,6 +46,7 @@
 .rs-act{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap}.rs-act .r{display:flex;gap:8px}.rs-act button{height:40px;padding:0 16px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:700;font-family:inherit;font-size:13.5px;cursor:pointer}.rs-act .go{background:#243bb2;color:#fff;border-color:#243bb2}.rs-act button:disabled{opacity:.6}
 .rs-link{font-size:12px;color:#64748b;word-break:break-all}
 @media print { #rsBanner, #btnRs { display:none !important; } }
+html.rs-embed #topnav, html.rs-embed .page-header, html.rs-embed .proc-tabs, html.rs-embed .rp-controls, html.rs-embed #rsBanner, html.rs-embed #fbw-btn { display:none !important; } html.rs-embed body { padding-top:0 !important; background:#fff; } html.rs-embed .container { padding-top:8px; } html.rs-embed .paper { box-shadow:none; }
 @media(max-width:768px){ .rs-snap{grid-template-columns:repeat(2,1fr)} }
 .sign-box table { border-collapse:collapse; }
 .sign-box th, .sign-box td { border:1px solid #999; font-size:10px; text-align:center; }
@@ -2424,6 +2425,7 @@ document.addEventListener('DOMContentLoaded', async function(){
     var params = new URLSearchParams(location.search);
     var q = params.get('proc');
     if (q && procOf(q)) curProc = q;
+    if (params.get('embed') === '1') document.documentElement.classList.add('rs-embed');   // 2026-12-23 결재·보고함 안에서 보기(iframe): 상단바·머리·도구줄 숨김
     var pf = params.get('from'), pt = params.get('to');   // 2026-12-22 결재·보고함 "보고서 열기" 링크
     if (pf && /^\d{4}-\d{2}-\d{2}$/.test(pf)) { window.__rsFrom = pf; window.__rsTo = (pt && /^\d{4}-\d{2}-\d{2}$/.test(pt)) ? pt : pf; }
   } catch(e){}
@@ -2491,7 +2493,8 @@ function openReportSubmit(){
   document.getElementById('rsSnap').innerHTML = snap.cards.slice(0, 5).map(function (c) { return '<div><b>' + esc(c.n) + '</b><span>' + esc(c.l) + '</span></div>'; }).join('');
   document.getElementById('rsLink').textContent = '보고서 열기 ↗ ' + rsLinkOf() + ' (결재자가 상세에서 같은 화면을 엽니다)' + (snap.logs != null ? ' · 일지 ' + snap.logs + '건' : '');
   document.getElementById('rsMemo').value = '';
-  if (rsHL) rsHL.destroy(); rsHL = HkhtLine.mount(document.getElementById('rsLine'), { db: rsDb(), me: myInfo, kind: 'report' });
+  var lastCc = []; try { lastCc = JSON.parse(localStorage.getItem('hkht_report_cc') || '[]'); } catch (e) {}   // 지난 상신의 참조를 미리 채움(대표님 12/23: 품질·이사 등)
+  if (rsHL) rsHL.destroy(); rsHL = HkhtLine.mount(document.getElementById('rsLine'), { db: rsDb(), me: myInfo, kind: 'report', noAutoCc: true, prefill: { line: [], cc: Array.isArray(lastCc) ? lastCc : [] } });
   document.getElementById('rsModal').classList.add('show'); setTimeout(function(){ document.getElementById('rsTitle').focus(); }, 50);
 }
 function rsLinkOf(){ return 'process_report.html?proc=' + encodeURIComponent(rsCur.proc) + '&from=' + rsCur.from + '&to=' + rsCur.to; }
@@ -2507,6 +2510,7 @@ async function submitReport(){
   rsBusy = false; g.disabled = false; g.innerHTML = '상신 <small>F8</small>';
   if (r.error) { alert('상신 실패: ' + r.error.message); return; }
   document.getElementById('rsModal').classList.remove('show');
+  try { localStorage.setItem('hkht_report_cc', JSON.stringify(rsHL.cc())); } catch (e) {}
   var res = r.data || {}; alert((res.no || '') + ' 상신 완료 — 결재선 ' + (res.steps || 0) + '단계' + (res.line_note ? ' (기본 양식과 다름: ' + res.line_note + ')' : ''));
   refreshReportApproval();
 }
