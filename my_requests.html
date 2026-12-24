@@ -130,6 +130,17 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 .ccrow .q .lpop { position:absolute; left:0; top:36px; z-index:5; width:260px; margin:0; }
 .mo-box.wide .line { margin-bottom:12px; }
 .att a { display:inline-block; margin:0 8px 6px 0; font-size:12.5px; color:var(--c-navy); }
+/* 2026-12-24 #10: 본문 아래 이미지 바로 보기 (상신 창 96px · 상세 150px) */
+.thumbs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; }
+.thumbs .th { position:relative; width:96px; border:1px solid var(--c-line); border-radius:10px; background:#f8fafc; overflow:hidden; font-size:11px; color:#64748b; text-align:center; }
+.thumbs .th .im { display:block; width:100%; height:96px; object-fit:cover; background:#fff; }
+.thumbs .th .pdf { display:flex; align-items:center; justify-content:center; height:96px; font-size:22px; }
+.thumbs .th .cap { display:block; padding:3px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-top:1px solid #eef2f7; background:#fff; }
+.thumbs .th .x { position:absolute; top:4px; right:4px; width:20px; height:20px; border-radius:50%; border:none; background:rgba(15,23,42,.65); color:#fff; font-size:12px; line-height:20px; cursor:pointer; padding:0; }
+.thumbs.big .th { width:150px; cursor:zoom-in; text-decoration:none; } .thumbs.big .th .im, .thumbs.big .th .pdf { height:150px; }
+.thumbs .th.row { border-color:#bbf7d0; } .thumbs .th.row .cap { color:#15803d; font-weight:700; }
+.paste-hint { font-size:11.5px; color:#64748b; margin-top:-4px; margin-bottom:6px; }
+.mo-box.dropping { outline:3px dashed var(--c-navy); outline-offset:-6px; }
 @media(max-width:768px){ .row2 { grid-template-columns:1fr; } .mo-box { padding:16px; } }
 </style>
 </head>
@@ -212,6 +223,8 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
       </div>
       <div class="warn" id="iWarn" style="display:none"></div>
       <div class="fg"><label id="iMemoLbl">메모 (선택)</label><textarea id="iMemo" placeholder=""></textarea></div>
+      <div class="paste-hint">사진은 메모 칸에 <b>붙여넣기(Ctrl+V)</b>하거나 이 창에 <b>끌어다 놓아도</b> 첨부돼요 · 첨부한 이미지는 아래에 바로 보이고 결재자 화면에도 같이 보입니다</div>
+      <div class="thumbs" id="iThumbs"></div>
       <div class="fg" id="iAttWrap"><label id="iAttLbl">첨부 (선택)</label><div class="files"><label class="pick" for="iAtt">📎 파일 고르기</label><input type="file" id="iAtt" multiple accept="image/*,.pdf"><div class="fl" id="iAttList"></div></div></div>
     </div>
 
@@ -253,7 +266,7 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 <div class="toast" id="toast"></div>
 
 <script src="topnav.js?v=20261223a"></script>
-<script src="appr_line.js?v=20261222a"></script><!-- 자유 결재선 칸 -->
+<script src="appr_line.js?v=20261224"></script><!-- 자유 결재선 칸 -->
 <script>
 var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' , report: '보고' };
 var reportPre = null;   // #8: 재상신할 생산보고서 스냅샷(requests.report) — 보고는 생산보고서 화면에서만 새로 상신하고, 여기서는 재상신만
@@ -436,7 +449,7 @@ async function openForm(kind, prefill) {
   document.getElementById('moBox').classList.toggle('wide', kind === 'expense' || kind === 'purchase');
   document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청', report: '생산보고서 보고' }[kind] + (parentId ? ' (재상신)' : '');
   document.getElementById('moSub').innerHTML = '신청자 <b>' + esc(me.name) + '</b> (' + esc(me.emp_code) + ' · ' + esc(me.department || me.process || '-') + ')';
-  document.getElementById('lAttList').innerHTML = ''; document.getElementById('iAttList').innerHTML = ''; document.getElementById('lAtt').value = ''; document.getElementById('iAtt').value = '';
+  document.getElementById('lAttList').innerHTML = ''; document.getElementById('iAttList').innerHTML = ''; document.getElementById('lAtt').value = ''; document.getElementById('iAtt').value = ''; renderThumbs();
   if (kind === 'leave') {
     setLeaveType(prefill && prefill.leave ? prefill.leave.leave_type : '연차');
     document.getElementById('lStart').value = prefill && prefill.leave ? prefill.leave.start_date : ''; document.getElementById('lEnd').value = prefill && prefill.leave ? prefill.leave.end_date : '';
@@ -481,7 +494,7 @@ async function openForm(kind, prefill) {
   if (HL) HL.destroy(); HL = HkhtLine.mount(document.getElementById('lineBox'), { db: db, me: me, kind: kind, noAutoCc: kind === 'report', prefill: prefill ? { line: prefill.line || [], cc: prefill.cc || [] } : null });   // 보고는 자동 참조 없음(010b)
 }
 // 결재선·참조 칸은 appr_line.js(HkhtLine) — 2026-12-22 자유 결재선
-function closeMo() { if (submitting) return; document.getElementById('mo').classList.remove('show'); formKind = null; }
+function closeMo() { if (submitting) return; document.getElementById('mo').classList.remove('show'); formKind = null; iFiles = []; rowFiles = {}; renderThumbs(); }
 
 // ── 휴가 ──
 function setLeaveType(t) {
@@ -520,7 +533,38 @@ function calcLeave() {
   if (warns.length) { w.textContent = warns.join(' '); w.style.display = ''; }
 }
 document.getElementById('lAtt').addEventListener('change', function () { lFiles = Array.prototype.slice.call(this.files || []); document.getElementById('lAttList').innerHTML = lFiles.map(function (f) { return '<span>' + esc(f.name) + '</span>'; }).join(''); });
-document.getElementById('iAtt').addEventListener('change', function () { iFiles = Array.prototype.slice.call(this.files || []); document.getElementById('iAttList').innerHTML = iFiles.map(function (f) { return '<span>' + esc(f.name) + '</span>'; }).join(''); });
+document.getElementById('iAtt').addEventListener('change', function () { addBundleFiles(Array.prototype.slice.call(this.files || [])); this.value = ''; });
+// ── 2026-12-24 #10: 본문 아래 이미지 바로 보기 + 붙여넣기(Ctrl+V)·끌어놓기 첨부 (지출결의·구매신청) ──
+var thumbUrls = [];   // 미리보기 objectURL (창 닫을 때 해제)
+function addBundleFiles(list) {
+  var added = 0; (list || []).forEach(function (f) { if (!f || !/^image\/|pdf$/i.test(f.type || '') && !/\.(jpe?g|png|webp|gif|pdf)$/i.test(f.name || '')) return; if (iFiles.some(function (x) { return x.name === f.name && x.size === f.size; })) return; iFiles.push(f); added++; });
+  renderThumbs(); return added;
+}
+function renderThumbs() {
+  var box = document.getElementById('iThumbs'); if (!box) return;
+  thumbUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); thumbUrls = [];
+  var h = '', rows = Array.prototype.slice.call(document.querySelectorAll('#itemsBody tr'));
+  var total = 0, kb = function (n) { return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; };
+  var cell = function (f, cap, cls, xBtn) { var isImg = /^image\//.test(f.type || ''); var u = isImg ? URL.createObjectURL(f) : ''; if (u) thumbUrls.push(u); total += f.size || 0;
+    return '<div class="th ' + cls + '" title="' + esc(f.name) + ' · ' + kb(f.size || 0) + (isImg && f.size > 600 * 1024 ? ' (올릴 때 줄임)' : '') + '">' + (isImg ? '<img class="im" src="' + u + '" alt="">' : '<div class="pdf">📄</div>') + '<span class="cap">' + esc(cap) + ' <i style="font-style:normal;color:#94a3b8">' + kb(f.size || 0) + '</i></span>' + (xBtn || '') + '</div>'; };
+  rows.forEach(function (tr, i) { var f = rowFiles[tr.getAttribute('data-k')]; if (f) h += cell(f, '영수증 ' + (i + 1) + '행', 'row', ''); });
+  iFiles.forEach(function (f, i) { h += cell(f, f.name, '', '<button type="button" class="x" title="빼기" onclick="rmBundle(' + i + ')">✕</button>'); });
+  if (h) h += '<div style="flex-basis:100%;font-size:11.5px;color:#64748b">첨부 합계 ' + kb(total) + ' · 사진은 올릴 때 긴 변 1,600px·JPEG 로 줄여 저장돼요(1장 5MB 까지)</div>';
+  box.innerHTML = h; document.getElementById('iAttList').innerHTML = iFiles.length ? '<span>' + iFiles.length + '개 첨부</span>' : '';
+}
+function rmBundle(i) { iFiles.splice(i, 1); renderThumbs(); }
+var pasteSeq = 0;
+document.getElementById('iMemo').addEventListener('paste', function (e) {   // 캡처·사진 붙여넣기 → 묶음 첨부
+  var items = (e.clipboardData && e.clipboardData.items) || [], files = [];
+  for (var i = 0; i < items.length; i++) { if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { var f = items[i].getAsFile(); if (f) files.push(new File([f], '붙여넣기_' + (++pasteSeq) + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f.type })); } }
+  if (files.length) { e.preventDefault(); var n = addBundleFiles(files); if (n) showToast('이미지 ' + n + '장을 첨부했어요 — 아래 미리보기에서 확인'); }
+});
+(function () {   // 끌어다 놓기 (지출결의·구매신청 창 어디든)
+  var box = document.getElementById('moBox'), on = function () { return (formKind === 'expense' || formKind === 'purchase') && document.getElementById('mo').classList.contains('show'); };
+  ['dragenter', 'dragover'].forEach(function (ev) { box.addEventListener(ev, function (e) { if (!on()) return; e.preventDefault(); box.classList.add('dropping'); }); });
+  box.addEventListener('dragleave', function (e) { if (e.target === box) box.classList.remove('dropping'); });
+  box.addEventListener('drop', function (e) { if (!on()) return; e.preventDefault(); box.classList.remove('dropping'); var n = addBundleFiles(Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || [])); if (n) showToast('파일 ' + n + '개를 첨부했어요'); else showToast('사진·PDF 만 첨부할 수 있어요', 'error'); });
+})();
 
 // ── 품목 행 ──
 var rowSeq = 0;
@@ -544,8 +588,8 @@ function addItemRow(it) {
   a.addEventListener('input', sumItems); a.addEventListener('blur', function () { if (a.value) a.value = won(String(a.value).replace(/,/g, '')); sumItems(); });
   if (!isP) tr.querySelector('.d').addEventListener('datechange', sumItems);
 }
-function delRow(btn) { var tr = btn.closest('tr'); var k = tr.getAttribute('data-k'); delete rowFiles[k]; tr.remove(); if (!document.querySelectorAll('#itemsBody tr').length) addItemRow(); sumItems(); }
-function rowFile(k, inp) { var f = inp.files && inp.files[0]; rowFiles[k] = f || null; var l = document.getElementById('rcl' + k); l.textContent = f ? '✓ ' + (f.name.length > 14 ? f.name.slice(0, 12) + '…' : f.name) : '📷 사진'; l.classList.toggle('has', !!f); }
+function delRow(btn) { var tr = btn.closest('tr'); var k = tr.getAttribute('data-k'); delete rowFiles[k]; tr.remove(); if (!document.querySelectorAll('#itemsBody tr').length) addItemRow(); sumItems(); renderThumbs(); }
+function rowFile(k, inp) { var f = inp.files && inp.files[0]; rowFiles[k] = f || null; var l = document.getElementById('rcl' + k); l.textContent = f ? '✓ ' + (f.name.length > 14 ? f.name.slice(0, 12) + '…' : f.name) : '📷 사진'; l.classList.toggle('has', !!f); renderThumbs(); }
 function numv(el) { return Number(String(el.value).replace(/,/g, '')) || 0; }
 function sumItems() {
   var s = 0, old = 0, t = today();
@@ -583,7 +627,8 @@ function shrinkImage(file) {
     var img = new Image(), url = URL.createObjectURL(file);
     img.onload = function () {
       var w = img.naturalWidth, h = img.naturalHeight, m = 1600, sc = Math.min(1, m / Math.max(w, h));
-      if (sc === 1 && file.size <= MAX_FILE) { URL.revokeObjectURL(url); return resolve(file); }
+      var bigPng = /png|webp|bmp/i.test(file.type) && file.size > 600 * 1024;   // 2026-12-24 #10: 캡처 붙여넣기(PNG) 는 크면 JPEG 로 — 용량 1/5~1/10
+      if (sc === 1 && file.size <= MAX_FILE && !bigPng) { URL.revokeObjectURL(url); return resolve(file); }
       var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       c.toBlob(function (b) { resolve(b ? new File([b], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.85);
@@ -710,6 +755,7 @@ async function openDetail(id) {
   }
   if (q.memo && (!l || q.memo !== l.reason)) h += '<dl class="dl"><dt>메모</dt><dd>' + esc(q.memo) + '</dd></dl>';
   var atts = Array.isArray(q.attachments) ? q.attachments : [];
+  h += imageGridHtml(its, atts);   // 2026-12-24 #10: 본문 아래 이미지 바로 보기
   if (atts.length) h += '<div class="att" style="margin-bottom:12px"><span class="sm">첨부 </span>' + atts.map(function (a) { return '<a href="#" data-p="' + esc(a.path) + '" onclick="return openFile(this)">📎 ' + esc(a.name || a.path) + '</a>'; }).join('') + '</div>';
   var as = apprMap[q.id] || [];
   if (q.line_note) h += '<div class="sm" style="color:#92400e;margin:-4px 0 8px">⚠ 기본 양식과 다름 — ' + esc(q.line_note) + '</div>';   // 2026-12-22 자유 결재선
@@ -721,12 +767,33 @@ async function openDetail(id) {
   var ccs = ccMap[q.id] || [];
   if (ccs.length) h += '<div class="sm" style="margin:-6px 0 10px">참조: ' + ccs.map(function (c) { return esc(c.name) + (c.auto ? ' <span class="faint">(자동)</span>' : ''); }).join(', ') + '</div>';
   h += '<div class="faint">신청 ' + esc(String(q.created_at).slice(0, 16).replace('T', ' ')) + (q.source === 'field' ? ' · 현장 프로그램' : '') + (q.parent_id ? ' · 재상신' : '') + (q.cancel_reason ? ' · ' + esc(q.cancel_reason) : '') + '</div>';
-  document.getElementById('dBody').innerHTML = h;
+  document.getElementById('dBody').innerHTML = h; loadDetailThumbs();
   var acts = document.getElementById('dActs'); acts.innerHTML = '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';
   var ah = actHtml(q); if (ah.indexOf('<button') === 0) acts.insertAdjacentHTML('afterbegin', ah.replace('class="btn-secondary mini"', 'type="button"').replace('event.stopPropagation();', ''));
   document.getElementById('dmo').classList.add('show');
 }
 function closeDetail() { document.getElementById('dmo').classList.remove('show'); }
+// 2026-12-24 #10: 상세 본문 아래 이미지 그리드 — 행 영수증(초록 테두리) + 묶음 첨부 중 이미지, 누르면 원본(서명 URL 10분). PDF 는 📄 로 표시
+var signedCache = {};
+function isImgPath(p) { return /\.(jpe?g|png|webp|gif)$/i.test(String(p || '')); }
+function imageGridHtml(its, atts) {
+  var list = [];
+  (its || []).forEach(function (it) { if (it.receipt_path) list.push({ p: it.receipt_path, cap: '영수증 ' + it.line_no + '행', cls: 'row' }); });
+  (atts || []).forEach(function (a) { if (a && a.path) list.push({ p: a.path, cap: a.name || a.path, cls: '' }); });
+  list = list.filter(function (f) { return isImgPath(f.p); });   // 이미지만 — PDF·기타는 아래 '첨부' 링크로
+  if (!list.length) return '';
+  return '<div class="sm" style="margin-bottom:4px">이미지 <span class="faint">(누르면 원본 · PDF 등은 아래 첨부 링크)</span></div><div class="thumbs big" id="dThumbs">' + list.map(function (f) {
+    return '<a class="th ' + f.cls + '" href="#" data-p="' + esc(f.p) + '" title="' + esc(f.cap) + '" onclick="return openFile(this)"><span class="im" style="display:flex;align-items:center;justify-content:center;color:#94a3b8">불러오는 중…</span><span class="cap">' + esc(f.cap) + '</span></a>'; }).join('') + '</div>';
+}
+async function loadDetailThumbs() {
+  var as = Array.prototype.slice.call(document.querySelectorAll('#dThumbs a[data-p]'));
+  for (var i = 0; i < as.length; i++) {
+    var p = as[i].getAttribute('data-p'); if (!isImgPath(p)) continue;
+    if (!signedCache[p]) { var r = await db.storage.from('requests').createSignedUrl(p, 1800); signedCache[p] = (r.data && r.data.signedUrl) || ''; }
+    if (!as[i].isConnected) return;
+    var im = as[i].querySelector('.im'); if (im && signedCache[p]) { var img = document.createElement('img'); img.className = 'im'; img.alt = ''; img.src = signedCache[p]; im.replaceWith(img); }
+  }
+}
 async function openFile(a) {
   var r = await db.storage.from('requests').createSignedUrl(a.getAttribute('data-p'), 600);
   if (r.error || !r.data) { showToast('파일을 열 수 없어요: ' + (r.error ? r.error.message : ''), 'error'); return false; }

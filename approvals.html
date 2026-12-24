@@ -76,6 +76,13 @@
 .steps .s { display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid #f1f5f9; font-size:13px; }
 .steps .s:last-child { border-bottom:none; } .steps .s .memo { font-size:12px; color:#64748b; }
 .att a { display:inline-block; margin:0 8px 6px 0; font-size:12.5px; color:var(--c-navy); }
+/* 2026-12-24 #10: 상세 본문 아래 이미지 바로 보기 (my_requests.html 과 같은 모양) */
+.thumbs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; }
+.thumbs .th { position:relative; width:150px; border:1px solid var(--c-line); border-radius:10px; background:#f8fafc; overflow:hidden; font-size:11px; color:#64748b; text-align:center; cursor:zoom-in; text-decoration:none; }
+.thumbs .th .im { display:block; width:100%; height:150px; object-fit:cover; background:#fff; }
+.thumbs .th .pdf { display:flex; align-items:center; justify-content:center; height:150px; font-size:22px; }
+.thumbs .th .cap { display:block; padding:3px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-top:1px solid #eef2f7; background:#fff; }
+.thumbs .th.row { border-color:#bbf7d0; } .thumbs .th.row .cap { color:#15803d; font-weight:700; }
 .summary { background:#f8fafc; border:1px solid var(--c-line); border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:12px; line-height:1.7; }
 @media(max-width:768px){ .mo-box { padding:16px; } .ap-card { grid-template-columns:1fr; } .ap-act { flex-direction:row; } }
 .mini { height:30px; padding:0 10px; border:1px solid var(--c-line); border-radius:7px; background:#fff; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; color:#334155; }
@@ -355,6 +362,7 @@ function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼
     h += '<tr><td colspan="4" style="text-align:right;font-weight:700">합계</td><td style="text-align:right;font-weight:700">' + won(q.amount) + '</td><td colspan="3"></td></tr></tbody></table>';
   }
   var atts = Array.isArray(q.attachments) ? q.attachments : [];
+  h += imageGridHtml(its, atts);   // 2026-12-24 #10: 본문 아래 이미지 바로 보기
   if (atts.length) h += '<div class="att" style="margin-bottom:12px"><span class="sm">첨부 </span>' + atts.map(function (a) { return '<a href="#" data-p="' + esc(a.path) + '" onclick="return openFile(this)">📎 ' + esc(a.name || a.path) + '</a>'; }).join('') + '</div>';
   var as = apprMap[id] || [];
   if (q.line_note) h += '<div class="sm" style="color:#92400e;margin:-4px 0 8px">⚠ 신청자가 결재선을 바꿨어요 — ' + esc(q.line_note) + '</div>';   // 2026-12-22
@@ -367,7 +375,7 @@ function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼
   var mine = myAppr.filter(function (a) { return a.target_id === id && a.status === '대기' && q.status === '대기' && a.step === q.current_step; })[0];
   // 2026-12-21 대표님: 승인/반려 사유를 이 창에서 바로 적고, 누르면 바로 처리·닫힘 (별도 확인 창 없음)
   if (mine) h += '<div class="fg" style="margin-top:14px"><label>메모 · 반려 사유 <span class="faint">(신청자에게 보입니다 · 반려는 사유 필수)</span></label><textarea id="dMemo" placeholder="승인은 비워도 돼요 · 반려 예: 생산 일정 겹침 — 날짜 조정 후 재상신"></textarea></div>';
-  document.getElementById('dBody').innerHTML = h;
+  document.getElementById('dBody').innerHTML = h; loadDetailThumbs();
   document.getElementById('dActs').innerHTML = (mine ? '<button type="button" class="go" id="dGo" onclick="decideInline(' + mine.id + ',\'확인\')">승인 <span class="key">F8</span></button><button type="button" id="dRej" style="color:#b91c1c;border-color:#fecaca" onclick="decideInline(' + mine.id + ',\'반려\')">반려</button>' : '') + '<button type="button" onclick="closeDetail()">닫기 <span class="key">Esc</span></button>';
   document.getElementById('dmo').classList.add('show');
   if (mine) setTimeout(function () { var t = document.getElementById('dMemo'); if (t) { if (want === '반려') { t.placeholder = '반려 사유를 적고 [반려]를 누르세요 (신청자에게 보입니다)'; t.style.borderColor = '#fca5a5'; } t.focus(); } }, 50);
@@ -386,6 +394,26 @@ async function decideInline(apprId, decision) {
   await load();
 }
 function closeDetail() { if (submitting) return; document.getElementById('dmo').classList.remove('show'); }
+// 2026-12-24 #10: 상세 본문 아래 이미지 그리드 — 행 영수증(초록 테두리) + 첨부 중 이미지, 누르면 원본(서명 URL). PDF 는 📄
+function isImgPath(p) { return /\.(jpe?g|png|webp|gif)$/i.test(String(p || '')); }
+function imageGridHtml(its, atts) {
+  var list = [];
+  (its || []).forEach(function (it) { if (it.receipt_path) list.push({ p: it.receipt_path, cap: '영수증 ' + it.line_no + '행', cls: 'row' }); });
+  (atts || []).forEach(function (a) { if (a && a.path) list.push({ p: a.path, cap: a.name || a.path, cls: '' }); });
+  list = list.filter(function (f) { return isImgPath(f.p); });   // 이미지만 — PDF·기타는 아래 '첨부' 링크로
+  if (!list.length) return '';
+  return '<div class="sm" style="margin-bottom:4px">이미지 <span class="faint">(누르면 원본 · PDF 등은 아래 첨부 링크)</span></div><div class="thumbs" id="dThumbs">' + list.map(function (f) {
+    return '<a class="th ' + f.cls + '" href="#" data-p="' + esc(f.p) + '" title="' + esc(f.cap) + '" onclick="return openFile(this)"><span class="im" style="display:flex;align-items:center;justify-content:center;color:#94a3b8">불러오는 중…</span><span class="cap">' + esc(f.cap) + '</span></a>'; }).join('') + '</div>';
+}
+async function loadDetailThumbs() {
+  var as = Array.prototype.slice.call(document.querySelectorAll('#dThumbs a[data-p]'));
+  for (var i = 0; i < as.length; i++) {
+    var p = as[i].getAttribute('data-p'); if (!isImgPath(p)) continue;
+    if (!thumbs[p]) { var r = await db.storage.from('requests').createSignedUrl(p, 1800); thumbs[p] = (r.data && r.data.signedUrl) || ''; }
+    if (!as[i].isConnected) return;
+    var im = as[i].querySelector('.im'); if (im && thumbs[p]) { var img = document.createElement('img'); img.className = 'im'; img.alt = ''; img.src = thumbs[p]; im.replaceWith(img); }
+  }
+}
 
 // ── 키보드: 확인 창 F8 = 승인/반려 확정, Esc = 닫기 · 상세 창 F8 = 승인 창 · 목록에서 F8 = 고른(또는 첫) 카드 승인 창 ──
 document.addEventListener('keydown', function (e) {
