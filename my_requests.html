@@ -59,6 +59,8 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 .calc b { color:var(--c-navy); }
 .warn { background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:12px; }
 .hint { font-size:11.5px; color:#94a3b8; margin-top:4px; line-height:1.6; }
+/* 생산보고서 재상신 (#8): 원 상신의 집계 스냅샷 */
+.rsnap { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; } .rsnap div { border:1px solid var(--c-line); border-radius:10px; padding:6px 12px; font-size:12px; color:#64748b; min-width:90px; } .rsnap b { display:block; font-size:16px; color:var(--c-navy); }
 /* 날짜 칸: 숫자 8자리 → 자동으로 연도-월-일 (연도 4자리에서 바로 월로) · 📅 로 달력 */
 .datef { display:flex; align-items:center; gap:6px; position:relative; }
 .datef input[type=text] { height:42px; padding:0 10px; border:1px solid #cbd5e1; border-radius:9px; font-size:14px; font-family:inherit; width:100%; min-width:120px; letter-spacing:.02em; }
@@ -223,6 +225,13 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
       <div class="fg"><label>메모 (선택)</label><textarea id="cMemo" placeholder="예: 영문 필요 · 12/20 까지"></textarea></div>
     </div>
 
+    <!-- 생산보고서 재상신 (#8 2026-12-24): 취소·반려된 보고를 원 집계 스냅샷 그대로 다시 올림 -->
+    <div id="fReport" style="display:none">
+      <div class="fg"><label>제목 *</label><input type="text" id="rTitle" maxlength="120"></div>
+      <div class="sm" id="rMeta" style="margin-bottom:6px"></div>
+      <div class="rsnap" id="rSnap"></div>
+      <div class="fg"><label>메모 (선택)</label><textarea id="rMemo" placeholder="예: 결재선 수정 후 재상신"></textarea></div>
+    </div>
     <div class="hint" id="moHint"></div>
     <div class="mo-act">
       <div class="faint" id="moLine"></div>
@@ -247,6 +256,7 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 <script src="appr_line.js?v=20261222a"></script><!-- 자유 결재선 칸 -->
 <script>
 var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' , report: '보고' };
+var reportPre = null;   // #8: 재상신할 생산보고서 스냅샷(requests.report) — 보고는 생산보고서 화면에서만 새로 상신하고, 여기서는 재상신만
 var CERT_TYPES = ['재직증명서','경력증명서'], CERT_USES = ['은행','관공서','기타'], CERT_RECV = ['PDF','종이'];
 var certType = '재직증명서', certUse = '은행', certRecv = 'PDF';
 function segHtml(id, list, cur, fn) { return list.map(function (x) { return '<button type="button" class="' + (x === cur ? 'on' : '') + '" onclick="' + fn + '(\'' + x + '\')">' + x + '</button>'; }).join(''); }
@@ -378,6 +388,7 @@ function periodHtml(q) {
   var its = itemMap[q.id] || [];
   if (q.kind === 'purchase') return '예상 ' + won(q.amount) + '원' + (its.length > 1 ? ' · ' + its.length + '행' : '');
   if (q.kind === 'expense') return won(q.amount) + '원 · ' + its.length + '행';
+  if (q.kind === 'report' && q.report) return esc(md(q.report.from || '')) + (q.report.to && q.report.to !== q.report.from ? ' ~ ' + esc(md(q.report.to)) : '') + ' · ' + esc(q.report.proc || '');   // #8
   return '';
 }
 function actHtml(q) {
@@ -421,8 +432,9 @@ async function openForm(kind, prefill) {
   document.getElementById('fLeave').style.display = kind === 'leave' ? '' : 'none';
   document.getElementById('fItems').style.display = (kind === 'expense' || kind === 'purchase') ? '' : 'none';
   document.getElementById('fCert').style.display = kind === 'certificate' ? '' : 'none';
+  document.getElementById('fReport').style.display = kind === 'report' ? '' : 'none';
   document.getElementById('moBox').classList.toggle('wide', kind === 'expense' || kind === 'purchase');
-  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청' }[kind] + (parentId ? ' (재상신)' : '');
+  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청', report: '생산보고서 보고' }[kind] + (parentId ? ' (재상신)' : '');
   document.getElementById('moSub').innerHTML = '신청자 <b>' + esc(me.name) + '</b> (' + esc(me.emp_code) + ' · ' + esc(me.department || me.process || '-') + ')';
   document.getElementById('lAttList').innerHTML = ''; document.getElementById('iAttList').innerHTML = ''; document.getElementById('lAtt').value = ''; document.getElementById('iAtt').value = '';
   if (kind === 'leave') {
@@ -436,6 +448,15 @@ async function openForm(kind, prefill) {
     setCertType(prefill && prefill.title && CERT_TYPES.indexOf(prefill.title) !== -1 ? prefill.title : '재직증명서'); setCertUse('은행'); setCertRecv('PDF');
     document.getElementById('cUseTxt').value = ''; document.getElementById('cCopies').value = '1'; document.getElementById('cMemo').value = '';
     document.getElementById('moHint').textContent = '경영지원팀장 → 대표이사 결재 뒤 경영지원에서 발급합니다 (급여명세서는 2차)';
+  } else if (kind === 'report') {   // #8: 재상신 전용 — 원 보고의 스냅샷(기간·공정·집계·링크)을 그대로
+    reportPre = prefill && prefill.report ? Object.assign({}, prefill.report) : null;
+    if (!reportPre) { showToast('원 보고서 집계가 없어 재상신할 수 없어요 — 데이터 › 생산보고서에서 [결재 상신]으로 올려 주세요', 'error'); formKind = null; return; }
+    document.getElementById('rTitle').value = prefill.title || '';
+    document.getElementById('rMeta').innerHTML = '기간 <b>' + esc((reportPre.from || '') + (reportPre.to && reportPre.to !== reportPre.from ? ' ~ ' + reportPre.to : '')) + '</b> · 공정 <b>' + esc(reportPre.proc || '') + '</b>' + (reportPre.logs != null ? ' · 일지 ' + esc(reportPre.logs) + '건' : '') + (reportPre.link ? ' · <a href="' + esc(reportPre.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a>' : '');
+    var cards = Array.isArray(reportPre.cards) && reportPre.cards.length ? reportPre.cards.slice(0, 5) : [{ l: '생산', n: reportPre.prod != null ? reportPre.prod : '-' }, { l: '불량', n: reportPre.defect != null ? reportPre.defect : '-' }];
+    document.getElementById('rSnap').innerHTML = cards.map(function (c) { return '<div><b>' + esc(c.n) + '</b>' + esc(c.l) + '</div>'; }).join('');
+    document.getElementById('rMemo').value = prefill.memo || '';
+    document.getElementById('moHint').textContent = '집계는 원 보고를 상신했을 때의 스냅샷 그대로예요 · 최신 집계로 올리려면 데이터 › 생산보고서에서 [📝 결재 상신] · 결재선·참조는 위 칸에서 고칠 수 있어요';
   } else {
     var isP = kind === 'purchase';
     document.getElementById('payWrap').style.display = isP ? 'none' : '';
@@ -455,9 +476,9 @@ async function openForm(kind, prefill) {
   }
   document.getElementById('btnSubmit').disabled = false; document.getElementById('btnSubmit').innerHTML = '상신 <span class="key">F8</span>';
   document.getElementById('mo').classList.add('show');
-  setTimeout(function () { var f = document.querySelector(kind === 'leave' ? '#lStart' : '#itemsBody input'); if (f) f.focus(); }, 50);
+  setTimeout(function () { var f = document.querySelector(kind === 'leave' ? '#lStart' : kind === 'report' ? '#rTitle' : '#itemsBody input'); if (f) f.focus(); }, 50);
   // 결재선·참조 (2026-12-22 자유 결재선): 기본 양식을 채워 두고 자유롭게 — 재상신이면 이전 건의 줄·참조를 따라옴
-  if (HL) HL.destroy(); HL = HkhtLine.mount(document.getElementById('lineBox'), { db: db, me: me, kind: kind, prefill: prefill ? { line: prefill.line || [], cc: prefill.cc || [] } : null });
+  if (HL) HL.destroy(); HL = HkhtLine.mount(document.getElementById('lineBox'), { db: db, me: me, kind: kind, noAutoCc: kind === 'report', prefill: prefill ? { line: prefill.line || [], cc: prefill.cc || [] } : null });   // 보고는 자동 참조 없음(010b)
 }
 // 결재선·참조 칸은 appr_line.js(HkhtLine) — 2026-12-22 자유 결재선
 function closeMo() { if (submitting) return; document.getElementById('mo').classList.remove('show'); formKind = null; }
@@ -605,6 +626,10 @@ async function submitForm() {
       var copies = parseInt(document.getElementById('cCopies').value, 10); if (!(copies >= 1 && copies <= 20)) throw new Error('부수는 1~20 사이로 적어 주세요');
       var cm = document.getElementById('cMemo').value.trim();
       payload.title = certType; payload.memo = '용도 ' + (certUse === '기타' ? useTxt : certUse) + ' · ' + copies + '부 · ' + certRecv + (cm ? ' · ' + cm : '');
+    } else if (kind === 'report') {   // #8: 원 보고의 스냅샷으로 재상신 (서버 submit_request kind=report 는 requests.report 에 그대로 저장)
+      if (!reportPre) throw new Error('원 보고서 집계가 없어 재상신할 수 없어요');
+      var rt = document.getElementById('rTitle').value.trim(); if (!rt) throw new Error('제목을 적어 주세요');
+      payload.title = rt; payload.memo = document.getElementById('rMemo').value.trim() || null; payload.report = reportPre;
     } else {
       var items = readItems(); var memo = document.getElementById('iMemo').value.trim();
       if (kind === 'purchase' && !memo) throw new Error('용도·사유를 적어 주세요');
@@ -625,7 +650,7 @@ async function submitForm() {
   submitting = true; var btn = document.getElementById('btnSubmit'); btn.disabled = true; btn.textContent = '올리는 중…';
   try {
     if (kind === 'leave') payload.attachments = await uploadFiles(lFiles, 'a');
-    else if (kind === 'certificate') payload.attachments = [];
+    else if (kind === 'certificate' || kind === 'report') payload.attachments = [];
     else {
       payload.attachments = await uploadFiles(iFiles, 'a');
       for (var i = 0; i < payload.items.length; i++) { var f = rowFiles[payload.items[i]._k]; if (f) { var up = await uploadFiles([f], 'r' + (i + 1)); payload.items[i].receipt_path = up[0].path; } delete payload.items[i]._k; }
@@ -662,6 +687,7 @@ function resubmit(id) {
   });
   pre.cc = (ccMap[q.id] || []).filter(function (c) { return !c.auto; }).map(function (c) { return { emp_code: c.emp_code, name: c.name, org: '' }; });
   if (q.kind === 'leave') pre.leave = leaveMap[q.id] || null;
+  else if (q.kind === 'report') pre.report = q.report || null;   // #8
   else pre.items = (itemMap[q.id] || []).map(function (it) { return Object.assign({}, it); });
   closeDetail(); openForm(q.kind, pre);
 }
@@ -677,6 +703,10 @@ async function openDetail(id) {
     h += '<table class="items"><thead><tr><th>#</th><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>' + (q.kind === 'purchase' ? '필요일' : '지출일 · 계정') + '</th><th>거래처</th><th>영수증</th></tr></thead><tbody>';
     its.forEach(function (it) { h += '<tr><td>' + it.line_no + '</td><td>' + esc(it.item) + (it.spec ? ' <span class="faint">' + esc(it.spec) + '</span>' : '') + '</td><td>' + esc(it.qty) + '</td><td style="text-align:right">' + won(it.unit_price) + '</td><td style="text-align:right">' + won(it.amount) + '</td><td>' + esc(q.kind === 'purchase' ? (it.need_date || '') : ((it.receipt_date || '') + (it.account_code ? ' · ' + it.account_code + ' ' + (it.account_name || '') : ''))) + '</td><td>' + esc(it.vendor || '') + '</td><td>' + (it.receipt_path ? '<a href="#" data-p="' + esc(it.receipt_path) + '" onclick="return openFile(this)">보기</a>' : '') + '</td></tr>'; });
     h += '<tr><td colspan="4" style="text-align:right;font-weight:700">합계</td><td style="text-align:right;font-weight:700">' + won(q.amount) + '</td><td colspan="3">' + (q.pay_method ? '결제 ' + esc(q.pay_method) : '') + '</td></tr></tbody></table>';
+  }
+  if (q.kind === 'report' && q.report) {   // #8 생산보고서 스냅샷
+    var rp = q.report, rc = Array.isArray(rp.cards) && rp.cards.length ? rp.cards.slice(0, 5) : [{ l: '생산', n: rp.prod != null ? rp.prod : '-' }, { l: '불량', n: rp.defect != null ? rp.defect : '-' }];
+    h += '<dl class="dl"><dt>기간 · 공정</dt><dd>' + esc((rp.from || '') + (rp.to && rp.to !== rp.from ? ' ~ ' + rp.to : '') + ' · ' + (rp.proc || '')) + (rp.logs != null ? ' · 일지 ' + esc(rp.logs) + '건' : '') + '</dd><dt>집계</dt><dd>' + rc.map(function (c) { return esc(c.l) + ' <b>' + esc(c.n) + '</b>'; }).join(' · ') + '</dd>' + (rp.link ? '<dt>보고서</dt><dd><a href="' + esc(rp.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a></dd>' : '') + '</dl>';
   }
   if (q.memo && (!l || q.memo !== l.reason)) h += '<dl class="dl"><dt>메모</dt><dd>' + esc(q.memo) + '</dd></dl>';
   var atts = Array.isArray(q.attachments) ? q.attachments : [];
