@@ -637,12 +637,17 @@ function shrinkImage(file) {
     img.src = url;
   });
 }
+function safeKeyName(name) {   // Storage 키 허용 문자(영문·숫자·._-)만 남김 — 한글은 '_' 로, 이름이 비면 'file'. 원래 이름은 attachments.name 에 그대로 저장
+  var n = String(name || ''), m = n.match(/\.([A-Za-z0-9]{1,5})$/), ext = m ? m[1].toLowerCase() : '', stem = m ? n.slice(0, -m[0].length) : n;
+  stem = stem.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(-40) || 'file';
+  return stem + (ext ? '.' + ext : '');
+}
 async function uploadFiles(files, tag) {
   var out = [], stamp = new Date(); var base = me.emp_code + '/' + stamp.getFullYear() + pad(stamp.getMonth() + 1) + pad(stamp.getDate()) + '_' + pad(stamp.getHours()) + pad(stamp.getMinutes()) + pad(stamp.getSeconds());
   for (var i = 0; i < files.length; i++) {
     var f = await shrinkImage(files[i]);
     if (f.size > MAX_FILE) throw new Error('첨부 "' + files[i].name + '" 이(가) 5MB 를 넘어요');
-    var safe = f.name.replace(/[^\w.\-가-힣]/g, '_').slice(-60);
+    var safe = safeKeyName(f.name);   // 2026-12-28 #13: 한글 파일명(붙여넣기_1.jpg·캡처.PNG)은 Storage 키로 못 씀('Invalid key') → 경로는 ASCII 만
     var path = base + '_' + tag + (i + 1) + '_' + safe;
     var r = await db.storage.from('requests').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
     if (r.error) throw new Error('첨부 올리기 실패 (' + files[i].name + '): ' + r.error.message);
