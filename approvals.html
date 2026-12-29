@@ -140,7 +140,7 @@
 <div class="mo" id="rvmo" style="z-index:600">
   <div class="mo-box" style="width:1200px;max-width:98vw;height:92vh;padding:12px 14px;display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h3 id="rvTitle" style="font-size:15px">보고서</h3><a id="rvNew" href="#" target="_blank" rel="noopener" class="sm" style="color:#243bb2">새 창으로 ↗</a><span style="flex:1"></span><button type="button" class="mini" onclick="closeReportView()">닫기 <span class="key">Esc</span></button></div>
-    <iframe id="rvFrame" title="생산보고서" style="flex:1;border:1px solid #e2e8f0;border-radius:10px;background:#fff" src="about:blank"></iframe>
+    <iframe id="rvFrame" title="보고서" style="flex:1;border:1px solid #e2e8f0;border-radius:10px;background:#fff" src="about:blank"></iframe>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -255,7 +255,7 @@ function sameDayLeave(q, l) {   // 같은 기간에 휴가인 같은 부서/공�
 function reportLine(q) {   // 생산보고서 스냅샷 (requests.report)
   var r = q.report || {}; var n = function (v) { return (Number(v) || 0).toLocaleString('ko-KR'); };
   var cells = Array.isArray(r.cards) && r.cards.length ? r.cards.slice(0, 5).map(function (c) { return '<span>' + esc(c.l) + ' <b>' + esc(c.n) + '</b></span>'; }).join('') : '<span>생산 <b>' + n(r.prod) + '</b></span><span>불량 <b>' + n(r.defect) + '</b>' + (r.rate != null ? ' (' + esc(r.rate) + ')' : '') + '</span>';
-  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>일지 ' + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="#" data-rl="' + esc(r.link) + '" onclick="return openReportView(this)" style="color:#243bb2;font-weight:700">보고서 보기</a> <a href="' + esc(r.link) + '" target="_blank" rel="noopener" class="faint" title="새 창">↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
+  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>' + (r.type === 'inspection' ? '검사 ' : r.type === 'vehicle' ? '운행 ' : '일지 ') + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="#" data-rl="' + esc(r.link) + '" onclick="return openReportView(this)" style="color:#243bb2;font-weight:700">보고서 보기</a> <a href="' + esc(r.link) + '" target="_blank" rel="noopener" class="faint" title="새 창">↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
 }
 function cardHtml(q, a) {
   var l = leaveMap[q.id], its = itemMap[q.id] || [], body = '';

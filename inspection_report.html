@@ -56,10 +56,22 @@ table.rp td.left { text-align:left; }
   .main { margin:0 !important; padding:0 !important; }
   .paper { box-shadow:none; margin:0; max-width:100%; padding:10mm 12mm; }
   .sign-table { top:6mm; right:8mm; }
+  #rsBanner, #btnRs { display:none !important; }
   h2.sec { page-break-after:avoid; }
   table.rp { page-break-inside:auto; }
   tr { page-break-inside:avoid; }
 }
+/* 2026-12-29 공정검사 리포트 결재 상신 (문의 #14 → 사장님 12/29 '생산보고서와 동일 적용') — process_report.html 과 같은 틀 */
+.rs-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:900;padding:12px}.rs-ov.show{display:flex}
+.rs-box{background:#fff;border-radius:16px;width:720px;max-width:100%;max-height:92vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-size:13px;text-align:left}
+.rs-box h3{font-size:17px;font-weight:800;margin:0 0 4px;color:#0f172a}.rs-sub{font-size:12px;color:#64748b;margin-bottom:14px;line-height:1.5}
+.rs-fg{margin-bottom:12px}.rs-fg label{display:block;font-size:12px;color:#64748b;font-weight:600;margin-bottom:5px}.rs-fg input,.rs-fg textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:9px 10px;font-size:14px;font-family:inherit;box-sizing:border-box}
+.rs-snap{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px}.rs-snap div{border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center}.rs-snap b{display:block;font-size:17px}.rs-snap span{font-size:11px;color:#64748b}
+.rs-act{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap}.rs-act .r{display:flex;gap:8px}.rs-act button{height:40px;padding:0 16px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:700;font-family:inherit;font-size:13.5px;cursor:pointer}.rs-act .go{background:#243bb2;color:#fff;border-color:#243bb2}.rs-act button:disabled{opacity:.6}
+.rs-link{font-size:12px;color:#64748b;word-break:break-all}
+#rsBanner { max-width:900px; margin:0 auto 10px; }
+html.rs-embed #topnav, html.rs-embed .page-header, html.rs-embed .rp-controls, html.rs-embed #rsBanner, html.rs-embed #fbw-btn { display:none !important; } html.rs-embed body { padding-top:0 !important; background:#fff; } html.rs-embed .container { padding-top:8px; } html.rs-embed .paper { box-shadow:none; }
+@media(max-width:768px){ .rs-snap{grid-template-columns:repeat(2,1fr)} }
 </style>
 </head>
 <body>
@@ -74,6 +86,7 @@ table.rp td.left { text-align:left; }
         <div class="sub">기간별 공정 순회검사 자동 집계 · 설비별 현황 · 금형 관리 · 외관 불량 · 결재란 포함 인쇄</div>
       </div>
       <div class="header-actions">
+        <button id="btnRs" style="display:none;background:#243bb2;color:#fff;border-color:#243bb2" onclick="openReportSubmit()">📝 결재 상신</button><!-- 2026-12-29 공정검사 리포트 결재(품질관리팀·관리자, #14) -->
         <button onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
       </div>
     </div>
@@ -90,6 +103,7 @@ table.rp td.left { text-align:left; }
       <button class="btn-search" onclick="loadReport()">조회</button>
     </div>
 
+<div id="rsBanner" class="no-print" style="display:none"></div><!-- 2026-12-29 전자결재 확인 띠 -->
 <div class="paper" id="paper">
   <div class="rp-head"><h1>공정 순회검사 REPORT</h1></div>
   <div class="rp-meta">
@@ -368,14 +382,100 @@ async function loadReport(){
   };
   h = '<table class="rp" style="table-layout:fixed;max-width:420px"><tr><th>성형작업자</th><th>검사 건수</th></tr>' + mkRow(work) + '</table>';
   document.getElementById('secWorker').innerHTML = h;
+  afterReportLoaded(s, e, data);   // 2026-12-29 결재 상신 버튼·결재란 자동 표기 (#14)
 }
 
 document.addEventListener('DOMContentLoaded', async function(){
   myInfo = await checkAuth();            // 2026-10-28 포털 함수명으로 수정(checkPageAccess는 현장용이라 로그인 검사가 건너뛰어졌음)
   if (!myInfo) return;
   if (window.agReady) await window.agReady; // 세션 토큰 확보 후 조회
-  quick('today');
+  var qp = new URLSearchParams(location.search);   // 2026-12-29 결재·보고함 '보고서 보기' 링크(?from&to[&embed=1])로 열면 그 기간을 바로 조회
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qp.get('from') || '') && /^\d{4}-\d{2}-\d{2}$/.test(qp.get('to') || '')) { document.getElementById('sDate').value = qp.get('from'); document.getElementById('eDate').value = qp.get('to'); loadReport(); }
+  else quick('today');
 });
+(function(){ try { if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('rs-embed'); } catch (e) {} })();
+</script>
+<div class="rs-ov" id="rsModal">
+  <div class="rs-box">
+    <h3>공정검사 리포트 결재 상신</h3>
+    <div class="rs-sub">지금 화면의 집계(기간)를 그대로 올립니다 · 결재자는 결재·보고함에서 "보고"로 확인 · 최종 확인되면 이 리포트의 결재란에 이름·일시가 자동으로 찍힙니다</div>
+    <div class="rs-fg"><label>제목</label><input type="text" id="rsTitle"></div>
+    <div class="rs-fg"><label>집계 스냅샷 <span class="rs-link">(상신 시점 숫자 — 나중에 검사 기록이 바뀌어도 이 숫자가 남습니다)</span></label><div class="rs-snap" id="rsSnap"></div><div class="rs-link" id="rsLink"></div></div>
+    <div class="rs-fg"><label>메모 (선택)</label><textarea id="rsMemo" rows="2" placeholder="예: 3호기 금형 파손 1건 — 수정 완료, 외관 불량은 재질 변경 영향"></textarea></div>
+    <div id="rsLine"></div>
+    <div class="rs-act"><span class="rs-link" id="rsNote">반려되면 같은 기간으로 다시 상신할 수 있어요</span><span class="r"><button type="button" onclick="closeReportSubmit()">취소 <small>Esc</small></button><button type="button" class="go" id="rsGo" onclick="submitReport()">상신 <small>F8</small></button></span></div>
+  </div>
+</div>
+<script src="appr_line.js?v=20261224"></script>
+<script>
+/* ── 2026-12-29 공정검사 리포트 결재 상신 + 결재란 자동 표기 (문의 #14 → 사장님 12/29 '생산보고서와 동일 적용'; DB 013: submit_request report.type=inspection 품질관리팀·관리자 · hkht_report_approval) — process_report.html 2026-12-22 와 같은 틀 ── */
+var rsHL = null, rsBusy = false, rsCur = null, rsSeq = 0;   // rsCur = {key, from, to, rows} · rsSeq = 조회 순번(늦게 온 응답 무시)
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function rsDb(){ return agClient(); }
+function rsCanSubmit(){ return !!myInfo && (myInfo.user_type === 'super' || myInfo.user_type === 'admin' || String(myInfo.department || '').indexOf('품질') === 0); }
+function rsSnapshot(){   // 화면의 요약 카드를 그대로 스냅샷으로 — 결재함에는 앞 5장이 보이므로 총 검사·외관 불량·금형 3종을 앞에
+  var order = ['총 검사', '외관 불량', '금형 세척', '금형 수정/파손', '금형 교체', 'Press', 'Injection', '비가동', '변동점(전체)'];
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#paper .sum-card')).map(function (c) { var n = c.querySelector('.n'), l = c.querySelector('.l'); return { l: (l ? l.textContent : '').replace(/\s+/g, ' ').trim(), n: (n ? n.textContent : '').trim() }; }).filter(function (x) { return x.l; });
+  cards.sort(function (a, b) { var ia = order.indexOf(a.l), ib = order.indexOf(b.l); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+  var pick = function (lab) { var c = cards.filter(function (x) { return x.l === lab; })[0]; return c ? c.n : null; };
+  var toNum = function (v) { if (v == null) return null; var t = String(v).replace(/[^0-9.\-]/g, ''); return t === '' ? null : Number(t); };
+  return { cards: cards.slice(0, 8), prod: toNum(pick('총 검사')), defect: toNum(pick('외관 불량')), rate: null, logs: rsCur && rsCur.rows ? rsCur.rows.length : null };
+}
+function afterReportLoaded(s, e, rows){   // loadReport 끝에서 호출
+  rsCur = { key: 'inspection|' + s + '|' + e, from: s, to: e, rows: rows || [] };
+  var b = document.getElementById('btnRs'); if (b) b.style.display = rsCanSubmit() ? '' : 'none';
+  refreshReportApproval();
+}
+async function refreshReportApproval(){
+  var banner = document.getElementById('rsBanner'), tb = document.querySelector('.sign-table'); if (!rsCur || !tb) return;
+  tb.innerHTML = '<tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr>'; banner.style.display = 'none';
+  var rb0 = document.getElementById('btnRs'); if (rb0) { rb0.textContent = '📝 결재 상신'; rb0.disabled = false; }   // 기간이 바뀌면 버튼도 초기화
+  var seq = ++rsSeq;
+  var r = await rsDb().rpc('hkht_report_approval', { p_key: rsCur.key });
+  if (seq !== rsSeq) return;        // 그 사이 다른 기간으로 바뀜 → 늦게 온 응답은 버림
+  if (r.error || !r.data) return;   // 상신 건 없음 → 빈 결재란·버튼 활성
+  var a = r.data, steps = (a.steps || []).filter(function (x) { return x.status !== '건너뜀'; });
+  var cell = function (name, when) { return '<td style="padding:2px 4px;line-height:1.3"><b>' + esc(name) + '</b><br><span style="font-size:9px;color:#555">' + (when ? esc(when) : '&nbsp;') + '</span></td>'; };
+  var fmt = function (t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+  var ths = '<th style="width:58px">작성</th>' + steps.map(function (x, i) { return '<th style="width:58px">' + (i === steps.length - 1 ? '승인' : '검토') + '</th>'; }).join('');
+  var tds = cell(a.requester_name || '', fmt(a.created_at)) + steps.map(function (x) { return cell(x.approver_name + (x.deputy_of ? '(대결)' : ''), x.status === '확인' ? fmt(x.decided_at) : (x.status === '반려' ? '반려' : '대기')); }).join('');
+  tb.innerHTML = '<tr>' + ths + '</tr><tr>' + tds + '</tr>';
+  var done = a.status === '승인';
+  banner.style.display = ''; banner.style.cssText = 'display:flex;align-items:center;gap:10px;border-radius:10px;padding:9px 14px;font-size:12.5px;max-width:900px;margin:0 auto 10px;' + (done ? 'background:#ecfdf5;border:1px solid #86efac;color:#166534' : 'background:#eef2ff;border:1px solid #c7d2fe;color:#1e3a8a');
+  banner.innerHTML = '<span>' + (done ? '✓ 이 기간 공정검사 리포트는 전자결재 <b>' + esc(a.no) + '</b>로 <b>최종 확인</b>되었습니다 (' + fmt(a.updated_at) + ') — 결재란이 자동으로 채워졌어요' : '⏳ 전자결재 <b>' + esc(a.no) + '</b> 결재 진행 중 — ' + steps.filter(function (x) { return x.status === '확인'; }).length + '/' + steps.length + ' 확인') + '</span><a href="my_requests.html" style="margin-left:auto;color:#243bb2;font-weight:700">결재 내역 보기 ↗</a>';
+  var rb = document.getElementById('btnRs'); if (rb && !done && a.status === '대기') { rb.textContent = '📝 결재 진행 중 (' + a.no + ')'; rb.disabled = true; } else if (rb) { rb.textContent = done ? '📝 다시 상신' : '📝 결재 상신'; rb.disabled = false; }
+}
+function openReportSubmit(){
+  if (!rsCur) { alert('먼저 조회해 주세요.'); return; } if (!rsCanSubmit()) return;
+  var snap = rsSnapshot(); if (!snap.cards.length || !(snap.prod > 0)) { alert('검사 기록이 없는 기간이에요 — 조회 결과가 있어야 상신할 수 있어요.'); return; }
+  var d = new Date(rsCur.from + 'T00:00:00'), wd = ['일','월','화','수','목','금','토'][d.getDay()];
+  document.getElementById('rsTitle').value = (rsCur.from === rsCur.to ? (d.getMonth() + 1) + '/' + d.getDate() + ' (' + wd + ')' : rsCur.from + ' ~ ' + rsCur.to) + ' 공정검사 리포트';
+  document.getElementById('rsSnap').innerHTML = snap.cards.slice(0, 5).map(function (c) { return '<div><b>' + esc(c.n) + '</b><span>' + esc(c.l) + '</span></div>'; }).join('');
+  document.getElementById('rsLink').textContent = '리포트 열기 ↗ ' + rsLinkOf() + ' (결재자가 결재·보고함에서 같은 화면을 봅니다)' + (snap.logs != null ? ' · 검사 ' + snap.logs + '건' : '');
+  document.getElementById('rsMemo').value = '';
+  var lastCc = []; try { lastCc = JSON.parse(localStorage.getItem('hkht_insp_report_cc') || '[]'); } catch (e) {}   // 지난 상신의 참조를 미리 채움
+  if (rsHL) rsHL.destroy(); rsHL = HkhtLine.mount(document.getElementById('rsLine'), { db: rsDb(), me: myInfo, kind: 'report', noAutoCc: true, prefill: { line: [], cc: Array.isArray(lastCc) ? lastCc : [] } });
+  document.getElementById('rsModal').classList.add('show'); setTimeout(function(){ document.getElementById('rsTitle').focus(); }, 50);
+}
+function rsLinkOf(){ return 'inspection_report.html?from=' + rsCur.from + '&to=' + rsCur.to; }
+function closeReportSubmit(){ if (rsBusy) return; document.getElementById('rsModal').classList.remove('show'); }
+async function submitReport(){
+  if (rsBusy || !rsCur) return; var title = document.getElementById('rsTitle').value.trim(); if (!title) { alert('제목을 적어 주세요.'); return; }
+  if (!rsHL || !rsHL.loaded()) { alert('결재선을 아직 불러오는 중이에요.'); return; } if (!rsHL.line().length) { alert('결재자가 없어요 — [기본 양식으로]를 누르거나 단계를 추가해 주세요.'); return; }
+  var snap = rsSnapshot(), lp = rsHL.getPayload();
+  var payload = { source: 'portal', title: title, memo: document.getElementById('rsMemo').value.trim() || null, line: lp.line, cc: lp.cc,
+    report: { type: 'inspection', key: rsCur.key, proc: '공정검사', from: rsCur.from, to: rsCur.to, prod: snap.prod, defect: snap.defect, rate: null, logs: snap.logs, cards: snap.cards, link: rsLinkOf() } };
+  rsBusy = true; var g = document.getElementById('rsGo'); g.disabled = true; g.textContent = '상신 중…';
+  var r = await rsDb().rpc('submit_request', { p_kind: 'report', p_payload: payload });
+  rsBusy = false; g.disabled = false; g.innerHTML = '상신 <small>F8</small>';
+  if (r.error) { alert('상신 실패: ' + r.error.message); return; }
+  document.getElementById('rsModal').classList.remove('show');
+  try { localStorage.setItem('hkht_insp_report_cc', JSON.stringify(rsHL.cc())); } catch (e) {}
+  var res = r.data || {}; alert((res.no || '') + ' 상신 완료 — 결재선 ' + (res.steps || 0) + '단계' + (res.line_note ? ' (기본 양식과 다름: ' + res.line_note + ')' : ''));
+  refreshReportApproval();
+}
+document.addEventListener('keydown', function (e) { if (!document.getElementById('rsModal').classList.contains('show')) return; if (e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); submitReport(); } else if (e.key === 'Escape' && !e.target.closest('.hl .pop')) { e.preventDefault(); closeReportSubmit(); } });
+document.getElementById('rsModal').addEventListener('click', function (e) { if (e.target === this) closeReportSubmit(); });
 </script>
 <script src="topnav.js?v=20261223a"></script>
 </body>

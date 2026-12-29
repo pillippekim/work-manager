@@ -460,7 +460,7 @@ async function openForm(kind, prefill) {
   document.getElementById('fCert').style.display = kind === 'certificate' ? '' : 'none';
   document.getElementById('fReport').style.display = kind === 'report' ? '' : 'none';
   document.getElementById('moBox').classList.toggle('wide', kind === 'expense' || kind === 'purchase');
-  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청', report: '생산보고서 보고' }[kind] + (parentId ? ' (재상신)' : '');
+  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청', report: (prefill && prefill.report && prefill.report.type === 'inspection' ? '공정검사 리포트 보고' : prefill && prefill.report && prefill.report.type === 'vehicle' ? '차량 운행기록부 보고' : '생산보고서 보고') }[kind] + (parentId ? ' (재상신)' : '');
   document.getElementById('moSub').innerHTML = '신청자 <b>' + esc(me.name) + '</b> (' + esc(me.emp_code) + ' · ' + esc(me.department || me.process || '-') + ')';
   document.getElementById('lAttList').innerHTML = ''; document.getElementById('iAttList').innerHTML = ''; document.getElementById('lAtt').value = ''; document.getElementById('iAtt').value = ''; renderThumbs();
   if (kind === 'leave') {
@@ -476,13 +476,14 @@ async function openForm(kind, prefill) {
     document.getElementById('moHint').textContent = '경영지원팀장 → 대표이사 결재 뒤 경영지원에서 발급합니다 (급여명세서는 2차)';
   } else if (kind === 'report') {   // #8: 재상신 전용 — 원 보고의 스냅샷(기간·공정·집계·링크)을 그대로
     reportPre = prefill && prefill.report ? Object.assign({}, prefill.report) : null;
-    if (!reportPre) { showToast('원 보고서 집계가 없어 재상신할 수 없어요 — 데이터 › 생산보고서에서 [결재 상신]으로 올려 주세요', 'error'); formKind = null; return; }
+    if (!reportPre) { showToast('원 보고서 집계가 없어 재상신할 수 없어요 — 보고서 화면(생산보고서·공정검사 리포트·차량 운행일지)에서 [결재 상신]으로 올려 주세요', 'error'); formKind = null; return; }
     document.getElementById('rTitle').value = prefill.title || '';
-    document.getElementById('rMeta').innerHTML = '기간 <b>' + esc((reportPre.from || '') + (reportPre.to && reportPre.to !== reportPre.from ? ' ~ ' + reportPre.to : '')) + '</b> · 공정 <b>' + esc(reportPre.proc || '') + '</b>' + (reportPre.logs != null ? ' · 일지 ' + esc(reportPre.logs) + '건' : '') + (reportPre.link ? ' · <a href="' + esc(reportPre.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a>' : '');
+    document.getElementById('rMeta').innerHTML = '기간 <b>' + esc((reportPre.from || '') + (reportPre.to && reportPre.to !== reportPre.from ? ' ~ ' + reportPre.to : '')) + '</b> · 공정 <b>' + esc(reportPre.proc || '') + '</b>' + (reportPre.logs != null ? ' · ' + (reportPre.type === 'inspection' ? '검사 ' : reportPre.type === 'vehicle' ? '운행 ' : '일지 ') + esc(reportPre.logs) + '건' : '') + (reportPre.link ? ' · <a href="' + esc(reportPre.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a>' : '');
     var cards = Array.isArray(reportPre.cards) && reportPre.cards.length ? reportPre.cards.slice(0, 5) : [{ l: '생산', n: reportPre.prod != null ? reportPre.prod : '-' }, { l: '불량', n: reportPre.defect != null ? reportPre.defect : '-' }];
     document.getElementById('rSnap').innerHTML = cards.map(function (c) { return '<div><b>' + esc(c.n) + '</b>' + esc(c.l) + '</div>'; }).join('');
     document.getElementById('rMemo').value = prefill.memo || '';
-    document.getElementById('moHint').textContent = '집계는 원 보고를 상신했을 때의 스냅샷 그대로예요 · 최신 집계로 올리려면 데이터 › 생산보고서에서 [📝 결재 상신] · 결재선·참조는 위 칸에서 고칠 수 있어요';
+    var rpSrc = reportPre.type === 'inspection' ? '품질관리 › 공정검사 리포트' : reportPre.type === 'vehicle' ? '업무관리 › 차량 운행일지' : '데이터 › 생산보고서';   // 2026-12-29 #14: 보고 종류별 원 화면
+    document.getElementById('moHint').textContent = '집계는 원 보고를 상신했을 때의 스냅샷 그대로예요 · 최신 집계로 올리려면 ' + rpSrc + '에서 [📝 결재 상신] · 결재선·참조는 위 칸에서 고칠 수 있어요';
   } else {
     var isP = kind === 'purchase';
     document.getElementById('payWrap').style.display = isP ? 'none' : '';
@@ -771,7 +772,7 @@ async function openDetail(id) {
   }
   if (q.kind === 'report' && q.report) {   // #8 생산보고서 스냅샷
     var rp = q.report, rc = Array.isArray(rp.cards) && rp.cards.length ? rp.cards.slice(0, 5) : [{ l: '생산', n: rp.prod != null ? rp.prod : '-' }, { l: '불량', n: rp.defect != null ? rp.defect : '-' }];
-    h += '<dl class="dl"><dt>기간 · 공정</dt><dd>' + esc((rp.from || '') + (rp.to && rp.to !== rp.from ? ' ~ ' + rp.to : '') + ' · ' + (rp.proc || '')) + (rp.logs != null ? ' · 일지 ' + esc(rp.logs) + '건' : '') + '</dd><dt>집계</dt><dd>' + rc.map(function (c) { return esc(c.l) + ' <b>' + esc(c.n) + '</b>'; }).join(' · ') + '</dd>' + (rp.link ? '<dt>보고서</dt><dd><a href="' + esc(rp.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a></dd>' : '') + '</dl>';
+    h += '<dl class="dl"><dt>기간 · 공정</dt><dd>' + esc((rp.from || '') + (rp.to && rp.to !== rp.from ? ' ~ ' + rp.to : '') + ' · ' + (rp.proc || '')) + (rp.logs != null ? ' · ' + (rp.type === 'inspection' ? '검사 ' : rp.type === 'vehicle' ? '운행 ' : '일지 ') + esc(rp.logs) + '건' : '') + '</dd><dt>집계</dt><dd>' + rc.map(function (c) { return esc(c.l) + ' <b>' + esc(c.n) + '</b>'; }).join(' · ') + '</dd>' + (rp.link ? '<dt>보고서</dt><dd><a href="' + esc(rp.link) + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">보고서 열기 ↗</a></dd>' : '') + '</dl>';
   }
   if (q.memo && (!l || q.memo !== l.reason)) h += '<dl class="dl"><dt>메모</dt><dd>' + esc(q.memo) + '</dd></dl>';
   var atts = Array.isArray(q.attachments) ? q.attachments : [];
