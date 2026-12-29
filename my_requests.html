@@ -307,7 +307,20 @@ function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMon
   renderNums();
   // 알림 1단계(2026-12-21): 이 페이지를 열면 '읽음' — 상단바 전자결재 배지의 '내 신청 결과 N' 기준. 함수가 아직 없으면(008 전) 조용히 무시
   try { var sr = await db.rpc('hkht_appr_seen'); if (!sr.error && window.hkhtApprRefresh) window.hkhtApprRefresh(); } catch (e) {}
+  // 2026-12-29 차량 운행일지: ?fuel=<주유 id> → 개인카드 주유를 지출결의로 (영수증·금액·주유소 미리 채움)
+  try { var fq = Number(new URLSearchParams(location.search).get('fuel')); if (fq) await openExpenseFromFuel(fq); } catch (e) {}
 })();
+var fuelLink = null;
+async function openExpenseFromFuel(id) {
+  var r = await db.from('vehicle_fuel').select('*').eq('id', id).is('deleted_at', null).limit(1); var f = r.data && r.data[0]; if (!f) { showToast('주유 기록을 찾을 수 없어요', 'error'); return; }
+  if (f.emp_code !== me.emp_code) { showToast('본인 주유 기록만 지출결의로 보낼 수 있어요', 'error'); return; }
+  if (f.expense_request_id) { showToast('이미 지출결의로 보낸 주유 기록이에요 (R-' + String(f.expense_request_id).padStart(6, '0') + ')', 'error'); return; }
+  var v = (await db.from('vehicles').select('plate,model').eq('id', f.vehicle_id).limit(1)).data; var plate = v && v[0] ? v[0].plate : '';
+  fuelLink = f;
+  var items = [{ item: '차량 주유 ' + plate + (f.liters ? ' ' + Number(f.liters) + 'L' : ''), qty: 1, unit_price: f.amount, amount: f.amount, vendor: f.station || '', receipt_date: f.fuel_date, account_code: '822', account_name: '차량유지비', receipt_path: f.receipt_path || null }];
+  if (f.toll_amt) items.push({ item: '통행료·주차 ' + plate, qty: 1, unit_price: f.toll_amt, amount: f.toll_amt, vendor: '', receipt_date: f.fuel_date, account_code: '822', account_name: '차량유지비', receipt_path: null });
+  await openForm('expense', { title: plate + ' 주유비 (' + f.fuel_date + ')', memo: '차량 운행일지 주유 기록에서 — ' + [f.station, f.fuel_type, f.liters ? Number(f.liters) + 'L' : ''].filter(Boolean).join(' · '), pay_method: '개인카드', items: items });
+}
 
 // ── 공휴일(holidays 표: date, name) — 일수 계산·다음 휴무 ──
 async function loadHolidays() {
@@ -580,6 +593,7 @@ function addItemRow(it) {
       + '<td class="rcpt"><label for="rc' + k + '" id="rcl' + k + '">📷 사진</label><input type="file" id="rc' + k + '" accept="image/*,.pdf" onchange="rowFile(' + k + ', this)"></td><td><button type="button" class="del" title="행 삭제" onclick="delRow(this)">✕</button></td>';
   }
   document.getElementById('itemsBody').appendChild(tr);
+  if (!isP && it.receipt_path) { tr.__receipt = it.receipt_path; var rl = tr.querySelector('.rcpt label'); if (rl) rl.textContent = '📎 영수증 있음'; }   // 2026-12-29: 재상신·차량 주유에서 넘어온 영수증은 다시 안 올려도 됨
   attachDateField(tr.querySelector('.datef'));
   var q = tr.querySelector('.f-qty'), u = tr.querySelector('.f-unit'), a = tr.querySelector('.f-amt');
   function recalc() { var qq = Number(String(q.value).replace(/,/g, '')) || 0, uu = Number(String(u.value).replace(/,/g, '')) || 0; if (uu) a.value = won(qq * uu); sumItems(); }
@@ -612,7 +626,7 @@ function readItems() {
     else {
       if (!d) throw new Error((i + 1) + '행: 지출일을 적어 주세요');
       var acc = tr.querySelector('.f-acc').value; if (!acc) throw new Error((i + 1) + '행: 계정을 골라 주세요');
-      row.receipt_date = d; row.account_code = acc; row.account_name = (ACCOUNTS.filter(function (a) { return a[0] === acc; })[0] || [])[1] || null;
+      row.receipt_date = d; row.account_code = acc; row.account_name = (ACCOUNTS.filter(function (a) { return a[0] === acc; })[0] || [])[1] || null; if (tr.__receipt) row.receipt_path = tr.__receipt;
     }
     out.push(row);
   }
@@ -685,7 +699,7 @@ async function submitForm() {
       if (kind === 'purchase' && !memo) throw new Error('용도·사유를 적어 주세요');
       if (kind === 'expense') {
         var pm = document.querySelector('#payChk input:checked'); payload.pay_method = pm ? pm.value : '개인카드';
-        var anyRc = iFiles.length || items.some(function (it) { return rowFiles[it._k]; });
+        var anyRc = iFiles.length || items.some(function (it) { return rowFiles[it._k] || it.receipt_path; });
         if (!anyRc) throw new Error('영수증 사진을 1장 이상 첨부해 주세요 (행마다 📷 또는 아래 묶음 첨부)');
       }
       payload.items = items; payload.memo = memo || null;
@@ -711,6 +725,7 @@ async function submitForm() {
     submitting = false; btn.disabled = false; btn.innerHTML = '상신 <span class="key">F8</span>';
     closeMo();
     showToast((res.no || '') + ' 상신 완료' + (res.status === '승인' ? ' — 결재선이 없어 바로 승인됐어요' : ' — 결재선 ' + res.steps + '단계로 올라갔어요') + (res.line_note ? ' · 기본 양식과 다름(' + res.line_note + ')' : '') + (lp.cc.length ? ' · 참조 ' + lp.cc.length + '명' : ''));
+    if (fuelLink && res.id) { try { var fl = fuelLink; fuelLink = null; await db.rpc('hkht_vehicle_fuel_save', { p: { id: fl.id, vehicle_id: fl.vehicle_id, log_id: fl.log_id, fuel_date: fl.fuel_date, emp_code: fl.emp_code, station: fl.station, fuel_type: fl.fuel_type, liters: fl.liters, unit_price: fl.unit_price, amount: fl.amount, pay_method: fl.pay_method, odometer: fl.odometer, toll_amt: fl.toll_amt, memo: fl.memo, expense_request_id: res.id } }); } catch (e) {} }   // 2026-12-29 주유 기록에 지출결의 번호 연결
     await Promise.all([loadBalance(), loadList()]); renderNums();
   } catch (err) {
     submitting = false; btn.disabled = false; btn.innerHTML = '상신 <span class="key">F8</span>';

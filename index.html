@@ -434,6 +434,11 @@ async function loadTodo(){
       var st={}; (rq.data||[]).forEach(function(q){st[q.id]=q.current_step;}); var n=ap.data.filter(function(x){return st[x.target_id]===x.step;}).length;
       if(n) items.push({cls:'r',tag:'결재',text:'<b>내가 결재할 신청 '+n+'건</b> — 휴가·지출결의·구매신청',href:'approvals.html',go:'결재함 →'}); }
   }catch(e){}
+  if(isAdmin()||/^경영/.test(ME.department||'')){ try{   // 12/29 차량 보험·정기검사 만기 30일 안 (경영지원·관리자)
+    var vh=await SB.from('vehicles').select('plate,insurance_until,inspection_until').eq('active',true).limit(50);
+    if(!vh.error&&vh.data){ var t0=new Date(ymd(new Date())), al=[]; vh.data.forEach(function(v){ [['보험',v.insurance_until],['검사',v.inspection_until]].forEach(function(x){ if(!x[1]) return; var d=Math.round((parseYmd(x[1])-t0)/86400000); if(d<=30) al.push({d:d,t:v.plate+' '+x[0]+(d<0?' 만료':' D-'+d)}); }); });
+      if(al.length){ al.sort(function(a,b){return a.d-b.d;}); items.push({cls:al[0].d<7?'r':'y',tag:'차량',text:'<b>차량 보험·검사 만기 30일 안 '+al.length+'건</b> — '+esc(al.slice(0,3).map(function(x){return x.t;}).join(' · ')),href:'vehicle_log.html?tab=car',go:'차량 →'}); } }
+  }catch(e){} }
   try{   // 12/18 플랜 B: 체류 만기 임박 외국인 (경영지원·대표만 — 함수가 그 외엔 빈 배열)
     var va=await SB.rpc('hkht_visa_alerts',{p_days:60});
     if(!va.error&&Array.isArray(va.data)&&va.data.length){ var urgent=va.data.filter(function(x){return x.days<=30;}).length, exp=va.data.filter(function(x){return x.days<0;}).length;
