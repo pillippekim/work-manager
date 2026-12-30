@@ -196,7 +196,7 @@ async function load() {
       db.from('expense_items').select('*').in('request_id', ids).order('line_no'),
       db.from('request_cc').select('*').in('request_id', ids).order('id')   // 2026-12-21 참조자 (008 전이면 오류 → 빈 값)
     ]);
-    ccMap = {}; (rs[3].data || []).forEach(function (c) { (ccMap[c.request_id] = ccMap[c.request_id] || []).push(c); });
+    ccMap = {}; (rs[3].data || []).filter(function (c) { return !c.removed_at; }).forEach(function (c) { (ccMap[c.request_id] = ccMap[c.request_id] || []).push(c); });   // 2026-12-30 DB 014: 제외된 참조(removed_at)는 안 보임 — 보고의 경영지원팀장 참조 삭제(대표님 12/30)
     (rs[0].data || []).forEach(function (l) { leaveMap[l.request_id] = l; });
     (rs[1].data || []).forEach(function (a) { (apprMap[a.target_id] = apprMap[a.target_id] || []).push(a); });
     (rs[2].data || []).forEach(function (it) { (itemMap[it.request_id] = itemMap[it.request_id] || []).push(it); });

@@ -153,7 +153,9 @@
 
     // 불러오기: 기본 양식 + 경영지원팀장 자동 참조 + 재상신 prefill
     (async function load() {
-      if (!noAutoCc) { try { var hr = await db.rpc('hkht_approver_candidates', { p_kind: 'certificate', p_step_role: '경영지원팀장' }); hrAuto = hr.error ? [] : (hr.data || []); } catch (e) {} }
+      var hrList = []; try { var hr = await db.rpc('hkht_approver_candidates', { p_kind: 'certificate', p_step_role: '경영지원팀장' }); hrList = hr.error ? [] : (hr.data || []); } catch (e) {}
+      if (!noAutoCc) hrAuto = hrList;
+      else { var skip = hrList.map(function (u) { return u.emp_code; }); cc = cc.filter(function (c) { return skip.indexOf(c.emp_code) === -1; }); }   // 2026-12-30 대표님: 보고(생산보고서·공정검사·차량)에는 경영지원팀장 참조 없음 — 지난 상신에서 기억된 참조에 있어도 뺌
       var r = await db.rpc('hkht_resolve_approvers', { p_emp_code: me.emp_code, p_kind: kind });
       if (!root.isConnected) return;
       if (r.error) { loaded = true; def = []; line = []; render(); $('steps').innerHTML = '<span style="color:#b91c1c;font-size:12px">기본 양식을 불러오지 못했어요: ' + esc(r.error.message) + '</span>'; return; }
