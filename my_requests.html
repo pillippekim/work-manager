@@ -489,16 +489,16 @@ async function openForm(kind, prefill) {
     document.getElementById('payWrap').style.display = isP ? 'none' : '';
     document.getElementById('itemsHead').innerHTML = isP
       ? '<tr><th style="width:22%">품목 *</th><th>규격</th><th style="width:60px">수량</th><th style="width:100px">예상 단가</th><th style="width:110px">예상 금액</th><th style="width:14%">희망 업체</th><th style="width:150px">필요일</th><th></th></tr>'
-      : '<tr><th style="width:20%">품목·내역 *</th><th style="width:56px">수량</th><th style="width:96px">단가</th><th style="width:106px">금액 *</th><th style="width:12%">거래처</th><th style="width:150px">지출일 *</th><th style="width:130px">계정 *</th><th>영수증</th><th></th></tr>';
+      : '<tr><th style="width:20%">품목·내역 *</th><th style="width:56px">수량</th><th style="width:96px">단가</th><th style="width:106px">금액 *</th><th style="width:12%">거래처</th><th style="width:150px">지출일 *</th><th style="width:130px">계정 *</th><th>영수증 (선택)</th><th></th></tr>';
     document.getElementById('itemsBody').innerHTML = '';
     var its = prefill && prefill.items && prefill.items.length ? prefill.items : [null];
     its.forEach(function (it) { addItemRow(it); });
     document.getElementById('iMemoLbl').textContent = isP ? '용도·사유 *' : '메모 (선택)';
     document.getElementById('iMemo').placeholder = isP ? '예: 사상 라인 절삭 공구 마모 교체' : '예: 출장 교통비';
     document.getElementById('iMemo').value = prefill ? (prefill.memo || '') : '';
-    document.getElementById('iAttLbl').textContent = isP ? '견적서 첨부 (선택)' : '영수증 묶음 첨부 (행마다 넣기 어려울 때)';
+    document.getElementById('iAttLbl').textContent = isP ? '견적서 첨부 (선택)' : '영수증 묶음 첨부 (선택 · 행마다 넣기 어려울 때)';
     if (prefill && prefill.pay_method) { var pr = document.querySelector('#payChk input[value="' + prefill.pay_method + '"]'); if (pr) pr.checked = true; }
-    document.getElementById('moHint').textContent = isP ? '승인 뒤 실제 구매는 이카운트에서 진행하고 발주 번호가 회계지원에 기록됩니다' : '개인카드·현금으로 쓴 돈은 승인 뒤 회사 시재에서 환급됩니다 · 영수증은 행마다 사진 1장(또는 아래 묶음 첨부)';
+    document.getElementById('moHint').textContent = isP ? '승인 뒤 실제 구매는 이카운트에서 진행하고 발주 번호가 회계지원에 기록됩니다' : '개인카드·현금으로 쓴 돈은 승인 뒤 회사 시재에서 환급됩니다 · 영수증 사진은 선택 — 있으면 행마다 📷 또는 아래 묶음 첨부';
     sumItems();
   }
   document.getElementById('btnSubmit').disabled = false; document.getElementById('btnSubmit').innerHTML = '상신 <span class="key">F8</span>';
@@ -701,7 +701,7 @@ async function submitForm() {
       if (kind === 'expense') {
         var pm = document.querySelector('#payChk input:checked'); payload.pay_method = pm ? pm.value : '개인카드';
         var anyRc = iFiles.length || items.some(function (it) { return rowFiles[it._k] || it.receipt_path; });
-        if (!anyRc) throw new Error('영수증 사진을 1장 이상 첨부해 주세요 (행마다 📷 또는 아래 묶음 첨부)');
+        if (!anyRc && !confirm('영수증 사진이 한 장도 없어요.\n영수증 없이 상신할까요?')) return;   // 2026-12-30 #15(경영지원팀): 영수증은 선택 — 없으면 확인창만 띄우고 상신 허용
       }
       payload.items = items; payload.memo = memo || null;
       payload.title = (items[0].item + (items.length > 1 ? ' 외 ' + (items.length - 1) + '건' : '')) + (kind === 'purchase' ? '' : '');
