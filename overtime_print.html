@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>잔업계획서 인쇄 - 업무포탈</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="topnav.css?v=20261223a">
+<link rel="stylesheet" href="common.css">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261223a"></script>
+<style>
+/* 2026-12-30 잔업계획서 종이 양식(지금 쓰는 '잔업보고서' 틀: 공정별 명단 · 잔업 O · 작업내용(성형 가/나/다면) · 비고 · 소계 · 총원) — 결재 건(requests kind=overtime) 1건을 A4 로 */
+.paper { max-width:860px; margin:0 auto; background:#fff; padding:26px 32px; box-shadow:0 2px 14px rgba(0,0,0,.08); border-radius:12px; font-size:12px; color:#111; position:relative; }
+.paper .ttl { text-align:center; font-size:24px; font-weight:800; letter-spacing:10px; margin:0 0 6px; }
+.paper .date { font-weight:700; font-size:13px; margin-bottom:8px; }
+.paper .sign { position:absolute; top:22px; right:28px; border-collapse:collapse; width:auto !important; } .paper .sign th, .paper .sign td { border:1px solid #999; font-size:10px; text-align:center; } .paper .sign th { background:#f3f4f8; padding:2px 0; width:60px; font-weight:600; } .paper .sign td { height:32px; padding:2px 3px; line-height:1.25; } .paper .sign td span { display:block; font-size:9px; color:#555; }
+table.g { width:100%; border-collapse:collapse; margin-top:4px; } table.g th, table.g td { border:1px solid #444; padding:3px 5px; font-size:11.5px; } table.g th { background:#f3f4f8; font-weight:700; text-align:center; } table.g td.c { text-align:center; } table.g td.grp { background:#f3f4f8; font-weight:800; text-align:center; width:34px; letter-spacing:2px; writing-mode:vertical-rl; }
+table.g tr.sub td { font-weight:700; background:#fafafa; }
+table.g td.ot { color:#1d4ed8; font-weight:800; text-align:center; }
+.summ { width:100%; border-collapse:collapse; margin-top:10px; } .summ td { border:1px solid #444; padding:5px 8px; font-size:12px; } .summ td.k { font-weight:700; background:#f3f4f8; width:120px; text-align:center; } .summ td.r { text-align:right; font-weight:700; width:70px; }
+.rules { margin-top:8px; font-size:11px; line-height:1.7; } .foot { margin-top:8px; font-size:10.5px; color:#555; display:flex; justify-content:space-between; }
+@media print { #topnav, .page-header, #fbw-btn { display:none !important; } .main { margin:0 !important; padding:0 !important; } .paper { box-shadow:none; border-radius:0; max-width:100%; padding:8mm 10mm; } }
+</style>
+</head>
+<body>
+<header id="topnav"></header>
+<div class="main">
+  <div class="page-header"><div class="header-row"><div><h1>잔업계획서 인쇄</h1><div class="sub">결재 건을 지금 쓰는 종이 양식 틀로 — 공정별 명단 · 작업내용 · 소계 · 총원 · 결재란 자동</div></div><div class="header-actions"><button onclick="history.length > 1 ? history.back() : location.href = 'my_requests.html'">← 돌아가기</button><button onclick="window.print()">🖨️ 인쇄 / PDF 저장</button></div></div></div>
+  <div class="container"><div class="paper" id="paper"><div class="sm">불러오는 중…</div></div></div>
+</div>
+<script>
+var db, me;
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function kdate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); if (!m) return s || ''; var d = new Date(+m[1], +m[2] - 1, +m[3]); return m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일 ' + '일월화수목금토'[d.getDay()] + '요일'; }
+function fmt(t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+var ORDER = ['성형', '재단', '도포', '검사', '쇼트', '혼련(CMB)', '조립', '사상', '포장', '2차가류'];
+async function load() {
+  var id = Number(new URLSearchParams(location.search).get('id')); var box = document.getElementById('paper');
+  if (!id) { box.innerHTML = '<div class="sm">결재 건 번호(?id=)가 없어요</div>'; return; }
+  var rq = await db.from('requests').select('*').eq('id', id).limit(1); var q = rq.data && rq.data[0];
+  if (!q || q.kind !== 'overtime') { box.innerHTML = '<div class="sm">잔업계획서 건을 찾지 못했어요 (권한이 없거나 없는 번호)</div>'; return; }
+  var pl = (await db.from('overtime_plans').select('*').eq('request_id', id).limit(1)).data; pl = pl && pl[0];
+  var ms = pl ? ((await db.from('overtime_members').select('*').eq('plan_id', pl.id).order('seq')).data || []) : [];
+  var as = (await db.from('approvals').select('*').eq('target_type', 'request').eq('target_id', id).order('step')).data || [];
+  var steps = as.filter(function (a) { return a.status !== '건너뜀'; });
+  var cell = function (name, when) { return '<td><b>' + esc(name) + '</b><span>' + (when ? esc(when) : '&nbsp;') + '</span></td>'; };
+  var sign = '<table class="sign"><tr><th>작성</th>' + steps.map(function (a, i) { return '<th>' + (i === steps.length - 1 ? '승인' : '검토') + '</th>'; }).join('') + '</tr><tr>' + cell(q.requester_name, fmt(q.created_at)) + steps.map(function (a) { return cell(a.approver_name + (a.deputy_of ? '(대결)' : ''), a.status === '확인' ? fmt(a.decided_at) : (a.status === '반려' ? '반려' : '대기')); }).join('') + '</tr></table>';
+  // 공정 순으로 묶기
+  var groups = {}; ms.forEach(function (m) { (groups[m.process] = groups[m.process] || []).push(m); });
+  var keys = Object.keys(groups).sort(function (a, b) { var ia = ORDER.indexOf(a), ib = ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+  var no = 0, rows = '';
+  keys.forEach(function (k) {
+    var g = groups[k], molding = k === '성형';
+    rows += '<tr><th colspan="2" style="width:34px">구분</th><th style="width:30px">NO</th><th style="width:80px">성 명</th><th style="width:34px">잔업</th>' + (molding ? '<th>가면</th><th>나면</th><th>다면</th>' : '<th colspan="3">작업내용</th>') + '<th style="width:150px">비고 (설비 · 종료)</th></tr>';
+    g.forEach(function (m, i) {
+      no++;
+      var work = m.work_mode === 'faces' ? '<td class="c">' + esc(m.work_a || '') + '</td><td class="c">' + esc(m.work_b || '') + '</td><td class="c">' + esc(m.work_c || '') + '</td>' : '<td colspan="3">' + esc(m.work_text || '') + '</td>';
+      rows += '<tr>' + (i === 0 ? '<td class="grp" rowspan="' + (g.length + 1) + '">' + esc(k) + '</td>' : '') + '<td class="c" style="width:4px;border-right:none"></td><td class="c">' + no + '</td><td class="c">' + esc(m.name) + '</td><td class="ot">O</td>' + work + '<td>' + esc((m.memo ? m.memo + ' ' : '') + (m.end_time || '')) + '</td></tr>';
+    });
+    var hrs = g.reduce(function (a, m) { return a + (Number(m.hours) || 0); }, 0);
+    rows += '<tr class="sub"><td></td><td colspan="3">잔업 : ' + g.length + ' 명</td><td colspan="4" style="text-align:right">소계 : ' + (Math.round(hrs * 10) / 10) + ' h</td></tr>';
+  });
+  var people = ms.length, hours = ms.reduce(function (a, m) { return a + (Number(m.hours) || 0); }, 0);
+  var molding = (groups['성형'] || []).length, prep = people - molding;
+  var html = '<div class="ttl">잔 업 계 획 서</div>' + sign + '<div class="date">' + esc(kdate(pl ? pl.work_date : '')) + (pl && pl.day_kind === '휴일 근무' ? ' <span style="color:#b91c1c">· 휴일 근무</span>' : '') + ' <span class="sm" style="font-weight:500">· 17:30 ~ ' + esc(pl ? pl.end_default : '') + ' (식사 ' + (pl ? pl.break_min : '') + '분 제외) · ' + esc(q.no || '') + '</span></div>'
+    + '<table class="g">' + rows + '</table>'
+    + '<table class="summ"><tr><td class="k">성형공정</td><td>잔업 ( ' + molding + ' 명 )</td><td class="r">' + molding + ' 명</td><td class="k">준비공정</td><td>잔업 ( ' + prep + ' 명 ) — 재단 · 도포 · 검사 · 쇼트 · CMB 등</td><td class="r">' + prep + ' 명</td></tr>'
+    + '<tr><td class="k">전체인원</td><td>잔업 ( ' + people + ' 명 ) · 총 잔업시간 ' + (Math.round(hours * 10) / 10) + ' h</td><td class="r">' + people + ' 명</td><td class="k">작성</td><td colspan="2">' + esc(q.requester_name) + ' (' + esc(q.dept || '') + ') · ' + (q.memo ? esc(q.memo) : '') + '</td></tr></table>'
+    + '<div class="rules">1. 작업자 명단 및 잔업에 기재되지 않은 사람은 필히 별도 결재 후 적어 주세요.<br>2. 잔업 업무 내용을 필히 기재할 것.</div>'
+    + '<div class="foot"><span>전자결재 ' + esc(q.no || '') + ' · 상태 ' + esc(q.status) + '</span><span>인쇄 ' + new Date().toLocaleDateString('ko-KR') + ' · ' + esc(me.name) + '</span></div>';
+  box.innerHTML = html;
+}
+document.addEventListener('DOMContentLoaded', async function () { me = await checkAuth(); if (!me) return; db = agClient(); try { await load(); } catch (e) { document.getElementById('paper').innerHTML = '<div class="sm">불러오기 오류: ' + esc(e.message) + '</div>'; } });
+</script>
+<script src="topnav.js?v=20261223a"></script>
+</body>
+</html>

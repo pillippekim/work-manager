@@ -26,7 +26,7 @@
     + '.hl .pop .t{font-size:11px;color:#64748b;padding:4px 10px 6px}.hl .pop .o{padding:7px 10px;border-radius:7px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}.hl .pop .o:hover{background:#f1f5f9}.hl .pop .o.now{background:#eef2ff;color:#243bb2}.hl .pop .o .sm{font-size:11px;color:#64748b}.hl .pop .o.ab{border-top:1px dashed #e2e8f0;margin-top:4px;padding-top:9px;color:#9a3412}.hl .pop .o.dis{opacity:.5;cursor:default}'
     + '.hl .pop input{width:100%;height:30px;border:1px solid #cbd5e1;border-radius:7px;padding:0 8px;margin-bottom:4px;font-family:inherit;font-size:12.5px}.hl .spop{position:relative}'
     + '@media(max-width:768px){.hl .q input{width:100%}.hl .guide{margin-left:0}}';
-  var GUIDE = { leave: '부서팀장 → 부문장 → 대표이사', expense: '부문장 → 대표이사', purchase: '부문장 → 대표이사', certificate: '경영지원팀장 → 대표이사', report: '부서팀장 → 부문장 → 대표이사' };
+  var GUIDE = { leave: '부서팀장 → 부문장 → 대표이사', expense: '부문장 → 대표이사', purchase: '부문장 → 대표이사', certificate: '경영지원팀장 → 대표이사', report: '부서팀장 → 부문장 → 대표이사', overtime: '부서팀장 → 부문장 → 대표이사' };   // 2026-12-30 잔업계획서
   var CIRC = ['①', '②', '③', '④', '⑤'];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ensureCss() { if (document.getElementById('hlCss')) return; var st = document.createElement('style'); st.id = 'hlCss'; st.textContent = CSS; document.head.appendChild(st); }

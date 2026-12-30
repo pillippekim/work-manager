@@ -147,7 +147,8 @@
 
 <script src="topnav.js?v=20261223a"></script>
 <script>
-var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서', report: '보고' };   // 2026-12-22 report = 생산보고서
+var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서', report: '보고', overtime: '잔업계획서' };   // 2026-12-30 overtime(DB 015)
+var otMap = {}, otMembers = {};   // 2026-12-22 report = 생산보고서
 var LEAVE_LABEL = { '연차':'연차', '반차오전':'반차 오전', '반차오후':'반차 오후', '경조':'경조', '병가':'병가', '기타':'기타' };
 var me = null, db = null, tab = 'todo', kindF = 'all';
 var reqs = {}, leaveMap = {}, apprMap = {}, itemMap = {}, balMap = {}, myAppr = [], ccIds = [], thumbs = {}, ccMap = {};   // ccMap: request_cc (2026-12-21)
@@ -197,6 +198,10 @@ async function load() {
       db.from('request_cc').select('*').in('request_id', ids).order('id')   // 2026-12-21 참조자 (008 전이면 오류 → 빈 값)
     ]);
     ccMap = {}; (rs[3].data || []).filter(function (c) { return !c.removed_at; }).forEach(function (c) { (ccMap[c.request_id] = ccMap[c.request_id] || []).push(c); });   // 2026-12-30 DB 014: 제외된 참조(removed_at)는 안 보임 — 보고의 경영지원팀장 참조 삭제(대표님 12/30)
+    otMap = {}; otMembers = {};   // 2026-12-30 잔업계획서(DB 015)
+    var otIds = ids.filter(function (id) { return reqs[id] && reqs[id].kind === 'overtime'; });
+    if (otIds.length) { try { var op = await db.from('overtime_plans').select('*').in('request_id', otIds); (op.data || []).forEach(function (pl) { otMap[pl.request_id] = pl; });
+      var pids = (op.data || []).map(function (pl) { return pl.id; }); if (pids.length) { var om = await db.from('overtime_members').select('*').in('plan_id', pids).order('seq'); (om.data || []).forEach(function (m) { (otMembers[m.plan_id] = otMembers[m.plan_id] || []).push(m); }); } } catch (e) {} }
     (rs[0].data || []).forEach(function (l) { leaveMap[l.request_id] = l; });
     (rs[1].data || []).forEach(function (a) { (apprMap[a.target_id] = apprMap[a.target_id] || []).push(a); });
     (rs[2].data || []).forEach(function (it) { (itemMap[it.request_id] = itemMap[it.request_id] || []).push(it); });
@@ -282,6 +287,9 @@ function cardHtml(q, a) {
     if (paths.length) body += '<div class="ap-att">' + paths.slice(0, 6).map(function (f) { return '<a href="#" data-p="' + esc(f.p) + '" title="' + esc(f.n) + '" onclick="return openFile(this)">' + esc(f.n.slice(0, 5)) + '</a>'; }).join('') + '</div>';
   } else if (q.kind === 'report' && q.report) {   // 2026-12-22 생산보고서: 스냅샷 한 줄 + 보고서 열기
     body += '<div class="ap-title">' + esc(q.title) + '</div>' + reportLine(q);
+  } else if (q.kind === 'overtime') {   // 2026-12-30 잔업계획서: 제목(자동 요약) + 잔업자 이름 줄
+    var opl = otMap[q.id], oms = opl ? (otMembers[opl.id] || []) : [];
+    body += '<div class="ap-title">' + esc(q.title) + '</div>' + (oms.length ? '<div class="ap-meta"><span>' + esc(oms.map(function (m) { return m.name; }).join(', ')) + '</span>' + (opl.end_default ? '<span>~' + esc(opl.end_default) + '</span>' : '') + '</div>' : '') + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
   } else {
     body += '<div class="ap-title">' + esc(q.title) + (q.memo ? ' · ' + esc(q.memo) : '') + '</div>';
   }
@@ -348,12 +356,22 @@ function openReportView(a) {
 }
 function closeReportView() { document.getElementById('rvmo').classList.remove('show'); document.getElementById('rvFrame').src = 'about:blank'; }
 document.getElementById('rvmo').addEventListener('click', function (e) { if (e.target === this) closeReportView(); });
+function otWorkText(m) { return m.work_mode === 'faces' ? ['가 ' + (m.work_a || '-'), '나 ' + (m.work_b || '-'), '다 ' + (m.work_c || '-')].join(' · ') : (m.work_text || ''); }
+function otDetailHtml(q) {   // 2026-12-30 잔업계획서(DB 015): 잔업자 표 + 종이 양식 인쇄
+  var pl = otMap[q.id]; if (!pl) return '<dl class="dl"><dt>제목</dt><dd>' + esc(q.title) + '</dd></dl><div class="sm" style="margin-bottom:10px">잔업자 표를 불러오지 못했어요</div>';
+  var ms = otMembers[pl.id] || [], h = '<dl class="dl"><dt>잔업 일자</dt><dd>' + esc(md(pl.work_date)) + ' · ' + esc(pl.day_kind) + '</dd><dt>시간</dt><dd>17:30 ~ ' + esc(pl.end_default) + ' (식사 ' + pl.break_min + '분 제외) · <b>' + pl.people + '명 · 총 ' + Number(pl.hours) + 'h</b> · ' + esc(pl.summary || '') + '</dd>' + (q.memo ? '<dt>메모</dt><dd>' + esc(q.memo) + '</dd>' : '') + '</dl>';
+  h += '<table class="items"><thead><tr><th>#</th><th>공정</th><th>작업자</th><th>잔업 내용</th><th>종료</th><th>시간</th><th>비고</th></tr></thead><tbody>';
+  var cur = null; ms.forEach(function (m, i) { if (m.process !== cur) { cur = m.process; h += '<tr><td colspan="7" style="background:#eef2ff;font-weight:700;color:#1e3a8a">' + esc(cur) + ' <span class="faint">' + ms.filter(function (x) { return x.process === cur; }).length + '명</span></td></tr>'; } h += '<tr><td>' + (i + 1) + '</td><td>' + esc(m.process) + '</td><td><b>' + esc(m.name) + '</b> <span class="faint">' + esc(m.emp_code) + '</span></td><td>' + esc(otWorkText(m)) + '</td><td>' + esc(m.end_time || '') + '</td><td>' + Number(m.hours) + 'h</td><td>' + esc(m.memo || '') + '</td></tr>'; });
+  h += '</tbody></table><div style="margin:4px 0 10px"><a href="overtime_print.html?id=' + q.id + '" target="_blank" rel="noopener" style="color:#243bb2;font-weight:700">🖨️ 종이 양식으로 인쇄 ↗</a></div>';
+  return h;
+}
 // ── 상세 ──
 function openDetail(id, want) {   // want: '확인' | '반려' — 카드 버튼에서 열 때 사유 칸에 바로 초점
   var q = reqs[id]; if (!q) return; var l = leaveMap[id], its = itemMap[id] || [], h = '';
   document.getElementById('dTitle').textContent = (q.no || '') + ' · ' + (KIND_KO[q.kind] || q.kind);
   document.getElementById('dSub').innerHTML = esc(q.requester_name) + ' (' + esc(q.dept || '') + ' · ' + esc(q.emp_code) + ') · 신청 ' + dt(q.created_at) + (q.source === 'field' ? ' · 현장 프로그램' : '') + ' — ' + stHtml(q);
   if (l) h += '<dl class="dl"><dt>종류</dt><dd>' + esc(LEAVE_LABEL[l.leave_type] || l.leave_type) + '</dd><dt>기간</dt><dd>' + esc(md(l.start_date)) + (l.end_date !== l.start_date ? ' ~ ' + esc(md(l.end_date)) : '') + ' · ' + esc(l.days) + '일</dd>' + (l.reason ? '<dt>사유</dt><dd>' + esc(l.reason) + '</dd>' : '') + (l.emergency_phone ? '<dt>비상연락처</dt><dd>' + esc(l.emergency_phone) + '</dd>' : '') + '</dl>';
+  else if (q.kind === 'overtime') h += otDetailHtml(q);   // 2026-12-30 잔업계획서
   else if (q.kind === 'report' && q.report) h += '<dl class="dl"><dt>보고서</dt><dd>' + esc(q.title) + '</dd><dt>기간 · 공정</dt><dd>' + esc((q.report.from || '') + (q.report.to && q.report.to !== q.report.from ? ' ~ ' + q.report.to : '') + ' · ' + (q.report.proc || '')) + '</dd><dt>집계</dt><dd>' + reportLine(q).replace(/<div class="sm"[^>]*>.*$/, '') + '</dd>' + (q.memo ? '<dt>메모</dt><dd>' + esc(q.memo) + '</dd>' : '') + '</dl>';
   else h += '<dl class="dl"><dt>제목</dt><dd>' + esc(q.title) + '</dd>' + (q.memo ? '<dt>' + (q.kind === 'purchase' ? '용도' : '메모') + '</dt><dd>' + esc(q.memo) + '</dd>' : '') + (q.pay_method ? '<dt>결제 수단</dt><dd>' + esc(q.pay_method) + '</dd>' : '') + '</dl>';
   if (its.length) {

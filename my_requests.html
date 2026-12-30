@@ -18,7 +18,17 @@
 .rq-num { background:#fff; border:1px solid var(--c-line); border-radius:12px; padding:12px 16px; min-height:84px; }
 .rq-num .l { font-size:12px; color:var(--c-muted); font-weight:600; } .rq-num .n { font-size:26px; font-weight:800; line-height:1.1; margin-top:4px; }
 .rq-num .n small { font-size:14px; font-weight:600; } .rq-num .s { font-size:11px; color:var(--c-faint); margin-top:4px; }
-.rq-btns { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.rq-btns { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; } .rq-btns.five { grid-template-columns:repeat(5,1fr); }
+/* 2026-12-30 잔업계획서(kind overtime, DB 015, 대표님 12/30 v5): 표 안에서 공정 → 작업자 선택 */
+.ot-head { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px; } .ot-head .f { display:flex; flex-direction:column; gap:4px; } .ot-head label { font-size:11.5px; color:#64748b; font-weight:600; } .ot-head input, .ot-head select { height:34px; padding:0 10px; border:1px solid #d1d5db; border-radius:7px; font-size:13px; font-family:inherit; background:#fff; }
+.ot-head .r { margin-left:auto; display:flex; gap:6px; align-items:flex-end; }
+table.ot { width:100%; border-collapse:collapse; font-size:12.5px; } table.ot th { background:#f8fafc; font-size:11.5px; color:#64748b; padding:6px 5px; border-bottom:1px solid var(--c-line); text-align:left; white-space:nowrap; } table.ot td { padding:4px 5px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+table.ot select, table.ot input[type=text] { height:30px; width:100%; box-sizing:border-box; padding:0 7px; border:1px solid #d1d5db; border-radius:6px; font-family:inherit; font-size:12.5px; background:#fff; } table.ot input.num { text-align:center; } table.ot .face { display:grid; grid-template-columns:1fr 1fr 1fr; gap:3px; } table.ot .face input { text-align:center; }
+table.ot .work { display:grid; grid-template-columns:auto 1fr; gap:6px; align-items:center; } table.ot .work label { display:flex; align-items:center; gap:3px; font-size:11px; color:#475569; white-space:nowrap; cursor:pointer; } table.ot .work label input { width:14px; height:14px; } table.ot .one input { background:#fff7ed; border-color:#fdba74; }
+table.ot tr.tot td { background:#f8fafc; font-weight:700; } table.ot .x { border:none; background:none; color:#94a3b8; cursor:pointer; font-size:14px; } table.ot tr.bad td { background:#fef2f2; }
+.ot-sum { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:10px 0 4px; } .ot-sum .c { border:1px solid var(--c-line); border-radius:10px; padding:8px 11px; background:#f8fafc; } .ot-sum .l { font-size:11px; color:#64748b; } .ot-sum .v { font-size:16px; font-weight:800; } .ot-sum .v small { font-size:11px; color:#64748b; font-weight:600; margin-left:3px; }
+table.otv { width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:10px; } table.otv th { background:#f8fafc; font-size:11.5px; color:#64748b; padding:6px; border-bottom:1px solid var(--c-line); text-align:left; } table.otv td { padding:5px 6px; border-bottom:1px solid #f1f5f9; } table.otv tr.g td { background:#eef2ff; font-weight:700; color:#1e3a8a; }
+@media(max-width:640px){ .rq-btns.five { grid-template-columns:1fr 1fr; } .ot-sum { grid-template-columns:1fr 1fr; } table.ot .face { grid-template-columns:1fr; } }
 .rq-btn { display:flex; flex-direction:column; justify-content:center; gap:6px; min-height:84px; padding:12px 14px; border:1px solid var(--c-line); border-radius:12px; background:#fff; cursor:pointer; font-family:inherit; text-align:left; }
 .rq-btn b { font-size:14px; color:var(--c-ink); } .rq-btn span { font-size:11.5px; color:var(--c-muted); }
 .rq-btn.primary { background:var(--c-navy); border-color:var(--c-navy); } .rq-btn.primary b, .rq-btn.primary span { color:#fff; }
@@ -172,6 +182,7 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
         <button class="rq-btn" onclick="openForm('expense')"><b>+ 지출결의</b><span>쓴 돈 · 영수증 사진</span></button>
         <button class="rq-btn" onclick="openForm('purchase')"><b>+ 구매신청</b><span>사기 전 · 품목·예상 금액</span></button>
         <button class="rq-btn" type="button" onclick="openForm('certificate')"><b>+ 증명서</b><span>재직·경력 — 경영지원 발급</span></button>
+        <button class="rq-btn" type="button" id="btnOt" style="display:none" onclick="openForm('overtime')"><b>+ 잔업계획서</b><span>잔업 전 사전 결재 — 공정·작업자·내용</span></button><!-- 2026-12-30 DB 015: 생산관리팀·관리자 -->
       </div>
     </div>
 
@@ -245,6 +256,20 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
       <div class="rsnap" id="rSnap"></div>
       <div class="fg"><label>메모 (선택)</label><textarea id="rMemo" placeholder="예: 결재선 수정 후 재상신"></textarea></div>
     </div>
+    <!-- 잔업계획서 (2026-12-30, 대표님 12/30 v5 컨펌): 표 안에서 공정 → 작업자 → 잔업 내용(성형은 가/나/다면 또는 세척·교체 한 칸) → 종료·시간·비고 -->
+    <div id="fOvertime" style="display:none">
+      <div class="ot-head">
+        <div class="f"><label>잔업 일자 *</label><input type="date" id="otDate"></div>
+        <div class="f"><label>구분</label><select id="otKind"><option>평일 잔업</option><option>휴일 근무</option></select></div>
+        <div class="f"><label>기본 종료</label><input type="text" id="otEnd" value="20:30" style="width:76px;text-align:center" inputmode="numeric"></div>
+        <div class="f"><label>식사 (분)</label><input type="text" id="otBreak" value="30" style="width:60px;text-align:center" inputmode="numeric"></div>
+        <div class="f"><label>&nbsp;</label><span class="sm" id="otEach">1인 2.5h</span></div>
+        <div class="r"><button type="button" class="btn-secondary mini" onclick="otLoadLast()">어제 계획 불러오기</button><button type="button" class="btn-primary mini" onclick="otAddRow()">＋ 줄 추가</button></div>
+      </div>
+      <table class="ot"><thead><tr><th style="width:30px">No</th><th style="width:96px">공정</th><th style="width:120px">작업자</th><th>잔업 내용 <span class="faint">(성형: 가면·나면·다면 — 세척·교체 체크 시 한 칸)</span></th><th style="width:70px">종료</th><th style="width:58px">시간</th><th style="width:130px">비고 (설비)</th><th style="width:24px"></th></tr></thead><tbody id="otBody"></tbody></table>
+      <div class="ot-sum" id="otSum"></div>
+      <div class="fg"><label>메모 (선택)</label><input type="text" id="otMemo" maxlength="200" placeholder="예: 680001 시작 금형 · 502209 납기"></div>
+    </div>
     <div class="hint" id="moHint"></div>
     <div class="mo-act">
       <div class="faint" id="moLine"></div>
@@ -268,7 +293,8 @@ tr.rowc { cursor:pointer; } tr.rowc:hover td { background:#f8fafc; }
 <script src="topnav.js?v=20261223a"></script>
 <script src="appr_line.js?v=20261230"></script><!-- 자유 결재선 칸 -->
 <script>
-var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' , report: '보고' };
+var KIND_KO = { leave: '휴가', expense: '지출결의', purchase: '구매신청', certificate: '증명서' , report: '보고', overtime: '잔업계획서' };   // 2026-12-30 overtime(DB 015)
+var otMap = {}, otMembers = {};   // request_id → overtime_plans 행 · plan_id → overtime_members[]
 var reportPre = null;   // #8: 재상신할 생산보고서 스냅샷(requests.report) — 보고는 생산보고서 화면에서만 새로 상신하고, 여기서는 재상신만
 var CERT_TYPES = ['재직증명서','경력증명서'], CERT_USES = ['은행','관공서','기타'], CERT_RECV = ['PDF','종이'];
 var certType = '재직증명서', certUse = '은행', certRecv = 'PDF';
@@ -303,6 +329,7 @@ function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMon
   db = agClient();
   document.getElementById('authCheckOverlay').style.display = 'none';
   document.getElementById('app').classList.remove('hidden');
+  if (otCan()) { document.getElementById('btnOt').style.display = ''; document.querySelector('.rq-btns').classList.add('five'); }   // 2026-12-30 잔업계획서(생산관리팀·관리자)
   await Promise.all([loadHolidays(), loadBalance(), loadList()]);
   renderNums();
   // 알림 1단계(2026-12-21): 이 페이지를 열면 '읽음' — 상단바 전자결재 배지의 '내 신청 결과 N' 기준. 함수가 아직 없으면(008 전) 조용히 무시
@@ -358,6 +385,10 @@ async function loadList() {
     (rs[2].data || []).forEach(function (it) { (itemMap[it.request_id] = itemMap[it.request_id] || []).push(it); });
     ccMap = {}; (rs[3].data || []).filter(function (c) { return !c.removed_at; }).forEach(function (c) { (ccMap[c.request_id] = ccMap[c.request_id] || []).push(c); });   // 2026-12-30 DB 014: 제외된 참조(removed_at)는 안 보임·재상신 때도 안 따라옴
     rs.forEach(function (x, i) { if (x.error && !(i === 3 && /request_cc/.test(x.error.message))) console.warn(x.error.message); });   // request_cc 는 008 전이면 없음
+    otMap = {}; otMembers = {};   // 2026-12-30 잔업계획서(DB 015) — 015 전이면 표가 없어 조용히 빈 값
+    var otIds = reqs.filter(function (q) { return q.kind === 'overtime'; }).map(function (q) { return q.id; });
+    if (otIds.length) { try { var op = await db.from('overtime_plans').select('*').in('request_id', otIds); (op.data || []).forEach(function (pl) { otMap[pl.request_id] = pl; });
+      var pids = (op.data || []).map(function (pl) { return pl.id; }); if (pids.length) { var om = await db.from('overtime_members').select('*').in('plan_id', pids).order('seq'); (om.data || []).forEach(function (m) { (otMembers[m.plan_id] = otMembers[m.plan_id] || []).push(m); }); } } catch (e) {} }
   }
   renderTabs(); renderList();
 }
@@ -415,6 +446,7 @@ function periodHtml(q) {
   if (q.kind === 'purchase') return '예상 ' + won(q.amount) + '원' + (its.length > 1 ? ' · ' + its.length + '행' : '');
   if (q.kind === 'expense') return won(q.amount) + '원 · ' + its.length + '행';
   if (q.kind === 'report' && q.report) return esc(md(q.report.from || '')) + (q.report.to && q.report.to !== q.report.from ? ' ~ ' + esc(md(q.report.to)) : '') + ' · ' + esc(q.report.proc || '');   // #8
+  if (q.kind === 'overtime') { var pl = otMap[q.id]; return pl ? esc(md(pl.work_date)) + ' · ' + esc(pl.summary || '') + ' · ' + pl.people + '명 ' + Number(pl.hours) + 'h' + (pl.day_kind === '휴일 근무' ? ' · 휴일' : '') : ''; }
   return '';
 }
 function actHtml(q) {
@@ -459,8 +491,9 @@ async function openForm(kind, prefill) {
   document.getElementById('fItems').style.display = (kind === 'expense' || kind === 'purchase') ? '' : 'none';
   document.getElementById('fCert').style.display = kind === 'certificate' ? '' : 'none';
   document.getElementById('fReport').style.display = kind === 'report' ? '' : 'none';
-  document.getElementById('moBox').classList.toggle('wide', kind === 'expense' || kind === 'purchase');
-  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청', report: (prefill && prefill.report && prefill.report.type === 'inspection' ? '공정검사 리포트 보고' : prefill && prefill.report && prefill.report.type === 'vehicle' ? '차량 운행기록부 보고' : '생산보고서 보고') }[kind] + (parentId ? ' (재상신)' : '');
+  document.getElementById('fOvertime').style.display = kind === 'overtime' ? '' : 'none';
+  document.getElementById('moBox').classList.toggle('wide', kind === 'expense' || kind === 'purchase' || kind === 'overtime');
+  document.getElementById('moTitle').textContent = { leave: '연차·휴가 신청', expense: '지출결의', purchase: '구매신청', certificate: '증명서 신청', overtime: '잔업계획서', report: (prefill && prefill.report && prefill.report.type === 'inspection' ? '공정검사 리포트 보고' : prefill && prefill.report && prefill.report.type === 'vehicle' ? '차량 운행기록부 보고' : '생산보고서 보고') }[kind] + (parentId ? ' (재상신)' : '');
   document.getElementById('moSub').innerHTML = '신청자 <b>' + esc(me.name) + '</b> (' + esc(me.emp_code) + ' · ' + esc(me.department || me.process || '-') + ')';
   document.getElementById('lAttList').innerHTML = ''; document.getElementById('iAttList').innerHTML = ''; document.getElementById('lAtt').value = ''; document.getElementById('iAtt').value = ''; renderThumbs();
   if (kind === 'leave') {
@@ -474,6 +507,9 @@ async function openForm(kind, prefill) {
     setCertType(prefill && prefill.title && CERT_TYPES.indexOf(prefill.title) !== -1 ? prefill.title : '재직증명서'); setCertUse('은행'); setCertRecv('PDF');
     document.getElementById('cUseTxt').value = ''; document.getElementById('cCopies').value = '1'; document.getElementById('cMemo').value = '';
     document.getElementById('moHint').textContent = '경영지원팀장 → 대표이사 결재 뒤 경영지원에서 발급합니다 (급여명세서는 2차)';
+  } else if (kind === 'overtime') {   // 2026-12-30 잔업계획서
+    await otOpen(prefill && prefill.overtime ? prefill.overtime : null);
+    document.getElementById('moHint').textContent = '잔업 전에 올리는 사전 계획이에요 · 공정을 고르면 그 공정 배치 작업자만 뜨고, [＋ 줄 추가]는 위 줄의 공정·종료를 이어받아요 · 시간 = 종료 − 17:30 − 식사 (사람별로 고칠 수 있어요) · 작업자·잔업 내용이 빈 줄은 상신이 안 됩니다';
   } else if (kind === 'report') {   // #8: 재상신 전용 — 원 보고의 스냅샷(기간·공정·집계·링크)을 그대로
     reportPre = prefill && prefill.report ? Object.assign({}, prefill.report) : null;
     if (!reportPre) { showToast('원 보고서 집계가 없어 재상신할 수 없어요 — 보고서 화면(생산보고서·공정검사 리포트·차량 운행일지)에서 [결재 상신]으로 올려 주세요', 'error'); formKind = null; return; }
@@ -503,7 +539,7 @@ async function openForm(kind, prefill) {
   }
   document.getElementById('btnSubmit').disabled = false; document.getElementById('btnSubmit').innerHTML = '상신 <span class="key">F8</span>';
   document.getElementById('mo').classList.add('show');
-  setTimeout(function () { var f = document.querySelector(kind === 'leave' ? '#lStart' : kind === 'report' ? '#rTitle' : '#itemsBody input'); if (f) f.focus(); }, 50);
+  setTimeout(function () { var f = document.querySelector(kind === 'leave' ? '#lStart' : kind === 'report' ? '#rTitle' : kind === 'overtime' ? '#otDate' : '#itemsBody input'); if (f) f.focus(); }, 50);
   // 결재선·참조 (2026-12-22 자유 결재선): 기본 양식을 채워 두고 자유롭게 — 재상신이면 이전 건의 줄·참조를 따라옴
   if (HL) HL.destroy(); HL = HkhtLine.mount(document.getElementById('lineBox'), { db: db, me: me, kind: kind, noAutoCc: kind === 'report', prefill: prefill ? { line: prefill.line || [], cc: prefill.cc || [] } : null });   // 보고는 자동 참조 없음(010b)
 }
@@ -691,6 +727,8 @@ async function submitForm() {
       var copies = parseInt(document.getElementById('cCopies').value, 10); if (!(copies >= 1 && copies <= 20)) throw new Error('부수는 1~20 사이로 적어 주세요');
       var cm = document.getElementById('cMemo').value.trim();
       payload.title = certType; payload.memo = '용도 ' + (certUse === '기타' ? useTxt : certUse) + ' · ' + copies + '부 · ' + certRecv + (cm ? ' · ' + cm : '');
+    } else if (kind === 'overtime') {   // 2026-12-30 잔업계획서 — 서버(submit_request kind=overtime)가 다시 검증·제목 자동
+      payload.overtime = otPayload(); payload.memo = document.getElementById('otMemo').value.trim() || null;
     } else if (kind === 'report') {   // #8: 원 보고의 스냅샷으로 재상신 (서버 submit_request kind=report 는 requests.report 에 그대로 저장)
       if (!reportPre) throw new Error('원 보고서 집계가 없어 재상신할 수 없어요');
       var rt = document.getElementById('rTitle').value.trim(); if (!rt) throw new Error('제목을 적어 주세요');
@@ -715,7 +753,7 @@ async function submitForm() {
   submitting = true; var btn = document.getElementById('btnSubmit'); btn.disabled = true; btn.textContent = '올리는 중…';
   try {
     if (kind === 'leave') payload.attachments = await uploadFiles(lFiles, 'a');
-    else if (kind === 'certificate' || kind === 'report') payload.attachments = [];
+    else if (kind === 'certificate' || kind === 'report' || kind === 'overtime') payload.attachments = [];
     else {
       payload.attachments = await uploadFiles(iFiles, 'a');
       for (var i = 0; i < payload.items.length; i++) { var f = rowFiles[payload.items[i]._k]; if (f) { var up = await uploadFiles([f], 'r' + (i + 1)); payload.items[i].receipt_path = up[0].path; } delete payload.items[i]._k; }
@@ -732,6 +770,107 @@ async function submitForm() {
     submitting = false; btn.disabled = false; btn.innerHTML = '상신 <span class="key">F8</span>';
     showToast('상신 실패: ' + err.message, 'error');
   }
+}
+
+
+// ── 2026-12-30 잔업계획서 (DB 015, 대표님 12/30 v5 컨펌): 표 안에서 공정 → 작업자 → 잔업 내용 ──
+var OT_PROCS = ['성형','재단','도포','검사','쇼트','혼련(CMB)','조립','사상','포장','2차가류'];   // users.process 값 순서(성형 먼저 → 준비공정)
+var otRows = [], otWorkers = null, otStart = '17:30';
+function otCan() { return !!me && (me.user_type === 'super' || me.user_type === 'admin' || String(me.department || '').indexOf('생산관리') === 0); }
+function otHm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+function otHours(end) { var e = otHm(end), st = otHm(otStart), br = parseInt(document.getElementById('otBreak').value, 10) || 0; if (e == null || st == null) return 0; var h = (e - st - br) / 60; return Math.max(0, Math.round(h * 2) / 2); }   // 30분 단위
+async function otLoadWorkers() {
+  if (otWorkers) return otWorkers;
+  var r = await db.rpc('hkht_overtime_workers'); otWorkers = r.error ? [] : (r.data || []); if (r.error) showToast('작업자 목록을 불러오지 못했어요: ' + r.error.message, 'error');
+  return otWorkers;
+}
+function otGroups() {   // 공정 선택지: 정해진 공정 순 + 작업자 목록에 있는 그 밖의 그룹(부서 등)
+  var seen = {}, out = []; (otWorkers || []).forEach(function (w) { seen[w.grp] = true; });
+  OT_PROCS.forEach(function (p) { out.push(p); }); Object.keys(seen).sort().forEach(function (g) { if (out.indexOf(g) === -1) out.push(g); });
+  return out;
+}
+function otNewRow(prev) { var end = prev ? prev.end : (document.getElementById('otEnd').value || '20:30'); return { process: prev ? prev.process : '성형', emp_code: '', name: '', mode: 'faces', a: '', b: '', c: '', text: '', end: end, hours: otHours(end), memo: '' }; }
+async function otOpen(pre) {
+  await otLoadWorkers();
+  var d = new Date(); document.getElementById('otDate').value = pre && pre.plan ? pre.plan.work_date : (d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2));
+  document.getElementById('otKind').value = pre && pre.plan ? pre.plan.day_kind : '평일 잔업'; document.getElementById('otEnd').value = pre && pre.plan ? pre.plan.end_default : '20:30'; document.getElementById('otBreak').value = pre && pre.plan ? pre.plan.break_min : 30;
+  document.getElementById('otMemo').value = pre && pre.plan ? (pre.plan.memo || '') : '';
+  otRows = pre && pre.members ? pre.members.map(function (m) { return { process: m.process, emp_code: m.emp_code, name: m.name, mode: m.work_mode || 'single', a: m.work_a || '', b: m.work_b || '', c: m.work_c || '', text: m.work_text || '', end: m.end_time || '20:30', hours: Number(m.hours) || 0, memo: m.memo || '' }; }) : [otNewRow(null)];
+  otRender();
+}
+function otAddRow() { otRows.push(otNewRow(otRows.length ? otRows[otRows.length - 1] : null)); otRender(); var sel = document.querySelector('#otBody tr:last-child select[data-f="emp_code"]'); if (sel) sel.focus(); }
+function otDel(i) { otRows.splice(i, 1); if (!otRows.length) otRows.push(otNewRow(null)); otRender(); }
+function otSet(i, f, v) {
+  var r = otRows[i]; if (!r) return;
+  if (f === 'process') { r.process = v; r.emp_code = ''; r.name = ''; r.mode = v === '성형' ? (r.mode || 'faces') : 'single'; otRender(); return; }
+  if (f === 'emp_code') { var w = (otWorkers || []).filter(function (x) { return x.emp_code === v; })[0]; r.emp_code = v; r.name = w ? w.name : ''; otRender(); return; }
+  if (f === 'mode') { r.mode = v ? 'single' : 'faces'; if (r.mode === 'single' && !r.text) r.text = [r.a, r.b, r.c].filter(Boolean).join(' / '); otRender(); return; }
+  if (f === 'end') { r.end = v; r._endTouched = true; r.hours = otHours(v); var hi = document.querySelector('#otBody tr[data-i="' + i + '"] input[data-f="hours"]'); if (hi) hi.value = r.hours; otSumRender(); return; }
+  if (f === 'hours') { r.hours = Number(String(v).replace(',', '.')) || 0; otSumRender(); return; }
+  r[f] = v;
+}
+function otRender() {
+  var groups = otGroups(), used = {}; otRows.forEach(function (r) { if (r.emp_code) used[r.emp_code] = (used[r.emp_code] || 0) + 1; });
+  var h = otRows.map(function (r, i) {
+    var ws = (otWorkers || []).filter(function (w) { return w.grp === r.process && (!used[w.emp_code] || w.emp_code === r.emp_code); });
+    var wsel = '<select data-f="emp_code" onchange="otSet(' + i + ',\'emp_code\',this.value)"><option value="">선택…</option>' + ws.map(function (w) { return '<option value="' + esc(w.emp_code) + '"' + (w.emp_code === r.emp_code ? ' selected' : '') + '>' + esc(w.name) + '</option>'; }).join('') + (r.emp_code && !ws.some(function (w) { return w.emp_code === r.emp_code; }) ? '<option value="' + esc(r.emp_code) + '" selected>' + esc(r.name || r.emp_code) + '</option>' : '') + '</select>';
+    var psel = '<select data-f="process" onchange="otSet(' + i + ',\'process\',this.value)">' + groups.map(function (g) { return '<option' + (g === r.process ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>';
+    var work;
+    if (r.process === '성형') {
+      work = '<div class="work' + (r.mode === 'single' ? ' one' : '') + '"><label title="금형 세척·교체 등 한 줄로 적을 때"><input type="checkbox"' + (r.mode === 'single' ? ' checked' : '') + ' onchange="otSet(' + i + ',\'mode\',this.checked)"> 세척·교체</label>'
+        + (r.mode === 'single' ? '<input type="text" value="' + esc(r.text) + '" placeholder="예: 650006 세척 및 A10 금형교체 후 B5" oninput="otSet(' + i + ',\'text\',this.value)">'
+          : '<div class="face"><input type="text" value="' + esc(r.a) + '" placeholder="가면" oninput="otSet(' + i + ',\'a\',this.value)"><input type="text" value="' + esc(r.b) + '" placeholder="나면" oninput="otSet(' + i + ',\'b\',this.value)"><input type="text" value="' + esc(r.c) + '" placeholder="다면" oninput="otSet(' + i + ',\'c\',this.value)"></div>') + '</div>';
+    } else work = '<input type="text" value="' + esc(r.text) + '" placeholder="잔업 내용" oninput="otSet(' + i + ',\'text\',this.value)">';
+    var dup = r.emp_code && used[r.emp_code] > 1;
+    return '<tr data-i="' + i + '"' + (dup ? ' class="bad" title="같은 사람이 두 번"' : '') + '><td>' + (i + 1) + '</td><td>' + psel + '</td><td>' + wsel + '</td><td>' + work + '</td><td><input type="text" class="num" value="' + esc(r.end) + '" inputmode="numeric" onchange="otSet(' + i + ',\'end\',this.value)"></td><td><input type="text" class="num" data-f="hours" value="' + r.hours + '" inputmode="decimal" onchange="otSet(' + i + ',\'hours\',this.value)"></td><td><input type="text" value="' + esc(r.memo) + '" placeholder="A2-가, A1-다" oninput="otSet(' + i + ',\'memo\',this.value)"></td><td><button type="button" class="x" title="줄 삭제" onclick="otDel(' + i + ')">✕</button></td></tr>';
+  }).join('');
+  document.getElementById('otBody').innerHTML = h; otSumRender();
+  var ea = otHours(document.getElementById('otEnd').value); document.getElementById('otEach').textContent = '1인 ' + ea + 'h (' + otStart + ' ~ ' + (document.getElementById('otEnd').value || '-') + ', 식사 제외)';
+}
+function otSumRender() {
+  var by = {}, people = 0, hours = 0; otRows.forEach(function (r) { if (!r.emp_code) return; people++; hours += Number(r.hours) || 0; by[r.process] = (by[r.process] || 0) + 1; });
+  var order = otGroups(), parts = order.filter(function (g) { return by[g]; }).map(function (g) { return g + ' ' + by[g]; });
+  var field = (otWorkers || []).filter(function (w) { return w.is_worker; }).length, prep = Object.keys(by).filter(function (g) { return g !== '성형'; }).reduce(function (a, g) { return a + by[g]; }, 0);
+  document.getElementById('otSum').innerHTML = '<div class="c"><div class="l">잔업 인원</div><div class="v">' + people + '<small>명' + (field ? ' / 재직 기능직 ' + field + '명 (' + Math.round(people / field * 100) + '%)' : '') + '</small></div></div>'
+    + '<div class="c"><div class="l">공정별</div><div class="v" style="font-size:13px;padding-top:3px">' + (parts.join(' · ') || '-') + '<small>준비공정 ' + prep + '</small></div></div>'
+    + '<div class="c"><div class="l">총 잔업시간</div><div class="v">' + (Math.round(hours * 10) / 10) + '<small>h · 평균 ' + (people ? Math.round(hours / people * 10) / 10 : 0) + 'h</small></div></div>'
+    + '<div class="c"><div class="l">구분</div><div class="v" style="font-size:13px;padding-top:3px">' + esc(document.getElementById('otKind').value) + '<small>' + esc(document.getElementById('otDate').value || '') + '</small></div></div>';
+}
+document.getElementById('otEnd').addEventListener('change', function () { otRows.forEach(function (r) { if (!r._endTouched) { r.end = document.getElementById('otEnd').value; r.hours = otHours(r.end); } }); otRender(); });
+document.getElementById('otBreak').addEventListener('change', function () { otRows.forEach(function (r) { r.hours = otHours(r.end); }); otRender(); });
+document.getElementById('otKind').addEventListener('change', otSumRender); document.getElementById('otDate').addEventListener('change', otSumRender);
+async function otLoadLast() {   // 내가 올린 가장 최근 잔업계획서의 명단·내용을 그대로 (날짜·종료는 오늘 값 유지)
+  var r = await db.from('requests').select('id,title').eq('kind', 'overtime').eq('emp_code', me.emp_code).order('id', { ascending: false }).limit(1);
+  var q = r.data && r.data[0]; if (!q) { showToast('불러올 지난 잔업계획서가 없어요'); return; }
+  var pl = (await db.from('overtime_plans').select('*').eq('request_id', q.id).limit(1)).data; pl = pl && pl[0]; if (!pl) { showToast('지난 계획의 명단이 없어요'); return; }
+  var ms = (await db.from('overtime_members').select('*').eq('plan_id', pl.id).order('seq')).data || [];
+  var end = document.getElementById('otEnd').value || pl.end_default;
+  otRows = ms.map(function (m) { return { process: m.process, emp_code: m.emp_code, name: m.name, mode: m.work_mode || 'single', a: m.work_a || '', b: m.work_b || '', c: m.work_c || '', text: m.work_text || '', end: end, hours: otHours(end), memo: m.memo || '' }; });
+  if (!otRows.length) otRows.push(otNewRow(null)); otRender(); showToast((q.title || '지난 계획') + ' 명단을 불러왔어요 — 내용·시간을 확인해 주세요');
+}
+function otPayload() {
+  var date = document.getElementById('otDate').value; if (!date) throw new Error('잔업 일자를 골라 주세요');
+  var rows = otRows.filter(function (r) { return r.emp_code || r.a || r.b || r.c || r.text; });
+  if (!rows.length) throw new Error('잔업자를 1명 이상 넣어 주세요');
+  var seen = {};
+  rows.forEach(function (r, i) {
+    if (!r.emp_code) throw new Error((i + 1) + '번째 줄: 작업자를 골라 주세요');
+    if (seen[r.emp_code]) throw new Error(r.name + '이(가) 두 번 들어 있어요'); seen[r.emp_code] = true;
+    var hasWork = r.process === '성형' && r.mode === 'faces' ? (r.a || r.b || r.c) : r.text;
+    if (!String(hasWork || '').trim()) throw new Error((i + 1) + '번째 줄(' + r.name + '): 잔업 내용을 적어 주세요');
+    if (!(Number(r.hours) > 0)) throw new Error((i + 1) + '번째 줄(' + r.name + '): 잔업 시간이 0이에요 — 종료 시각을 확인해 주세요');
+  });
+  return { work_date: date, day_kind: document.getElementById('otKind').value, end_default: document.getElementById('otEnd').value || '20:30', break_min: parseInt(document.getElementById('otBreak').value, 10) || 0,
+    members: rows.map(function (r) { var faces = r.process === '성형' && r.mode === 'faces'; return { process: r.process, emp_code: r.emp_code, name: r.name, work_mode: faces ? 'faces' : 'single', work_a: faces ? r.a : null, work_b: faces ? r.b : null, work_c: faces ? r.c : null, work_text: faces ? null : r.text, end_time: r.end, hours: Number(r.hours), memo: r.memo || null }; }) };
+}
+function otWorkText(m) { return m.work_mode === 'faces' ? ['가 ' + (m.work_a || '-'), '나 ' + (m.work_b || '-'), '다 ' + (m.work_c || '-')].join(' · ') : (m.work_text || ''); }
+function otDetailHtml(q) {
+  var pl = otMap[q.id]; if (!pl) return '<div class="sm" style="margin-bottom:10px">잔업자 표를 불러오지 못했어요 (DB 015 적용 전이거나 조회 권한 없음)</div>';
+  var ms = otMembers[pl.id] || [], h = '<dl class="dl"><dt>잔업 일자</dt><dd>' + esc(md(pl.work_date)) + ' · ' + esc(pl.day_kind) + '</dd><dt>시간</dt><dd>' + esc(otStart) + ' ~ ' + esc(pl.end_default) + ' (식사 ' + pl.break_min + '분 제외) · ' + pl.people + '명 · 총 ' + Number(pl.hours) + 'h</dd>' + (pl.memo ? '<dt>메모</dt><dd>' + esc(pl.memo) + '</dd>' : '') + '</dl>';
+  h += '<table class="otv"><thead><tr><th>No</th><th>공정</th><th>작업자</th><th>잔업 내용</th><th>종료</th><th>시간</th><th>비고</th></tr></thead><tbody>';
+  var cur = null; ms.forEach(function (m, i) { if (m.process !== cur) { cur = m.process; h += '<tr class="g"><td colspan="7">' + esc(cur) + ' <span class="faint">' + ms.filter(function (x) { return x.process === cur; }).length + '명</span></td></tr>'; } h += '<tr><td>' + (i + 1) + '</td><td>' + esc(m.process) + '</td><td><b>' + esc(m.name) + '</b> <span class="faint">' + esc(m.emp_code) + '</span></td><td>' + esc(otWorkText(m)) + '</td><td>' + esc(m.end_time || '') + '</td><td>' + Number(m.hours) + 'h</td><td>' + esc(m.memo || '') + '</td></tr>'; });
+  h += '</tbody></table><div style="margin:-4px 0 10px"><a href="overtime_print.html?id=' + q.id + '" target="_blank" rel="noopener" class="btn-secondary mini" style="text-decoration:none">🖨️ 종이 양식으로 인쇄</a></div>';
+  return h;
 }
 
 // ── 회수 · 재상신 ──
@@ -754,6 +893,7 @@ function resubmit(id) {
   pre.cc = (ccMap[q.id] || []).filter(function (c) { return !c.auto; }).map(function (c) { return { emp_code: c.emp_code, name: c.name, org: '' }; });
   if (q.kind === 'leave') pre.leave = leaveMap[q.id] || null;
   else if (q.kind === 'report') pre.report = q.report || null;   // #8
+  else if (q.kind === 'overtime') { var opl = otMap[q.id]; pre.overtime = opl ? { plan: opl, members: otMembers[opl.id] || [] } : null; }   // 2026-12-30
   else pre.items = (itemMap[q.id] || []).map(function (it) { return Object.assign({}, it); });
   closeDetail(); openForm(q.kind, pre);
 }
@@ -764,6 +904,7 @@ async function openDetail(id) {
   document.getElementById('dTitle').textContent = (q.no || '') + ' · ' + (KIND_KO[q.kind] || q.kind);
   document.getElementById('dSub').innerHTML = esc(q.title) + ' — ' + stHtml(q);
   var h = '', l = leaveMap[q.id], its = itemMap[q.id] || [];
+  if (q.kind === 'overtime') h += otDetailHtml(q);   // 2026-12-30 잔업계획서: 잔업자 표 + 인쇄
   if (l) h += '<dl class="dl"><dt>종류</dt><dd>' + esc(LEAVE_LABEL[l.leave_type] || l.leave_type) + '</dd><dt>기간</dt><dd>' + esc(md(l.start_date)) + (l.end_date !== l.start_date ? ' ~ ' + esc(md(l.end_date)) : '') + ' · ' + esc(l.days) + '일</dd>' + (l.reason ? '<dt>사유</dt><dd>' + esc(l.reason) + '</dd>' : '') + (l.emergency_phone ? '<dt>비상연락처</dt><dd>' + esc(l.emergency_phone) + '</dd>' : '') + '</dl>';
   if (its.length) {
     h += '<table class="items"><thead><tr><th>#</th><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>' + (q.kind === 'purchase' ? '필요일' : '지출일 · 계정') + '</th><th>거래처</th><th>영수증</th></tr></thead><tbody>';
