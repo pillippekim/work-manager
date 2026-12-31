@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>불량 보고서 (8D) - 업무포탈</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="topnav.css?v=20261223a">
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="quality.css?v=20261231">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261231"></script>
+<script src="quality_common.js?v=20261231"></script>
+<style>
+.prog { display:flex; background:#fff; border:1px solid var(--c-line); border-radius:14px; padding:10px 14px; margin-bottom:12px; align-items:center; }
+.prog .s { flex:1; display:flex; align-items:center; gap:8px; font-size:12.5px; color:#64748b; } .prog .s i { width:24px; height:24px; border-radius:50%; background:#e2e8f0; color:#fff; font-style:normal; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; flex:none; }
+.prog .s.on i { background:#243bb2; } .prog .s.cur i { background:#f59e0b; box-shadow:0 0 0 3px #fde68a; } .prog .s.on, .prog .s.cur { color:#0f172a; font-weight:700; } .prog .s small { display:block; font-weight:500; color:#64748b; font-size:11px; }
+.prog .s::after { content:'→'; margin-left:auto; margin-right:10px; color:#cbd5e1; font-weight:400; } .prog .s:last-child::after { content:''; }
+.head-card { background:#fff; border:1px solid var(--c-line); border-radius:14px; padding:12px 16px; margin-bottom:12px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.head-card .no { font-size:18px; font-weight:800; } .head-card .meta { font-size:12.5px; color:#64748b; } .head-card .right { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+html.qe-embed #topnav, html.qe-embed .page-header, html.qe-embed #fbw-btn, html.qe-embed .no-embed { display:none !important; } html.qe-embed body { padding-top:0 !important; background:#fff; } html.qe-embed .container { padding-top:8px; }
+body.ro .ed { display:none !important; } body.ro input, body.ro select, body.ro textarea { pointer-events:none; background:#f8fafc !important; border-color:#e2e8f0 !important; } body.ro .chips span { pointer-events:none; }
+.dirty { outline:2px solid #fde68a; }
+@media print { #topnav, .page-header, .no-print, .ed { display:none !important; } }
+</style>
+</head>
+<body>
+<header id="topnav"></header>
+<div class="main">
+  <div class="page-header">
+    <div class="header-row">
+      <div><h1>불량 보고서 (8D)</h1><div class="sub">① 불량내용 → ② 1차조치 → ③ 원인분석 → ④ 최종조치 → ⑤ 완료보고 · 단계마다 저장, 결재는 ⑤에서</div></div>
+      <div class="header-actions"><button onclick="location.href='quality_issue.html'">← 목록</button><button id="btnPrint" onclick="openPrint()" style="display:none">🖨️ 8D 인쇄 / PDF</button><button class="ed" id="btnSave" onclick="saveIssue()" style="background:#243bb2;color:#fff;border-color:#243bb2">💾 저장</button></div>
+    </div>
+  </div>
+  <div class="container" id="app" style="display:none">
+    <div class="head-card">
+      <div><div class="no"><span id="hNo">새 보고서</span> <span id="hKind"></span></div><div class="meta" id="hMeta">발생처·품번·현상을 적고 저장하면 번호가 생깁니다</div></div>
+      <div class="meta" id="hAge"></div>
+      <div class="right"><button class="mini ed" onclick="openLog()">＋ 경과 추가</button><button class="mini ed" onclick="openPhoto('불량')">＋ 사진</button><button class="mini ed" onclick="openLoss()">＋ 손실 줄</button><button class="mini ed" id="btnDel" onclick="delIssue()" style="color:#b91c1c">삭제</button></div>
+    </div>
+    <div class="prog" id="prog"></div>
+
+    <!-- ① -->
+    <div class="stage"><div class="hd"><span class="no">1</span><h3>불량내용</h3><span class="d">8D 1. 문제정의 — 누가·무엇·언제·어디서·현상·수량·빈도</span><div class="right" id="st1Right"></div></div>
+      <div class="bd"><div class="fg">
+        <div class="f"><label>종류</label><div class="chips" id="kindChips"></div></div>
+        <div class="f"><label>발생일 *</label><input type="date" id="fOcc"></div>
+        <div class="f"><label>발생처 (고객사 · 공정)</label><input id="fCustomer" list="dlCustomer" placeholder="예: 발레오 실린더"><datalist id="dlCustomer"></datalist></div>
+        <div class="f"><label>접수 경로</label><select id="fSource"><option value="">-</option></select></div>
+        <div class="f"><label>품번 *</label><input id="fProd" placeholder="예: 503065" onchange="lookupProduct()"></div>
+        <div class="f"><label>품명</label><input id="fPname" placeholder="품번 입력 시 자동"></div>
+        <div class="f"><label>불량현상 *</label><input id="fDefect" list="dlDefect" placeholder="예: 찢어짐"><datalist id="dlDefect"></datalist></div>
+        <div class="f"><label>불량구분</label><select id="fClass"><option value="">-</option></select></div>
+        <div class="f"><label>불량 수량</label><input id="fQty" placeholder="예: 1EA"></div>
+        <div class="f"><label>빈도</label><input id="fFreq" placeholder="예: 2회 (10-29 재발)"></div>
+        <div class="f"><label>불량 LOT</label><input id="fLot"></div>
+        <div class="f"><label>귀책처 (복수)</label><div class="chips" id="causeChips"></div></div>
+        <div class="f w2"><label>현상 설명</label><textarea id="fDesc" rows="2"></textarea></div>
+        <div class="f w2"><label>불량 사진 <span class="faint">(누르면 크게)</span></label><div class="photos" id="ph불량"></div></div>
+      </div></div>
+    </div>
+
+    <!-- ② -->
+    <div class="stage"><div class="hd"><span class="no">2</span><h3>1차조치 (임시)</h3><span class="d">8D 2. 봉쇄조치 — 선별·교체·반출 등 + 날짜별 경과 기록</span><div class="right" id="st2Right"></div></div>
+      <div class="bd">
+        <div class="fg" style="margin-bottom:12px">
+          <div class="f"><label>1차 조치일</label><input type="date" id="fFaOn"></div>
+          <div class="f w2"><label>조치 요약 (목록에 보이는 한 줄)</label><input id="fFaSum" maxlength="200"></div>
+          <div class="f"><label>조치 종류</label><div class="chips" id="faKindChips"></div></div>
+          <div class="f w4"><label>현황 사진</label><div class="photos" id="ph현황"></div></div>
+        </div>
+        <label class="sm" style="font-weight:700;color:#334155">경과 기록 <span class="faint">— 줄을 덧붙이는 방식, 작성자·시각 자동</span></label>
+        <div class="tl" id="tl"></div>
+        <div class="addrow ed"><input id="lgBody" placeholder="경과 한 줄 (예: 12-30 발레오 실린더 추가발생 없음 확인)" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();addLogQuick();}"><select id="lgTag" style="height:34px;border:1px solid #d1d5db;border-radius:7px;font-family:inherit"></select><button class="mini pri" onclick="addLogQuick()">추가</button></div>
+      </div>
+    </div>
+
+    <!-- ③ -->
+    <div class="stage"><div class="hd"><span class="no">3</span><h3>원인분석</h3><span class="d">8D 3·4. 개선 팀 · 5Why (발생원인 / 유출원인)</span><div class="right" id="st3Right"></div></div>
+      <div class="bd">
+        <div class="fg" style="margin-bottom:12px"><div class="f w2"><label>개선 팀 (사람)</label><div class="chips" id="teamChips"></div><div class="addrow ed" style="margin-top:6px"><input id="teamQ" placeholder="이름·사번 검색해 추가" style="width:220px" oninput="teamSearch()"><div id="teamPop" class="pop" style="display:none"></div></div></div><div class="f"><label>원인 확정일</label><input type="date" id="fCauseOn"></div></div>
+        <div class="why">
+          <div class="col"><h4>4-1. 발생원인 (생산)</h4><div id="whyProd"></div><div class="root"><b>근본 원인</b> <input id="fRootProd" style="width:100%;border:none;background:transparent;font-family:inherit;font-size:12.5px" placeholder="한 줄로"></div></div>
+          <div class="col"><h4>4-2. 유출원인 (품질)</h4><div id="whyOut"></div><div class="root"><b>근본 원인</b> <input id="fRootOut" style="width:100%;border:none;background:transparent;font-family:inherit;font-size:12.5px" placeholder="한 줄로"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ -->
+    <div class="stage"><div class="hd"><span class="no">4</span><h3>최종조치</h3><span class="d">8D 5·6·7. 개선대책 · 검증(1·2·3 Lot) · 재발방지(표준문서 반영)</span><div class="right" id="st4Right"></div></div>
+      <div class="bd">
+        <table class="cm"><thead><tr><th style="width:30px">No</th><th style="width:90px">구분</th><th>조치 내용</th><th style="width:110px">담당</th><th style="width:118px">완료 예정</th><th style="width:118px">완료일</th><th style="width:118px">적용일</th><th style="width:80px">상태</th><th style="width:26px"></th></tr></thead><tbody id="acts"></tbody></table>
+        <div class="ed" style="margin-top:6px"><button class="mini" onclick="addAct()">＋ 대책 추가</button> <span class="faint">줄을 고치면 바로 저장됩니다</span></div>
+        <div class="ver" id="ver"></div>
+        <div class="sm" style="margin-top:6px">검증은 추적만 합니다(종결 조건 아님). 종결 뒤에도 체크할 수 있어요.</div>
+        <div class="std" id="prev"></div>
+        <div class="fg" style="margin-top:12px"><div class="f"><label>최종 조치일</label><input type="date" id="fFinalOn"></div><div class="f w3"><label>대책 사진</label><div class="photos" id="ph대책"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ⑤ -->
+    <div class="stage" id="st5"><div class="hd"><span class="no">5</span><h3>완료보고</h3><span class="d">8D 8. 검토 및 종결 — 결재 상신 → 최종 승인되면 종결 · 완료일 = 승인일</span><div class="right"><button class="mini pri ed" id="btnRs" onclick="openSubmit()">📝 결재 상신</button></div></div>
+      <div class="bd" style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+        <table class="sign" id="signTb"><tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr></table>
+        <div class="sm" id="rsNote" style="flex:1;line-height:1.7">결재 상신 시 기본 결재선 <b>부서팀장 → 부문장 → 대표이사</b>(자유 수정·참조 가능). 결재자는 결재·보고함에서 이 보고서를 팝업으로 보고 승인/반려. 최종 승인되면 결재란이 자동으로 채워지고 상태가 <b>종결</b>, 완료일 = 승인일. 반려되면 ④로 돌아가 보완 후 다시 상신.</div>
+      </div>
+    </div>
+
+    <div class="card"><h4>💰 실패손실액 — 이 건 <span class="faint" id="lossSum" style="font-weight:500"></span></h4>
+      <table class="qi"><thead><tr><th>일자</th><th>항목</th><th>계산 근거</th><th class="r">금액</th><th>부담처</th><th>청구</th><th>메모</th><th class="ed"></th></tr></thead><tbody id="losses"></tbody></table>
+      <div class="ed" style="margin-top:6px"><button class="mini" onclick="openLoss()">＋ 손실 줄 추가</button> <span class="faint">교체·폐기·외주 재검·클레임 등 생길 때마다 줄을 더합니다</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 경과 추가 -->
+<div class="mo" id="lmo"><div class="mo-box" style="width:540px">
+  <h3>경과 추가</h3><div class="sub">날짜·내용만 적으면 됩니다 · 작성자는 자동 · 회의 결정은 담당·기한을 같이</div>
+  <div class="fg" style="grid-template-columns:1fr 1fr"><div class="f"><label>날짜</label><input type="date" id="lgOn"></div><div class="f"><label>어느 단계의 경과</label><select id="lgTag2"></select></div>
+  <div class="f" style="grid-column:span 2"><label>내용</label><textarea id="lgBody2" rows="3"></textarea></div>
+  <div class="f" id="lgOwnerWrap"><label>담당 (회의 결정)</label><input id="lgOwner" placeholder="예: 차승열"></div><div class="f" id="lgDueWrap"><label>기한</label><input type="date" id="lgDue"></div>
+  <div class="f" style="grid-column:span 2"><label>사진 (선택)</label><input type="file" id="lgFiles" accept="image/*" multiple></div></div>
+  <div class="mo-act"><button onclick="closeMo('lmo')">취소</button><button class="go" id="lgGo" onclick="addLog()">추가</button></div>
+</div></div>
+<!-- 사진 추가 -->
+<div class="mo" id="pmo"><div class="mo-box" style="width:480px">
+  <h3>사진 추가</h3><div class="sub">올릴 때 자동으로 줄여서(긴 변 1,600px) 저장 · 폰 카메라·파일·붙여넣기(Ctrl+V)</div>
+  <div class="fg" style="grid-template-columns:1fr 1fr"><div class="f"><label>종류</label><select id="phTag"><option>불량</option><option>현황</option><option>대책</option></select></div><div class="f"><label>설명 (선택)</label><input id="phCap"></div>
+  <div class="f" style="grid-column:span 2"><label>파일</label><input type="file" id="phFiles" accept="image/*" multiple capture="environment"></div></div>
+  <div class="sm" id="phMsg"></div>
+  <div class="mo-act"><button onclick="closeMo('pmo')">취소</button><button class="go" id="phGo" onclick="addPhotos()">올리기</button></div>
+</div></div>
+<!-- 손실 줄 -->
+<div class="mo" id="lsmo"><div class="mo-box" style="width:620px">
+  <h3 id="lsTitle">손실 줄 추가</h3><div class="sub">항목을 고르면 그에 맞는 계산 칸이 나옵니다 · 금액은 자동 계산(선별 = 시간×인원×임율, 교체·폐기 = 수량×품번 단가, 나머지 금액 직접)</div>
+  <div class="fg">
+    <div class="f w4"><label>항목</label><div class="chips" id="lsItems"></div></div>
+    <div class="f"><label>일자</label><input type="date" id="lsOn"></div>
+    <div class="f ls-rate"><label>시간 (h)</label><input id="lsHours" inputmode="decimal"></div>
+    <div class="f ls-rate"><label>인원</label><input id="lsHead" inputmode="numeric"></div>
+    <div class="f ls-rate"><label>직급 (임율)</label><select id="lsGrade"></select></div>
+    <div class="f ls-qty"><label>수량 (EA)</label><input id="lsQty" inputmode="numeric"></div>
+    <div class="f ls-qty" id="lsUpWrap"><label>단가 (경영지원만 · 비우면 품번 단가)</label><input id="lsUp" inputmode="decimal"></div>
+    <div class="f ls-amt"><label>금액 (원)</label><input id="lsAmt" inputmode="numeric"></div>
+    <div class="f w2"><label>부담처</label><div style="display:flex;gap:6px"><select id="lsPayer"></select><input id="lsPayerName" placeholder="외주처·고객 이름" style="flex:1"></div></div>
+    <div class="f"><label>청구 상태</label><select id="lsClaim"></select></div>
+    <div class="f"><label>청구일 · 회수일</label><div style="display:flex;gap:4px"><input type="date" id="lsClaimed" style="width:50%"><input type="date" id="lsRecovered" style="width:50%"></div></div>
+    <div class="f w4"><label>메모</label><input id="lsMemo"></div>
+  </div>
+  <div class="calc" id="lsCalc">계산: -</div>
+  <div class="mo-act"><button id="lsDel" onclick="delLoss()" style="margin-right:auto;color:#b91c1c;display:none">삭제</button><button onclick="closeMo('lsmo')">취소</button><button class="go" id="lsGo" onclick="saveLoss()">저장</button></div>
+</div></div>
+<!-- 결재 상신 -->
+<div class="mo" id="rsModal"><div class="mo-box" style="width:720px">
+  <h3>8D 보고서 결재 상신</h3><div class="sub">이 보고서의 요약(발생처·품번·현상·1차조치·근본 원인·대책·손실액)이 결재함에 올라갑니다 · 결재자는 결재·보고함에서 이 화면을 팝업으로 봅니다 · 최종 승인 = 종결</div>
+  <div class="fg"><div class="f w4"><label>제목</label><input id="rsTitle"></div><div class="f w4"><label>집계 스냅샷</label><div class="rs-snap" id="rsSnap"></div></div><div class="f w4"><label>메모 (선택)</label><textarea id="rsMemo" rows="2"></textarea></div></div>
+  <div id="rsLine"></div>
+  <div class="mo-act"><span class="sm" style="margin-right:auto" id="rsWarn"></span><button onclick="closeMo('rsModal')">취소 <small>Esc</small></button><button class="go" id="rsGo" onclick="submitReport()">상신 <small>F8</small></button></div>
+</div></div>
+<script src="appr_line.js?v=20261230"></script>
+<script>
+var Q = window.HkhtQ, db, me, canEdit = false, embed = false, issue = null, logs = [], acts = [], photos = [], losses = [], rsHL = null, busy = false, teamList = [], causeSel = [], kindSel = '유출', faKindSel = '';
+var FA_KINDS = ['거래처 선별', '교체', '반출 재검', '직교', '사내 선별', '기타'];
+function $(id) { return document.getElementById(id); }
+function esc(v) { return Q.esc(v); }
+function toast(m, t) { var el = $('toast') || (function () { var d = document.createElement('div'); d.id = 'toast'; d.className = 'toast'; document.body.appendChild(d); return d; })(); el.textContent = m; el.className = 'toast toast-' + (t || 'ok') + ' show'; clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('show'); }, 3200); }
+function closeMo(id) { $(id).classList.remove('show'); }
+function chips(id, list, sel, multi, onPick) { var el = $(id); el.innerHTML = list.map(function (x) { return '<span class="' + ((multi ? sel.indexOf(x) !== -1 : sel === x) ? 'on' : '') + '" data-v="' + esc(x) + '">' + esc(x) + '</span>'; }).join(''); el.onclick = function (e) { var s = e.target.closest('span'); if (!s || !canEdit) return; onPick(s.dataset.v); }; }
+function whyRows(id, arr) { $(id).innerHTML = [0, 1, 2, 3, 4].map(function (i) { return '<div class="r"><b>' + (i + 1) + ' Why</b><input data-i="' + i + '" value="' + esc(arr[i] || '') + '"></div>'; }).join(''); }
+function readWhy(id) { return Array.prototype.map.call(document.querySelectorAll('#' + id + ' input'), function (x) { return x.value.trim(); }); }
+
+async function init() {
+  var qp = new URLSearchParams(location.search); embed = qp.get('embed') === '1'; if (embed) document.documentElement.classList.add('qe-embed');
+  me = await checkAuth(); if (!me) return; db = agClient();
+  canEdit = !embed && (me.user_type === 'super' || me.user_type === 'admin' || String(me.department || '').indexOf('품질') === 0);
+  if (!canEdit) document.body.classList.add('ro');
+  await Q.loadCodes(db);
+  $('dlCustomer').innerHTML = Q.codeList('customer').map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  $('dlDefect').innerHTML = Q.codeList('defect').map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  $('fSource').innerHTML += Q.codeList('source').map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
+  $('fClass').innerHTML += Q.codeList('defect_class').map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
+  $('lgTag').innerHTML = $('lgTag2').innerHTML = Q.STAGE_TAGS.map(function (t) { return '<option>' + t + '</option>'; }).join('');
+  $('lsGrade').innerHTML = Q.GRADES.map(function (g) { return '<option' + (g === '과장' ? ' selected' : '') + '>' + g + '</option>'; }).join('');
+  $('lsPayer').innerHTML = Q.PAYERS.map(function (g) { return '<option>' + g + '</option>'; }).join('');
+  $('lsClaim').innerHTML = Object.keys(Q.CLAIM_KO).map(function (k) { return '<option value="' + k + '">' + Q.CLAIM_KO[k] + '</option>'; }).join('');
+  if (!(me.user_type === 'super' || me.user_type === 'admin' || ['경영지원팀장', '대표이사'].indexOf(me.role_title) !== -1 || String(me.department || '').indexOf('경영') === 0)) $('lsUpWrap').style.display = 'none';
+  var id = Number(qp.get('id'));
+  if (id) await load(id); else { if (!canEdit) { toast('품질관리팀·관리자만 등록할 수 있어요', 'error'); } issue = { stage: 1, status: '진행', kind: '유출', cause_depts: [], team: [], why_prod: [], why_out: [], verify: {}, prevention: {} }; render(); }
+  $('app').style.display = '';
+  document.addEventListener('keydown', function (e) { if ($('rsModal').classList.contains('show')) { if (e.key === 'F8' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); submitReport(); } else if (e.key === 'Escape' && !e.target.closest('.hl .pop')) { e.preventDefault(); closeMo('rsModal'); } return; } if (e.key === 'Escape') ['lmo', 'pmo', 'lsmo'].forEach(closeMo); if ((e.ctrlKey || e.metaKey) && e.key === 's' && canEdit) { e.preventDefault(); saveIssue(); } });
+  document.addEventListener('paste', function (e) { if (!canEdit || !issue.id) return; var fs = Array.prototype.filter.call((e.clipboardData || {}).files || [], function (f) { return /^image\//.test(f.type); }); if (fs.length) { e.preventDefault(); uploadFiles(fs, $('phTag').value || '불량', ''); } });
+  document.querySelectorAll('#lmo .mo-box, #pmo .mo-box, #lsmo .mo-box').forEach(function (b) { b.parentElement.addEventListener('click', function (e) { if (e.target === b.parentElement) b.parentElement.classList.remove('show'); }); });
+}
+async function load(id) {
+  var r = await db.from('quality_issues').select('*').eq('id', id).limit(1); if (r.error || !r.data || !r.data[0]) { toast('이슈를 찾지 못했어요' + (r.error ? ': ' + r.error.message : ''), 'error'); return; }
+  issue = r.data[0];
+  var rs = await Promise.all([
+    db.from('quality_issue_logs').select('*').eq('issue_id', id).order('log_on').order('id'),
+    db.from('quality_issue_actions').select('*').eq('issue_id', id).order('seq').order('id'),
+    db.from('quality_issue_photos').select('*').eq('issue_id', id).order('id'),
+    db.from('quality_losses').select('*').eq('issue_id', id).order('loss_on').order('id')]);
+  logs = rs[0].data || []; acts = rs[1].data || []; photos = rs[2].data || []; losses = rs[3].data || [];
+  render(); refreshApproval();
+}
+function render() {
+  var q = issue; kindSel = q.kind || '유출'; causeSel = (q.cause_depts || []).slice(); teamList = Array.isArray(q.team) ? q.team.slice() : []; faKindSel = q.first_action_kind || '';
+  $('hNo').textContent = q.no || '새 보고서'; $('hKind').innerHTML = q.no ? Q.kindChip(q.kind) + ' ' + Q.stageChip(q) : '';
+  $('hMeta').textContent = q.no ? [q.customer, (q.product_code || '') + (q.product_name ? ' ' + q.product_name : ''), q.defect, '발생 ' + (q.occurred_on || ''), '작성 ' + (q.created_name || '')].filter(Boolean).join(' · ') : '발생처·품번·현상을 적고 저장하면 번호가 생깁니다';
+  var age = q.occurred_on ? Q.days(q.occurred_on, q.closed_on) : null, lossSum = losses.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0);
+  $('hAge').innerHTML = q.no ? '경과 <b class="age ' + Q.ageCls(age) + '">' + (age == null ? '-' : age + '일') + '</b>' + (q.closed_on ? ' (완료 ' + esc(q.closed_on) + ')' : '') + ' · 손실액 <b>' + Q.won(lossSum) + '원</b> (' + losses.length + '줄) · 최근 경과 ' + (logs.length ? esc(Q.md(logs[logs.length - 1].log_on)) : '-') : '';
+  $('btnPrint').style.display = q.no ? '' : 'none'; $('btnDel').style.display = (q.no && q.status !== '종결' && canEdit) ? '' : 'none';
+  var cur = q.status === '종결' ? 6 : q.stage;
+  $('prog').innerHTML = Q.STAGES.map(function (s, i) { var n = i + 1, sub = n === 1 ? (q.occurred_on ? Q.md(q.occurred_on) + ' 발생' : '') : n === 2 ? (q.first_action_on ? Q.md(q.first_action_on) + ' 조치' : '') : n === 3 ? (q.cause_fixed_on ? Q.md(q.cause_fixed_on) + ' 확정' : '') : n === 4 ? (acts.length ? acts.filter(function (a) { return a.status === '완료'; }).length + '/' + acts.length + ' 완료' : '') : (q.status === '종결' ? Q.md(q.closed_on) + ' 승인' : q.status === '결재중' ? '결재 중' : '결재 전'); return '<div class="s ' + (n < cur || q.status === '종결' ? 'on' : n === cur ? 'cur' : '') + '"><i>' + n + '</i><div>' + s + '<small>' + esc(sub || '-') + '</small></div></div>'; }).join('');
+  // ①
+  chips('kindChips', Q.codeList('issue_kind').length ? Q.codeList('issue_kind') : ['유출', '공정', 'SQ레벨업', '고객요구', '기타'], kindSel, false, function (v) { kindSel = v; chips('kindChips', Q.codeList('issue_kind'), kindSel, false, arguments.callee); });
+  $('fOcc').value = q.occurred_on || Q.ymd(); $('fCustomer').value = q.customer || ''; $('fSource').value = q.source || ''; $('fProd').value = q.product_code || ''; $('fPname').value = q.product_name || ''; $('fDefect').value = q.defect || ''; $('fClass').value = q.defect_class || ''; $('fQty').value = q.qty || ''; $('fFreq').value = q.freq || ''; $('fLot').value = q.lot_no || ''; $('fDesc').value = q.description || '';
+  renderCause();
+  // ②
+  $('fFaOn').value = q.first_action_on || ''; $('fFaSum').value = q.first_action_summary || '';
+  chips('faKindChips', FA_KINDS, faKindSel, false, function (v) { faKindSel = (faKindSel === v ? '' : v); chips('faKindChips', FA_KINDS, faKindSel, false, arguments.callee); });
+  renderLogs();
+  // ③
+  renderTeam(); $('fCauseOn').value = q.cause_fixed_on || ''; whyRows('whyProd', q.why_prod || []); whyRows('whyOut', q.why_out || []); $('fRootProd').value = q.root_cause_prod || ''; $('fRootOut').value = q.root_cause_out || '';
+  // ④
+  renderActs(); renderVerify(); renderPrev(); $('fFinalOn').value = q.final_done_on || '';
+  // ⑤
+  $('btnRs').style.display = (q.no && canEdit && (q.status === '진행' || q.status === '반려')) ? '' : 'none';
+  renderPhotos(); renderLosses();
+  ['st1Right', 'st2Right', 'st3Right', 'st4Right'].forEach(function (id, i) { $(id).innerHTML = q.stage > i + 1 || q.status === '종결' ? '<span class="chip done">완료</span>' : q.stage === i + 1 ? '<span class="chip st' + (i + 1) + '">현재</span>' : ''; });
+}
+function renderCause() { var list = Q.codeList('cause_dept').slice(); causeSel.forEach(function (c) { if (list.indexOf(c) === -1) list.push(c); }); chips('causeChips', list.concat(canEdit ? ['＋ 직접 입력'] : []), causeSel, true, function (v) { if (v === '＋ 직접 입력') { var x = prompt('귀책처 이름'); if (x && x.trim()) causeSel.push(x.trim()); } else { var i = causeSel.indexOf(v); if (i === -1) causeSel.push(v); else causeSel.splice(i, 1); } renderCause(); }); }
+function renderTeam() { $('teamChips').innerHTML = teamList.map(function (t, i) { return '<span class="on" data-i="' + i + '" title="누르면 빼기">' + esc(t.name) + (t.org ? ' <small style="opacity:.8">' + esc(t.org) + '</small>' : '') + '</span>'; }).join('') || '<span class="faint" style="border:none">아직 없음</span>'; $('teamChips').onclick = function (e) { var s = e.target.closest('span[data-i]'); if (!s || !canEdit) return; teamList.splice(Number(s.dataset.i), 1); renderTeam(); }; }
+var teamTimer = null;
+function teamSearch() { clearTimeout(teamTimer); teamTimer = setTimeout(async function () { var q = $('teamQ').value.trim(), p = $('teamPop'); if (!q) { p.style.display = 'none'; return; } var r = await db.rpc('hkht_cc_candidates', { p_q: q }); var rows = (r.data || []).filter(function (u) { return !teamList.some(function (t) { return t.emp_code === u.emp_code; }); }); p.style.display = ''; p.innerHTML = rows.length ? rows.map(function (u) { return '<div class="o" data-code="' + esc(u.emp_code) + '" data-name="' + esc(u.name) + '" data-org="' + esc(u.org || '') + '">' + esc(u.name) + ' <span class="sm">' + esc(u.emp_code) + (u.org ? ' · ' + esc(u.org) : '') + '</span></div>'; }).join('') : '<div class="sm" style="padding:6px">없음</div>'; p.onclick = function (e) { var o = e.target.closest('.o'); if (!o) return; teamList.push({ emp_code: o.dataset.code, name: o.dataset.name, org: o.dataset.org }); $('teamQ').value = ''; p.style.display = 'none'; renderTeam(); }; }, 250); }
+function renderLogs() { $('tl').innerHTML = logs.length ? logs.map(function (l) { var ph = photos.filter(function (p) { return p.log_id === l.id; }); return '<div class="e"><div class="m"><b>' + esc(Q.md(l.log_on)) + '</b>' + esc(l.created_name || '') + ' <span class="tag">' + esc(l.stage_tag) + '</span>' + (l.owner ? ' <span class="tag">담당 ' + esc(l.owner) + (l.due_on ? ' · 기한 ' + esc(Q.md(l.due_on)) : '') + '</span>' : '') + (canEdit || l.created_by === me.emp_code ? ' <a href="#" class="faint ed" onclick="return delLog(' + l.id + ')">삭제</a>' : '') + '</div><div class="t">' + esc(l.body) + (ph.length ? ' <span class="faint">📎 사진 ' + ph.length + '</span>' : '') + '</div></div>'; }).join('') : '<div class="sm" style="padding:6px 0">아직 경과가 없어요 — 아래에 한 줄씩 적으세요</div>'; }
+function renderActs() { $('acts').innerHTML = acts.length ? acts.map(function (a, i) { return '<tr data-id="' + a.id + '"><td>' + (i + 1) + '</td><td><select data-f="side" onchange="actChange(' + a.id + ',this)"><option' + (a.side === '발생' ? ' selected' : '') + '>발생</option><option' + (a.side === '검출' ? ' selected' : '') + '>검출</option></select></td><td><input data-f="body" value="' + esc(a.body) + '" onchange="actChange(' + a.id + ',this)"></td><td><input data-f="owner" value="' + esc(a.owner || '') + '" onchange="actChange(' + a.id + ',this)"></td><td><input type="date" data-f="due_on" value="' + esc(a.due_on || '') + '" onchange="actChange(' + a.id + ',this)"></td><td><input type="date" data-f="done_on" value="' + esc(a.done_on || '') + '" onchange="actChange(' + a.id + ',this)"></td><td><input type="date" data-f="applied_on" value="' + esc(a.applied_on || '') + '" onchange="actChange(' + a.id + ',this)"></td><td><select data-f="status" onchange="actChange(' + a.id + ',this)"><option' + (a.status === '진행' ? ' selected' : '') + '>진행</option><option' + (a.status === '완료' ? ' selected' : '') + '>완료</option></select></td><td><button class="x ed" onclick="delAct(' + a.id + ')">✕</button></td></tr>'; }).join('') : '<tr><td colspan="9" class="sm" style="padding:8px">대책이 아직 없어요</td></tr>'; }
+function renderVerify() { var v = issue.verify || {}; $('ver').innerHTML = [1, 2, 3].map(function (n) { var x = v['lot' + n] || {}; return '<div class="l"><input type="checkbox" data-n="' + n + '"' + (x.ok ? ' checked' : '') + ' onchange="verChange()"> ' + n + ' Lot' + (n === 1 ? ' — 동일문제 재발 없음' : '') + ' <input type="date" data-n="' + n + '" value="' + esc(x.on || '') + '" onchange="verChange()"></div>'; }).join(''); }
+function verChange() { var v = {}; [1, 2, 3].forEach(function (n) { v['lot' + n] = { ok: $('ver').querySelector('input[type=checkbox][data-n="' + n + '"]').checked, on: $('ver').querySelector('input[type=date][data-n="' + n + '"]').value || null }; }); issue.verify = v; markDirty(); }
+function renderPrev() { var p = issue.prevention || {}; $('prev').innerHTML = Q.PREVENTION.map(function (k) { var x = p[k] || {}; return '<label><input type="checkbox" data-k="' + esc(k) + '"' + (x.ok ? ' checked' : '') + ' onchange="prevChange()"> ' + esc(k) + ' <input data-k="' + esc(k) + '" data-f="owner" value="' + esc(x.owner || '') + '" placeholder="담당" style="width:60px;height:24px;font-size:11px;border:1px solid #e2e8f0;border-radius:5px;padding:0 4px" onchange="prevChange()"><input type="date" data-k="' + esc(k) + '" data-f="on" value="' + esc(x.on || '') + '" style="height:24px;font-size:11px;border:1px solid #e2e8f0;border-radius:5px" onchange="prevChange()"></label>'; }).join(''); }
+function prevChange() { var p = {}; Q.PREVENTION.forEach(function (k) { var w = $('prev'); p[k] = { ok: w.querySelector('input[type=checkbox][data-k="' + k + '"]').checked, owner: w.querySelector('input[data-f=owner][data-k="' + k + '"]').value || null, on: w.querySelector('input[data-f=on][data-k="' + k + '"]').value || null }; }); issue.prevention = p; markDirty(); }
+function markDirty() { $('btnSave').classList.add('dirty'); }
+document.addEventListener('input', function (e) { if (e.target.closest('#app .fg, #app .why')) markDirty(); });
+async function renderPhotos() {
+  var paths = photos.map(function (p) { return p.thumb_path || p.path; }); var urls = paths.length ? await Q.signedMany(db, paths, 1800) : {};
+  ['불량', '현황', '대책'].forEach(function (tag) { var list = photos.filter(function (p) { return p.tag === tag; }); var el = $('ph' + tag); if (!el) return;
+    el.innerHTML = list.map(function (p, i) { return '<div class="th" data-id="' + p.id + '" data-tag="' + tag + '" data-i="' + i + '" title="' + esc(p.caption || '') + '"><img src="' + esc(urls[p.thumb_path || p.path] || '') + '" alt=""><span>' + esc(p.caption || Q.md(p.created_at)) + '</span>' + (canEdit || p.created_by === me.emp_code ? '<b class="ed" onclick="event.stopPropagation();delPhoto(' + p.id + ')">✕</b>' : '') + '</div>'; }).join('') + (canEdit && issue.id ? '<div class="add" onclick="openPhoto(\'' + tag + '\')">＋ 사진</div>' : '');
+    el.onclick = function (e) { var d = e.target.closest('.th'); if (!d) return; openLightbox(tag, Number(d.dataset.i)); }; });
+}
+async function openLightbox(tag, i) { var list = photos.filter(function (p) { return p.tag === tag; }); var urls = await Q.signedMany(db, list.map(function (p) { return p.path; }), 600); Q.lightbox(list.map(function (p) { return { url: urls[p.path], caption: tag + ' · ' + (p.caption || '') + ' · ' + Q.md(p.created_at) + ' ' + (p.created_name || '') }; }), i); }
+function lossCalcText(l) { if (l.hours != null && l.headcount != null) return l.hours + 'h × ' + l.headcount + '명 × ' + esc(l.grade || '') + (l.amount && l.hours * l.headcount ? ' (' + Q.won(l.amount / (l.hours * l.headcount)) + '원/h)' : ''); if (l.qty != null) return Q.won(l.qty) + 'EA × 단가'; return l.amount_manual ? '금액 직접' : ''; }
+function renderLosses() { var sum = losses.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0), byPayer = {}; losses.forEach(function (l) { byPayer[l.payer] = (byPayer[l.payer] || 0) + Number(l.amount || 0); });
+  $('lossSum').textContent = '(합계 ' + Q.won(sum) + '원' + (Object.keys(byPayer).length ? ' · ' + Object.keys(byPayer).map(function (k) { return k + ' ' + Q.won(byPayer[k]); }).join(' · ') : '') + ')';
+  $('losses').innerHTML = losses.length ? losses.map(function (l) { return '<tr><td>' + esc(Q.md(l.loss_on)) + '</td><td><span class="chip ' + (l.side === 'ext' ? 'ext' : 'int') + '">' + esc(l.item) + '</span></td><td class="sm">' + lossCalcText(l) + '</td><td class="r">' + Q.won(l.amount) + '</td><td><span class="chip pay-' + ({ '사내': 'in', '외주': 'ven', '고객': 'cust', '면제': 'cust' }[l.payer] || 'in') + '">' + esc(l.payer) + (l.payer_name ? ' · ' + esc(l.payer_name) : '') + '</span></td><td>' + (l.claim_status && l.claim_status !== 'none' ? '<span class="chip st' + ({ planned: '2', claimed: '3', recovered: '5' }[l.claim_status] || '1') + '">' + esc(Q.CLAIM_KO[l.claim_status]) + (l.claimed_on ? ' ' + esc(Q.md(l.claimed_on)) : '') + '</span>' : '<span class="faint">-</span>') + '</td><td class="sm">' + esc(l.memo || '') + '</td><td class="ed"><button class="mini" onclick="openLoss(' + l.id + ')">수정</button></td></tr>'; }).join('') : '<tr><td colspan="8" class="sm" style="padding:8px">손실 줄이 아직 없어요</td></tr>'; }
+
+// ── 저장 ──
+function readIssue() {
+  return { id: issue.id || null, kind: kindSel, occurred_on: $('fOcc').value, customer: $('fCustomer').value.trim() || null, source: $('fSource').value || null, product_code: $('fProd').value.trim(), product_name: $('fPname').value.trim() || null, defect: $('fDefect').value.trim(), defect_class: $('fClass').value || null, qty: $('fQty').value.trim() || null, freq: $('fFreq').value.trim() || null, lot_no: $('fLot').value.trim() || null, cause_depts: causeSel, description: $('fDesc').value.trim() || null,
+    first_action_on: $('fFaOn').value || null, first_action_summary: $('fFaSum').value.trim() || null, first_action_kind: faKindSel || null, team: teamList, cause_fixed_on: $('fCauseOn').value || null, why_prod: readWhy('whyProd'), why_out: readWhy('whyOut'), root_cause_prod: $('fRootProd').value.trim() || null, root_cause_out: $('fRootOut').value.trim() || null,
+    final_done_on: $('fFinalOn').value || null, verify: issue.verify || {}, prevention: issue.prevention || {}, stage: autoStage() };
+}
+function autoStage() { var s = 1; if ($('fFaSum').value.trim() || $('fFaOn').value || logs.length) s = 2; if (readWhy('whyProd').some(Boolean) || readWhy('whyOut').some(Boolean) || $('fRootProd').value.trim() || $('fRootOut').value.trim() || $('fCauseOn').value) s = 3; if (acts.length || $('fFinalOn').value) s = 4; return Math.max(s, Math.min(issue.stage || 1, 4)); }
+async function saveIssue() {
+  if (!canEdit || busy) return; var p; try { p = readIssue(); if (!p.occurred_on) throw new Error('발생일을 적어 주세요'); if (!p.product_code) throw new Error('품번을 적어 주세요'); if (!p.defect) throw new Error('불량현상을 적어 주세요'); } catch (e) { toast(e.message, 'error'); return; }
+  busy = true; var r = await db.rpc('hkht_qi_save', { p: p }); busy = false;
+  if (r.error) { toast('저장 실패: ' + r.error.message, 'error'); return; }
+  var isNew = !issue.id; issue = r.data; $('btnSave').classList.remove('dirty'); toast((issue.no || '') + ' 저장했어요');
+  if (isNew) { history.replaceState(null, '', 'quality_issue_detail.html?id=' + issue.id); await load(issue.id); } else render();
+}
+async function lookupProduct() { var c = $('fProd').value.trim(); if (!c || $('fPname').value.trim()) return; try { var r = await db.from('products').select('product_name').eq('sabun', c).limit(1); if (r.data && r.data[0]) $('fPname').value = r.data[0].product_name || ''; } catch (e) {} }
+async function delIssue() { if (!issue.id) return; var why = prompt((issue.no || '') + ' 보고서를 삭제할까요? 사유를 적어 주세요'); if (why === null) return; var r = await db.rpc('hkht_qi_delete', { p_id: issue.id, p_reason: why || '' }); if (r.error) { toast('삭제 실패: ' + r.error.message, 'error'); return; } location.href = 'quality_issue.html'; }
+// ── 경과 ──
+function ensureSaved() { if (!issue.id) { toast('먼저 보고서를 저장해 주세요 (번호가 있어야 경과·사진·손실을 붙일 수 있어요)', 'error'); return false; } return true; }
+function openLog() { if (!ensureSaved()) return; $('lgOn').value = Q.ymd(); $('lgTag2').value = issue.stage >= 4 ? '최종조치' : issue.stage === 3 ? '원인분석' : '1차조치'; $('lgBody2').value = ''; $('lgOwner').value = ''; $('lgDue').value = ''; $('lgFiles').value = ''; $('lmo').classList.add('show'); setTimeout(function () { $('lgBody2').focus(); }, 50); }
+async function addLogQuick() { if (!ensureSaved()) return; var body = $('lgBody').value.trim(); if (!body) return; var r = await db.rpc('hkht_qi_log_add', { p: { issue_id: issue.id, log_on: Q.ymd(), stage_tag: $('lgTag').value, body: body } }); if (r.error) { toast('경과 추가 실패: ' + r.error.message, 'error'); return; } $('lgBody').value = ''; logs.push(r.data); renderLogs(); toast('경과를 추가했어요'); }
+async function addLog() { if (!ensureSaved()) return; var body = $('lgBody2').value.trim(); if (!body) { toast('내용을 적어 주세요', 'error'); return; } var g = $('lgGo'); g.disabled = true;
+  var r = await db.rpc('hkht_qi_log_add', { p: { issue_id: issue.id, log_on: $('lgOn').value || Q.ymd(), stage_tag: $('lgTag2').value, body: body, owner: $('lgOwner').value.trim() || null, due_on: $('lgDue').value || null } }); g.disabled = false;
+  if (r.error) { toast('경과 추가 실패: ' + r.error.message, 'error'); return; } logs.push(r.data);
+  var fs = Array.prototype.slice.call($('lgFiles').files || []); if (fs.length) await uploadFiles(fs, $('lgTag2').value === '최종조치' ? '대책' : $('lgTag2').value === '1차조치' ? '현황' : '현황', '', r.data.id);
+  closeMo('lmo'); renderLogs(); toast('경과를 추가했어요'); }
+async function delLog(id) { if (!confirm('이 경과를 삭제할까요?')) return false; var r = await db.rpc('hkht_qi_log_delete', { p_id: id }); if (r.error) { toast(r.error.message, 'error'); return false; } logs = logs.filter(function (l) { return l.id !== id; }); renderLogs(); return false; }
+// ── 사진 ──
+function openPhoto(tag) { if (!ensureSaved()) return; $('phTag').value = tag || '불량'; $('phCap').value = ''; $('phFiles').value = ''; $('phMsg').textContent = ''; $('pmo').classList.add('show'); }
+async function addPhotos() { var fs = Array.prototype.slice.call($('phFiles').files || []); if (!fs.length) { toast('파일을 골라 주세요', 'error'); return; } $('phGo').disabled = true; await uploadFiles(fs, $('phTag').value, $('phCap').value.trim()); $('phGo').disabled = false; closeMo('pmo'); }
+async function uploadFiles(fs, tag, cap, logId) { var n = 0; for (var i = 0; i < fs.length; i++) { try { $('phMsg').textContent = (i + 1) + '/' + fs.length + ' 올리는 중…'; var up = await Q.uploadPhoto(db, issue.no, fs[i]); var r = await db.rpc('hkht_qi_photo_add', { p: { issue_id: issue.id, log_id: logId || null, tag: tag, path: up.path, thumb_path: up.thumb_path, caption: cap || null } }); if (r.error) throw new Error(r.error.message); photos.push(r.data); n++; } catch (e) { toast(e.message, 'error'); } } $('phMsg').textContent = ''; if (n) { toast('사진 ' + n + '장을 올렸어요'); renderPhotos(); renderLogs(); } }
+async function delPhoto(id) { if (!confirm('사진을 삭제할까요?')) return; var r = await db.rpc('hkht_qi_photo_delete', { p_id: id }); if (r.error) { toast(r.error.message, 'error'); return; } photos = photos.filter(function (p) { return p.id !== id; }); renderPhotos(); renderLogs(); }
+// ── 대책 ──
+async function addAct() { if (!ensureSaved()) return; var body = prompt('조치 내용'); if (!body || !body.trim()) return; var r = await db.rpc('hkht_qi_action_save', { p: { issue_id: issue.id, side: '발생', body: body.trim() } }); if (r.error) { toast(r.error.message, 'error'); return; } acts.push(r.data); renderActs(); if (issue.stage < 4) { issue.stage = 4; } render(); }
+var actTimer = {};
+function actChange(id, el) { var tr = el.closest('tr'), p = { id: id, issue_id: issue.id }; tr.querySelectorAll('[data-f]').forEach(function (x) { p[x.dataset.f] = x.value || null; }); clearTimeout(actTimer[id]); actTimer[id] = setTimeout(async function () { var r = await db.rpc('hkht_qi_action_save', { p: p }); if (r.error) { toast('대책 저장 실패: ' + r.error.message, 'error'); return; } var i = acts.findIndex(function (a) { return a.id === id; }); if (i !== -1) acts[i] = r.data; toast('대책을 저장했어요'); }, 400); }
+async function delAct(id) { if (!confirm('이 대책을 삭제할까요?')) return; var r = await db.rpc('hkht_qi_action_delete', { p_id: id }); if (r.error) { toast(r.error.message, 'error'); return; } acts = acts.filter(function (a) { return a.id !== id; }); renderActs(); }
+// ── 손실 ──
+var lossEditId = null;
+function lossItemDef(name) { return Q.LOSS_ITEMS.filter(function (x) { return x.name === name; })[0]; }
+function openLoss(id) { if (!ensureSaved()) return; lossEditId = id || null; var l = id ? losses.filter(function (x) { return x.id === id; })[0] : null;
+  $('lsTitle').textContent = l ? '손실 줄 수정' : '손실 줄 추가'; $('lsDel').style.display = l ? '' : 'none';
+  var sel = l ? l.item : Q.LOSS_ITEMS[0].name; chips('lsItems', Q.LOSS_ITEMS.map(function (x) { return x.name; }), sel, false, function (v) { chips('lsItems', Q.LOSS_ITEMS.map(function (x) { return x.name; }), v, false, arguments.callee); lossFields(v); lossCalc(); });
+  $('lsOn').value = l ? l.loss_on : Q.ymd(); $('lsHours').value = l && l.hours != null ? l.hours : ''; $('lsHead').value = l && l.headcount != null ? l.headcount : ''; $('lsGrade').value = l && l.grade ? l.grade : '과장'; $('lsQty').value = l && l.qty != null ? l.qty : ''; $('lsUp').value = l && l.unit_price != null ? l.unit_price : ''; $('lsAmt').value = l && (l.amount_manual || (!l.hours && !l.qty)) ? l.amount : '';
+  $('lsPayer').value = l ? l.payer : '사내'; $('lsPayerName').value = l ? (l.payer_name || '') : ''; $('lsClaim').value = l ? l.claim_status : 'none'; $('lsClaimed').value = l ? (l.claimed_on || '') : ''; $('lsRecovered').value = l ? (l.recovered_on || '') : ''; $('lsMemo').value = l ? (l.memo || '') : '';
+  lossFields(sel); lossCalc(); $('lsmo').classList.add('show'); }
+function lossFields(name) { var d = lossItemDef(name) || { calc: 'amount' }; var rate = /rate/.test(d.calc), qty = /qty/.test(d.calc), amt = /amount/.test(d.calc) || d.calc === 'qty_or_amount'; document.querySelectorAll('#lsmo .ls-rate').forEach(function (e) { e.style.display = rate ? '' : 'none'; }); document.querySelectorAll('#lsmo .ls-qty').forEach(function (e) { e.style.display = qty ? '' : 'none'; }); document.querySelectorAll('#lsmo .ls-amt').forEach(function (e) { e.style.display = (amt || !rate) ? '' : 'none'; }); if ($('lsUpWrap').dataset.hr !== '1' && !(me.user_type === 'super' || me.user_type === 'admin' || ['경영지원팀장', '대표이사'].indexOf(me.role_title) !== -1 || String(me.department || '').indexOf('경영') === 0)) $('lsUpWrap').style.display = 'none'; }
+['lsHours', 'lsHead', 'lsGrade', 'lsQty', 'lsUp', 'lsAmt'].forEach(function (id) { document.addEventListener('input', function (e) { if (e.target.id === id) lossCalc(); }); });
+var rates = null;
+async function lossCalc() { if (!rates) { var r = await db.from('quality_rates').select('*').order('effective_from', { ascending: false }); rates = {}; (r.data || []).forEach(function (x) { if (!rates[x.grade]) rates[x.grade] = Number(x.hourly); }); }
+  var sel = document.querySelector('#lsItems span.on'); var name = sel ? sel.dataset.v : ''; var d = lossItemDef(name) || { calc: 'amount' }; var h = Number($('lsHours').value), n = Number($('lsHead').value), q = Number($('lsQty').value), up = Number($('lsUp').value), a = Number($('lsAmt').value); var t = '';
+  if (/rate/.test(d.calc) && h && n) { var rt = rates[$('lsGrade').value] || 0; t = h + 'h × ' + n + '명 × ' + Q.won(rt) + '원(' + $('lsGrade').value + ') = <b>' + Q.won(h * n * rt) + '원</b>'; }
+  else if (/qty/.test(d.calc) && q) { t = up ? Q.won(q) + 'EA × ' + Q.won(up) + '원 = <b>' + Q.won(q * up) + '원</b>' : Q.won(q) + 'EA × 품번 단가(기준정보) — 저장 시 계산' + (a ? ' · 금액 직접 ' + Q.won(a) + '원' : ''); }
+  else if (a) t = '금액 직접 <b>' + Q.won(a) + '원</b>'; else t = '시간·인원 또는 수량 또는 금액을 적어 주세요';
+  $('lsCalc').innerHTML = '계산: ' + t + ' <span class="sm">· ' + (d.side === 'ext' ? '외부 실패' : '내부 실패') + '</span>'; }
+async function saveLoss() { var sel = document.querySelector('#lsItems span.on'); if (!sel) { toast('항목을 골라 주세요', 'error'); return; } var p = { id: lossEditId, issue_id: issue.id, loss_on: $('lsOn').value, item: sel.dataset.v, hours: $('lsHours').value || null, headcount: $('lsHead').value || null, grade: $('lsGrade').value, qty: $('lsQty').value || null, unit_price: $('lsUp').value || null, amount: $('lsAmt').value || null, amount_manual: !!$('lsAmt').value && !($('lsHours').value && $('lsHead').value) && !($('lsQty').value && $('lsUp').value), payer: $('lsPayer').value, payer_name: $('lsPayerName').value.trim() || null, claim_status: $('lsClaim').value, claimed_on: $('lsClaimed').value || null, recovered_on: $('lsRecovered').value || null, memo: $('lsMemo').value.trim() || null };
+  $('lsGo').disabled = true; var r = await db.rpc('hkht_qi_loss_save', { p: p }); $('lsGo').disabled = false; if (r.error) { toast('저장 실패: ' + r.error.message, 'error'); return; }
+  var i = losses.findIndex(function (x) { return x.id === r.data.id; }); if (i === -1) losses.push(r.data); else losses[i] = r.data; closeMo('lsmo'); renderLosses(); render(); toast('손실 줄을 저장했어요 — ' + Q.won(r.data.amount) + '원'); }
+async function delLoss() { if (!lossEditId || !confirm('이 손실 줄을 삭제할까요?')) return; var r = await db.rpc('hkht_qi_loss_delete', { p_id: lossEditId }); if (r.error) { toast(r.error.message, 'error'); return; } losses = losses.filter(function (x) { return x.id !== lossEditId; }); closeMo('lsmo'); renderLosses(); render(); }
+// ── 결재 ──
+function rsKey() { return 'quality|' + issue.no; }
+async function refreshApproval() { var tb = $('signTb'); tb.innerHTML = '<tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr>'; if (!issue.no) return;
+  var r = await db.rpc('hkht_report_approval', { p_key: rsKey() }); if (r.error || !r.data) return; var a = r.data, steps = (a.steps || []).filter(function (x) { return x.status !== '건너뜀'; });
+  var cell = function (name, when) { return '<td><b>' + esc(name) + '</b><span>' + (when ? esc(when) : '&nbsp;') + '</span></td>'; }, fmt = function (t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+  tb.innerHTML = '<tr><th>작성</th>' + steps.map(function (x, i) { return '<th>' + (i === steps.length - 1 ? '승인' : '검토') + '</th>'; }).join('') + '</tr><tr>' + cell(a.requester_name || '', fmt(a.created_at)) + steps.map(function (x) { return cell(x.approver_name + (x.deputy_of ? '(대결)' : ''), x.status === '확인' ? fmt(x.decided_at) : (x.status === '반려' ? '반려' : '대기')); }).join('') + '</tr>';
+  $('rsNote').innerHTML = (a.status === '승인' ? '✓ 전자결재 <b>' + esc(a.no) + '</b> 최종 승인 — 종결' : '⏳ 전자결재 <b>' + esc(a.no) + '</b> 결재 진행 중 — ' + steps.filter(function (x) { return x.status === '확인'; }).length + '/' + steps.length + ' 확인') + ' · <a href="my_requests.html" style="color:#243bb2;font-weight:700">결재 내역 ↗</a>'; }
+function snapshot() { var sum = losses.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0); return { cards: [{ l: '발생처', n: issue.customer || '-' }, { l: '품번', n: issue.product_code || '-' }, { l: '불량현상', n: issue.defect || '-' }, { l: '경과 기록', n: String(logs.length) }, { l: '대책', n: acts.filter(function (a) { return a.status === '완료'; }).length + '/' + acts.length }, { l: '손실액', n: Q.won(sum) + '원' }, { l: '발생일', n: issue.occurred_on || '-' }, { l: '귀책처', n: (issue.cause_depts || []).join('·') || '-' }], logs: logs.length, prod: null, defect: null, rate: null }; }
+function openSubmit() { if (!issue.no) return; if ($('btnSave').classList.contains('dirty')) { toast('먼저 저장해 주세요', 'error'); return; }
+  var missing = []; if (!(issue.first_action_summary || logs.length)) missing.push('② 1차조치'); if (!(issue.root_cause_prod || issue.root_cause_out || (issue.why_prod || []).some(Boolean))) missing.push('③ 원인분석'); if (!acts.length) missing.push('④ 최종조치');
+  $('rsWarn').textContent = missing.length ? '⚠ 비어 있는 단계: ' + missing.join(' · ') + ' — 그래도 상신할 수 있어요' : '';
+  $('rsTitle').value = issue.no + ' ' + (issue.customer || '') + ' ' + (issue.product_code || '') + ' ' + (issue.defect || '') + ' 8D 완료보고'; $('rsMemo').value = '';
+  var s = snapshot(); $('rsSnap').innerHTML = s.cards.slice(0, 5).map(function (c) { return '<div><b>' + esc(c.n) + '</b><span>' + esc(c.l) + '</span></div>'; }).join('');
+  var lastCc = []; try { lastCc = JSON.parse(localStorage.getItem('hkht_quality_cc') || '[]'); } catch (e) {}
+  if (rsHL) rsHL.destroy(); rsHL = HkhtLine.mount($('rsLine'), { db: db, me: me, kind: 'report', noAutoCc: true, prefill: { line: [], cc: Array.isArray(lastCc) ? lastCc : [] } });
+  $('rsModal').classList.add('show'); }
+async function submitReport() { if (busy || !issue.no) return; var title = $('rsTitle').value.trim(); if (!title) { toast('제목을 적어 주세요', 'error'); return; } if (!rsHL || !rsHL.loaded()) { toast('결재선을 아직 불러오는 중이에요', 'error'); return; } if (!rsHL.line().length) { toast('결재자가 없어요', 'error'); return; }
+  var s = snapshot(), lp = rsHL.getPayload(); var payload = { source: 'portal', title: title, memo: $('rsMemo').value.trim() || null, line: lp.line, cc: lp.cc, report: { type: 'quality', key: rsKey(), proc: '품질이슈', from: issue.occurred_on, to: issue.occurred_on, prod: null, defect: null, rate: null, logs: s.logs, cards: s.cards, link: 'quality_issue_detail.html?id=' + issue.id } };
+  busy = true; $('rsGo').disabled = true; var r = await db.rpc('submit_request', { p_kind: 'report', p_payload: payload }); busy = false; $('rsGo').disabled = false;
+  if (r.error) { toast('상신 실패: ' + r.error.message, 'error'); return; } closeMo('rsModal'); try { localStorage.setItem('hkht_quality_cc', JSON.stringify(rsHL.cc())); } catch (e) {}
+  var res = r.data || {}; toast((res.no || '') + ' 상신 완료 — 결재선 ' + (res.steps || 0) + '단계'); await load(issue.id); }
+function openPrint() { window.open('quality_issue_8d.html?id=' + issue.id, '_blank'); }
+$('rsModal').addEventListener('click', function (e) { if (e.target === this) closeMo('rsModal'); });
+document.addEventListener('DOMContentLoaded', init);
+</script>
+<script src="topnav.js?v=20261223a"></script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>품질이슈 · 품질회의 - 업무포탈</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="topnav.css?v=20261223a">
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="quality.css?v=20261231">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261231"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js"></script>
+<script src="quality_common.js?v=20261231"></script>
+<style>
+.thb { display:flex; gap:3px; align-items:center; } .thb img { width:34px; height:28px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; cursor:zoom-in; } .thb i { font-style:normal; font-size:10.5px; color:#64748b; font-weight:700; }
+table.qi tr.rowc { cursor:pointer; } table.qi td.act { max-width:280px; }
+#meet { position:fixed; inset:0; background:var(--c-bg); z-index:600; overflow:auto; display:none; padding:14px 18px; } #meet.show { display:block; }
+.base-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; } @media(max-width:900px){ .base-grid { grid-template-columns:1fr; } }
+.codes span { display:inline-block; border:1px solid #cbd5e1; border-radius:999px; padding:3px 10px; font-size:12px; margin:2px; background:#fff; } .codes span.off { opacity:.45; text-decoration:line-through; }
+</style>
+</head>
+<body>
+<header id="topnav"></header>
+<div class="main">
+  <div class="page-header">
+    <div class="header-row">
+      <div><h1>품질이슈 · 품질회의</h1><div class="sub">유출·공정 불량 보고서(8D) 등록 → 주간 품질회의 목록 · 실패손실액 · 통계가 자동</div></div>
+      <div class="header-actions"><button id="btnNew" style="display:none;background:#243bb2;color:#fff;border-color:#243bb2" onclick="location.href='quality_issue_detail.html?new=1'">＋ 불량 보고서 작성</button><button onclick="exportXlsx()">📥 회의자료 엑셀</button></div>
+    </div>
+  </div>
+  <div class="container" id="app" style="display:none">
+    <div class="tabs"><div class="tab active" data-t="list" onclick="showTab('list')">이슈 목록 · 품질회의 <span class="n" id="nOpen">0</span></div><div class="tab" data-t="loss" onclick="showTab('loss')">실패손실액</div><div class="tab" data-t="stat" onclick="showTab('stat')">통계</div><div class="tab" data-t="base" onclick="showTab('base')">기준정보 <span class="faint" style="font-weight:500">경영지원·품질</span></div></div>
+
+    <div class="panel" id="p-list">
+      <div class="sum" id="sumCards"></div>
+      <div class="tools">
+        <select id="selYear" onchange="reload()"></select>
+        <select id="selWeek" onchange="renderList()"></select>
+        <span class="chips" id="kindF"></span>
+        <span class="chips" id="stF"><span class="on" data-v="open">미종결</span><span data-v="all">전체</span><span data-v="week">이번 주 신규</span><span data-v="appr">결재 중</span><span data-v="done">종결</span></span>
+        <input id="q" placeholder="품번 · 발생처 · 현상 검색" style="margin-left:auto;width:200px" oninput="renderList()"><button class="mini pri" onclick="openMeet()">▶ 회의 보기</button>
+      </div>
+      <div class="note blue" id="agendaNote"></div>
+      <table class="qi"><thead><tr><th>No</th><th>발생일</th><th>종류</th><th>발생처</th><th>품번 · 품명</th><th>불량현상</th><th>사진</th><th>귀책처</th><th>조치 <span class="faint">(1차 → 최종조치가 적히면 최종)</span></th><th>조치일</th><th>단계</th><th>최근 경과</th><th class="r">손실액</th><th>완료일</th><th class="r">경과</th></tr></thead><tbody id="tb"></tbody></table>
+      <div class="sm" style="margin-top:10px">단계 점: ① 불량내용 → ② 1차조치 → ③ 원인분석 → ④ 최종조치 → ⑤ 완료보고(결재). 경과 = 발생일 → 오늘(미종결) 또는 완료일. 30일 넘김 주황 · 60일 넘김 빨강.</div>
+    </div>
+
+    <div class="panel" id="p-loss" style="display:none">
+      <div class="tools"><select id="lsMonth" onchange="renderLoss()"></select><span class="chips" id="lsSide"><span class="on" data-v="all">전체</span><span data-v="ext">외부 실패</span><span data-v="int">내부 실패</span></span><span class="chips" id="lsPayerF"><span class="on" data-v="all">부담처 전체</span><span data-v="사내">사내</span><span data-v="외주">외주 귀책</span><span data-v="고객">고객</span><span data-v="면제">면제</span></span><button class="mini" style="margin-left:auto" onclick="exportLossXlsx()">📥 엑셀</button></div>
+      <div class="loss-sum" id="lossCards"></div>
+      <div class="two"><div><table class="qi"><thead><tr><th>일자</th><th>이슈</th><th>항목</th><th>계산 근거</th><th class="r">금액</th><th>부담처</th><th>청구</th></tr></thead><tbody id="lossTb"></tbody></table></div>
+        <div><div class="card"><h4>월별 손실액 (천원)</h4><div class="bars" id="lossBars"></div><div class="bars-x" id="lossBarsX"></div></div><div class="card"><h4>항목별</h4><table class="top" id="lossByItem"></table></div><div class="note">금액은 줄을 적으면 자동 계산 — 선별·재작업은 <b>시간 × 인원 × 직급 임율</b>, 교체·폐기는 <b>수량 × 품번 단가</b>, 클레임·외주 청구·운송은 금액 직접. 임율표·품번 단가는 기준정보 탭.</div></div></div>
+    </div>
+
+    <div class="panel" id="p-stat" style="display:none">
+      <div class="tools"><span class="sm" id="statTitle"></span><span class="chips" id="statKind"><span class="on" data-v="all">유출 + 공정</span><span data-v="유출">유출만</span><span data-v="공정">공정만</span></span></div>
+      <div class="stat">
+        <div class="card"><h4>월별 발생 건수 · 손실액</h4><div class="bars" id="statBars"></div><div class="bars-x" id="statBarsX"></div><div class="sm" style="margin-top:6px">연한 막대 = 건수 · 진한 막대 = 손실액(천원)</div><h4 style="margin-top:16px">상태</h4><table class="top" id="statStatus"></table></div>
+        <div class="card"><h4>발생처 TOP 5</h4><table class="top" id="topCustomer"></table><h4 style="margin-top:16px">품번 TOP 5</h4><table class="top" id="topProduct"></table></div>
+        <div class="card"><h4>불량현상 TOP 5</h4><table class="top" id="topDefect"></table><h4 style="margin-top:16px">귀책처 TOP 5</h4><table class="top" id="topCause"></table><div class="note" style="margin-top:12px;margin-bottom:0">검사원별 검출점수(100 − 건수)는 귀책처에 사람을 적지 않아 아직 없음 — 필요하면 2차에 "검출 검사원" 칸을 더합니다.</div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-base" style="display:none">
+      <div class="base-grid">
+        <div>
+          <div class="card"><h4>직급별 시간당 임율 (선별 · 재작업 계산용) <span class="faint" style="font-weight:500">경영지원·관리자</span></h4><table class="qi"><thead><tr><th>직급</th><th class="r">시간당 (원)</th><th>적용 시작</th></tr></thead><tbody id="rateTb"></tbody></table>
+            <div class="addrow ed-hr" style="margin-top:8px"><select id="rtGrade" style="height:34px;border:1px solid #d1d5db;border-radius:7px;font-family:inherit"></select><input id="rtHourly" placeholder="시간당 원" inputmode="numeric" style="width:120px"><input type="date" id="rtFrom"><button class="mini pri" onclick="saveRate()">새 임율 적용</button></div><div class="sm" style="margin-top:6px">새 임율은 적용 시작일 이후 줄부터 쓰이고, 이전 줄의 금액은 그대로 남습니다.</div></div>
+          <div class="card"><h4>품번 단가 (교체 · 폐기 계산용) <span class="faint" style="font-weight:500">경영지원·관리자만 보임</span></h4><div id="priceWrap"><table class="qi"><thead><tr><th>품번</th><th class="r">단가</th><th>메모</th><th>수정</th></tr></thead><tbody id="priceTb"></tbody></table>
+            <div class="addrow ed-hr" style="margin-top:8px"><input id="prCode" placeholder="품번" style="width:120px"><input id="prPrice" placeholder="단가(원)" inputmode="decimal" style="width:110px"><input id="prNote" placeholder="메모" style="width:160px"><button class="mini pri" onclick="savePrice()">저장</button></div></div></div>
+        </div>
+        <div>
+          <div class="card"><h4>선택 목록 (코드) <span class="faint" style="font-weight:500">품질·경영지원 — 누르면 사용/중지</span></h4><div id="codesWrap"></div></div>
+          <div class="card" id="legacyCard" style="display:none"><h4>이관 사진 일괄 등록 <span class="faint" style="font-weight:500">파일 이름 = 1104-503065_불량_1.jpg (이관 시트명) 또는 Q-0001_불량_1.jpg</span></h4><input type="file" id="lgcFiles" accept="image/*" multiple><div class="sm" id="lgcMsg" style="margin-top:6px">파일 이름 앞부분(이관 시트명 또는 Q-번호)으로 보고서를 찾고 가운데 태그(불량/현황/대책)로 붙입니다. 올릴 때 자동 축소 · 같은 파일을 두 번 올리면 두 장이 됩니다.</div><button class="mini pri" style="margin-top:8px" onclick="legacyUpload()">올리기</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 회의 보기 -->
+<div id="meet">
+  <div class="mt-bar"><h2 id="mtTitle">품질회의</h2><span class="pos" id="mtPos"></span><div class="nav"><span class="agenda" id="mtAgenda"></span><button onclick="mtMove(-1)">← 이전</button><button onclick="mtMove(1)">다음 →</button><button onclick="document.getElementById('meet').classList.remove('show')">닫기 Esc</button></div></div>
+  <div class="mt">
+    <div><div class="ph-main" id="mtPhoto"></div><div class="thumbs" id="mtThumbs"></div><div class="sm" style="margin-top:8px">사진을 누르면 화면 가득 · ← → 사진 넘김 · PgUp/PgDn 안건 넘김</div></div>
+    <div><div class="fact" id="mtFact"></div>
+      <div class="decide" id="mtDecide"><b style="font-size:13px">이번 회의 결정 · 지시</b><textarea id="mtBody" rows="2" placeholder="예: 1/15 PPAP 승인 즉시 2 Lot 검증 착수, 1월 3주차 회의에서 종결 여부 확인"></textarea><div class="row"><input id="mtOwner" placeholder="담당" style="width:120px"><input type="date" id="mtDue"><span class="faint">기한</span><button class="mini pri" style="margin-left:auto" onclick="mtSave()">경과 기록에 저장</button><a id="mtOpen" href="#" target="_blank" class="mini" style="text-decoration:none;line-height:26px">보고서 열기 ↗</a></div><div class="sm" style="margin-top:6px">저장하면 그 건의 경과 기록에 "회의결정" 태그로 남고, 목록의 "최근 경과"에 바로 보입니다.</div></div>
+    </div>
+  </div>
+</div>
+<script>
+var Q = window.HkhtQ, db, me, canEdit = false, isHr = false, issues = [], logsBy = {}, lossBy = {}, photoBy = {}, actsBy = {}, rates = [], prices = [], codesRaw = [], year = new Date().getFullYear(), kindF = 'all', stF = 'open', tab = 'list';
+function $(id) { return document.getElementById(id); } function esc(v) { return Q.esc(v); }
+function toast(m, t) { var el = $('toast') || (function () { var d = document.createElement('div'); d.id = 'toast'; d.className = 'toast'; document.body.appendChild(d); return d; })(); el.textContent = m; el.className = 'toast toast-' + (t || 'ok') + ' show'; clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('show'); }, 3200); }
+function showTab(k) { tab = k; document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('active', x.dataset.t === k); }); ['list', 'loss', 'stat', 'base'].forEach(function (x) { $('p-' + x).style.display = x === k ? '' : 'none'; }); if (k === 'loss') renderLoss(); if (k === 'stat') renderStat(); if (k === 'base') renderBase(); }
+function chipBind(id, onPick) { $(id).addEventListener('click', function (e) { var s = e.target.closest('span'); if (!s) return; $(id).querySelectorAll('span').forEach(function (x) { x.classList.toggle('on', x === s); }); onPick(s.dataset.v); }); }
+function weekOf(d) { var dt = new Date(d + 'T00:00:00'); var day = (dt.getDay() + 6) % 7; var mon = new Date(dt); mon.setDate(dt.getDate() - day); return Q.ymd(mon); }
+function weekLabel(mon) { var m = new Date(mon + 'T00:00:00'), sun = new Date(m); sun.setDate(m.getDate() + 6); var n = Math.ceil((m.getDate() + ((new Date(m.getFullYear(), m.getMonth(), 1).getDay() + 6) % 7)) / 7); return (m.getMonth() + 1) + '월 ' + n + '주차 (' + (m.getMonth() + 1) + '/' + m.getDate() + ' ~ ' + (sun.getMonth() + 1) + '/' + sun.getDate() + ')'; }
+async function init() {
+  me = await checkAuth(); if (!me) return; db = agClient();
+  canEdit = me.user_type === 'super' || me.user_type === 'admin' || String(me.department || '').indexOf('품질') === 0;
+  isHr = me.user_type === 'super' || me.user_type === 'admin' || ['경영지원팀장', '대표이사'].indexOf(me.role_title) !== -1 || String(me.department || '').indexOf('경영') === 0;
+  if (canEdit) { $('btnNew').style.display = ''; $('legacyCard').style.display = ''; }
+  if (!isHr) document.querySelectorAll('.ed-hr').forEach(function (e) { e.style.display = 'none'; });
+  await Q.loadCodes(db);
+  var y = new Date().getFullYear(); $('selYear').innerHTML = [y + 1, y, y - 1, y - 2].map(function (v) { return '<option' + (v === y ? ' selected' : '') + '>' + v + '</option>'; }).join('');
+  $('kindF').innerHTML = '<span class="on" data-v="all">전체</span>' + (Q.codeList('issue_kind').length ? Q.codeList('issue_kind') : ['유출', '공정', 'SQ레벨업', '고객요구']).map(function (k) { return '<span data-v="' + esc(k) + '">' + esc(k) + '</span>'; }).join('');
+  chipBind('kindF', function (v) { kindF = v; renderList(); }); chipBind('stF', function (v) { stF = v; renderList(); }); chipBind('lsSide', renderLoss); chipBind('lsPayerF', renderLoss); chipBind('statKind', renderStat);
+  $('rtGrade').innerHTML = Q.GRADES.map(function (g) { return '<option>' + g + '</option>'; }).join(''); $('rtFrom').value = Q.ymd();
+  await reload(); $('app').style.display = '';
+  document.addEventListener('keydown', function (e) { if (!$('meet').classList.contains('show')) return; if (e.key === 'Escape') { $('meet').classList.remove('show'); return; } if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return; if (e.key === 'PageDown') mtMove(1); if (e.key === 'PageUp') mtMove(-1); if (e.key === 'ArrowRight') mtPhotoMove(1); if (e.key === 'ArrowLeft') mtPhotoMove(-1); });
+  var qp = new URLSearchParams(location.search); if (qp.get('tab')) showTab(qp.get('tab'));
+}
+async function reload() {
+  year = Number($('selYear').value);
+  var r = await db.from('quality_issues').select('*').eq('year', year).order('occurred_on', { ascending: false }).order('id', { ascending: false }).limit(1000);
+  if (r.error) { $('tb').innerHTML = '<tr><td colspan="15" class="sm" style="padding:10px">' + esc(r.error.message) + (/does not exist|relation/.test(r.error.message) ? ' — DB 016 적용 전입니다' : '') + '</td></tr>'; return; }
+  issues = r.data || []; var ids = issues.map(function (q) { return q.id; }); logsBy = {}; lossBy = {}; photoBy = {}; actsBy = {};
+  if (ids.length) { var rs = await Promise.all([db.from('quality_issue_logs').select('id,issue_id,log_on,stage_tag,body,owner,due_on,created_name').in('issue_id', ids).order('log_on').order('id'), db.from('quality_losses').select('*').in('issue_id', ids).order('loss_on'), db.from('quality_issue_photos').select('id,issue_id,tag,path,thumb_path,caption').in('issue_id', ids).order('id'), db.from('quality_issue_actions').select('id,issue_id,body,status,done_on,applied_on,side').in('issue_id', ids).order('seq')]);
+    (rs[0].data || []).forEach(function (l) { (logsBy[l.issue_id] = logsBy[l.issue_id] || []).push(l); }); (rs[1].data || []).forEach(function (l) { (lossBy[l.issue_id] = lossBy[l.issue_id] || []).push(l); }); (rs[2].data || []).forEach(function (p) { (photoBy[p.issue_id] = photoBy[p.issue_id] || []).push(p); }); (rs[3].data || []).forEach(function (a) { (actsBy[a.issue_id] = actsBy[a.issue_id] || []).push(a); }); }
+  // 주차 목록(발생일 기준) + 이번 주
+  var weeks = {}; issues.forEach(function (q) { weeks[weekOf(q.occurred_on)] = true; }); var thisW = weekOf(Q.ymd()); weeks[thisW] = true;
+  var cur = $('selWeek').value; $('selWeek').innerHTML = Object.keys(weeks).sort().reverse().map(function (w) { return '<option value="' + w + '"' + (w === (cur || thisW) ? ' selected' : '') + '>' + weekLabel(w) + ' 회의</option>'; }).join('');
+  renderList(); if (tab !== 'list') showTab(tab);
+}
+function lossSum(id) { return (lossBy[id] || []).reduce(function (a, l) { return a + Number(l.amount || 0); }, 0); }
+function lastLog(q) { var ls = logsBy[q.id] || []; return ls.length ? ls[ls.length - 1] : null; }
+function actionCell(q) {   // 대표님 12/30: 최종조치가 적히면 최종, 아니면 1차
+  var ls = (logsBy[q.id] || []).filter(function (l) { return l.stage_tag === '최종조치'; }), acts = actsBy[q.id] || [];
+  if (ls.length || acts.length) { var last = ls.length ? ls[ls.length - 1] : null; var txt = last ? last.body : acts[acts.length - 1].body; var on = last ? last.log_on : (acts[acts.length - 1].done_on || q.final_done_on); return { tag: '최종', txt: txt, on: on || q.final_done_on }; }
+  return { tag: '1차', txt: q.first_action_summary || '', on: q.first_action_on };
+}
+function filtered() {
+  var week = $('selWeek').value, q = $('q').value.trim().toLowerCase();
+  return issues.filter(function (x) {
+    if (kindF !== 'all' && x.kind !== kindF) return false;
+    if (stF === 'open' && x.status === '종결') return false; if (stF === 'done' && x.status !== '종결') return false; if (stF === 'appr' && x.status !== '결재중') return false; if (stF === 'week' && weekOf(x.occurred_on) !== week) return false;
+    if (q && [x.no, x.customer, x.product_code, x.product_name, x.defect, (x.cause_depts || []).join(' ')].join(' ').toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+}
+async function renderList() {
+  var rows = filtered(), week = $('selWeek').value, today = Q.ymd();
+  var open = issues.filter(function (x) { return x.status !== '종결'; }), over30 = open.filter(function (x) { return Q.days(x.occurred_on) >= 30; }), newW = issues.filter(function (x) { return weekOf(x.occurred_on) === week; }), appr = issues.filter(function (x) { return x.status === '결재중'; });
+  var total = issues.reduce(function (a, q) { return a + lossSum(q.id); }, 0), ven = issues.reduce(function (a, q) { return a + (lossBy[q.id] || []).filter(function (l) { return l.payer === '외주'; }).reduce(function (b, l) { return b + Number(l.amount || 0); }, 0); }, 0);
+  $('nOpen').textContent = open.length;
+  $('sumCards').innerHTML = '<div class="c"><div class="l">' + year + '년 발생</div><div class="v">' + issues.length + '<small>건 · 유출 ' + issues.filter(function (x) { return x.kind === '유출'; }).length + ' · 공정 ' + issues.filter(function (x) { return x.kind === '공정'; }).length + '</small></div></div><div class="c warn"><div class="l">미종결</div><div class="v">' + open.length + '<small>건 · 30일 넘김 ' + over30.length + '</small></div></div><div class="c"><div class="l">이 주 신규 (' + esc(weekLabel(week).split(' (')[0]) + ')</div><div class="v">' + newW.length + '<small>건</small></div></div><div class="c"><div class="l">결재 진행 중</div><div class="v">' + appr.length + '<small>건</small></div></div><div class="c"><div class="l">' + year + '년 실패손실액</div><div class="v">' + Q.won(total / 1000) + '<small>천원 · 외주 청구 ' + Q.won(ven / 1000) + '</small></div></div>';
+  $('agendaNote').innerHTML = '이 주 회의 안건: 신규 ' + newW.length + '건 · 경과 30일 넘긴 미종결 ' + over30.length + '건 · 결재 진행 ' + appr.length + '건. 줄을 누르면 보고서(5단계)가 열리고, 회의 결정은 그 건의 <b>경과 기록</b>에 남깁니다.' + (canEdit ? '' : ' <span class="faint">(열람 전용 — 등록·수정은 품질관리팀)</span>');
+  var thumbPaths = []; rows.forEach(function (q) { (photoBy[q.id] || []).slice(0, 3).forEach(function (p) { thumbPaths.push(p.thumb_path || p.path); }); });
+  var urls = thumbPaths.length ? await Q.signedMany(db, thumbPaths, 1800) : {};
+  $('tb').innerHTML = rows.length ? rows.map(function (q) { var a = actionCell(q), ll = lastLog(q), age = Q.days(q.occurred_on, q.closed_on), ph = photoBy[q.id] || [], open = q.status !== '종결';
+    return '<tr class="rowc' + (open ? ' open' : '') + '" onclick="location.href=\'quality_issue_detail.html?id=' + q.id + '\'"><td>' + esc(q.no) + '</td><td>' + esc(Q.md(q.occurred_on)) + '</td><td>' + Q.kindChip(q.kind) + '</td><td>' + esc(q.customer || '') + '</td><td><b>' + esc(q.product_code || '') + '</b><br><span class="sm">' + esc(q.product_name || '') + '</span></td><td>' + esc(q.defect || '') + '</td><td>' + (ph.length ? '<div class="thb" onclick="event.stopPropagation();lb(' + q.id + ',0)">' + ph.slice(0, 3).map(function (p) { return '<img src="' + esc(urls[p.thumb_path || p.path] || '') + '" alt="">'; }).join('') + (ph.length > 3 ? '<i>+' + (ph.length - 3) + '</i>' : '') + '</div>' : '<span class="faint">-</span>') + '</td><td>' + esc((q.cause_depts || []).join(' · ')) + '</td><td class="act"><span class="chip ' + (a.tag === '최종' ? 'st4' : 'st1') + '" style="margin-right:4px">' + a.tag + '</span>' + esc(a.txt) + '</td><td>' + esc(Q.md(a.on || '')) + '</td><td>' + Q.stepsHtml(q) + '<br>' + Q.stageChip(q) + '</td><td class="sm">' + (ll ? esc(Q.md(ll.log_on)) + ' ' + esc(ll.body.slice(0, 60)) + (ll.body.length > 60 ? '…' : '') : '-') + '</td><td class="r">' + (lossSum(q.id) ? Q.won(lossSum(q.id)) : '-') + '</td><td>' + (q.closed_on ? esc(Q.md(q.closed_on)) : '<span class="faint">-</span>') + '</td><td class="r"><span class="age ' + Q.ageCls(age) + '">' + (age == null ? '-' : age + '일') + '</span></td></tr>'; }).join('') : '<tr><td colspan="15" class="sm" style="padding:12px">해당하는 이슈가 없어요</td></tr>';
+}
+async function lb(id, i) { var ph = photoBy[id] || []; var urls = await Q.signedMany(db, ph.map(function (p) { return p.path; }), 600); Q.lightbox(ph.map(function (p) { return { url: urls[p.path], caption: p.tag + (p.caption ? ' · ' + p.caption : '') }; }), i); }
+// ── 실패손실액 ──
+function allLosses() { var out = []; issues.forEach(function (q) { (lossBy[q.id] || []).forEach(function (l) { out.push(Object.assign({ _q: q }, l)); }); }); return out.sort(function (a, b) { return (b.loss_on || '').localeCompare(a.loss_on || '') || b.id - a.id; }); }
+function renderLoss() {
+  if (!$('lsMonth').options.length) $('lsMonth').innerHTML = '<option value="">' + year + '년 전체</option>' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<option value="' + ('0' + m).slice(-2) + '">' + m + '월</option>'; }).join('');
+  var side = $('lsSide').querySelector('.on').dataset.v, payer = $('lsPayerF').querySelector('.on').dataset.v, mon = $('lsMonth').value;
+  var all = allLosses(), rows = all.filter(function (l) { return (side === 'all' || l.side === side) && (payer === 'all' || l.payer === payer) && (!mon || String(l.loss_on).slice(5, 7) === mon); });
+  var sum = function (arr) { return arr.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0); };
+  $('lossCards').innerHTML = '<div class="c"><div class="l">총 실패손실액 (' + year + (mon ? '·' + Number(mon) + '월' : '') + ')</div><div class="v">' + Q.won(sum(rows)) + '<small style="font-size:12px;color:#64748b"> 원 · ' + rows.length + '줄</small></div></div><div class="c"><div class="l">사내 부담</div><div class="v">' + Q.won(sum(rows.filter(function (l) { return l.payer === '사내'; }))) + '</div></div><div class="c" style="background:#fff7ed;border-color:#fed7aa"><div class="l">외주 귀책 (청구 대상)</div><div class="v" style="color:#c2410c">' + Q.won(sum(rows.filter(function (l) { return l.payer === '외주'; }))) + '<small style="font-size:12px;color:#c2410c"> · 회수 ' + Q.won(sum(rows.filter(function (l) { return l.payer === '외주' && l.claim_status === 'recovered'; }))) + '</small></div></div><div class="c"><div class="l">고객 부담 · 면제</div><div class="v">' + Q.won(sum(rows.filter(function (l) { return l.payer === '고객' || l.payer === '면제'; }))) + '</div></div>';
+  $('lossTb').innerHTML = rows.length ? rows.map(function (l) { return '<tr class="rowc" onclick="location.href=\'quality_issue_detail.html?id=' + l.issue_id + '\'"><td>' + esc(Q.md(l.loss_on)) + '</td><td><b>' + esc(l._q.no) + '</b> ' + esc(l._q.product_code || '') + ' · ' + esc(l._q.customer || '') + '</td><td><span class="chip ' + l.side + '">' + esc(l.item) + '</span></td><td class="sm">' + (l.hours != null && l.headcount != null ? l.hours + 'h × ' + l.headcount + '명 × ' + esc(l.grade || '') : l.qty != null ? Q.won(l.qty) + 'EA × 단가' : '금액 직접') + '</td><td class="r">' + Q.won(l.amount) + '</td><td><span class="chip pay-' + ({ '사내': 'in', '외주': 'ven', '고객': 'cust', '면제': 'cust' }[l.payer] || 'in') + '">' + esc(l.payer) + (l.payer_name ? ' · ' + esc(l.payer_name) : '') + '</span></td><td>' + (l.claim_status !== 'none' ? '<span class="chip st' + ({ planned: '2', claimed: '3', recovered: '5' }[l.claim_status] || '1') + '">' + esc(Q.CLAIM_KO[l.claim_status]) + '</span>' : '<span class="faint">-</span>') + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="sm" style="padding:12px">손실 줄이 없어요</td></tr>';
+  var byM = {}; all.filter(function (l) { return (side === 'all' || l.side === side) && (payer === 'all' || l.payer === payer); }).forEach(function (l) { var m = Number(String(l.loss_on).slice(5, 7)); byM[m] = (byM[m] || 0) + Number(l.amount || 0); }); var mx = Math.max.apply(null, [1].concat(Object.keys(byM).map(function (k) { return byM[k]; })));
+  $('lossBars').innerHTML = [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<div style="height:' + Math.round((byM[m] || 0) / mx * 100) + '%"><b>' + (byM[m] ? Q.won(byM[m] / 1000) : '') + '</b></div>'; }).join(''); $('lossBarsX').innerHTML = [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<span>' + m + '</span>'; }).join('');
+  var byI = {}; rows.forEach(function (l) { byI[l.item] = (byI[l.item] || 0) + Number(l.amount || 0); }); var tot = sum(rows) || 1;
+  $('lossByItem').innerHTML = Object.keys(byI).sort(function (a, b) { return byI[b] - byI[a]; }).map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="r">' + Q.won(byI[k] / 1000) + '천</td></tr><tr><td colspan="2"><div class="pb"><i style="width:' + Math.round(byI[k] / tot * 100) + '%"></i></div></td></tr>'; }).join('') || '<tr><td class="sm">-</td></tr>';
+}
+// ── 통계 ──
+function topTable(id, counter, total) { var keys = Object.keys(counter).sort(function (a, b) { return counter[b] - counter[a]; }).slice(0, 5), mx = counter[keys[0]] || 1; $(id).innerHTML = keys.length ? keys.map(function (k, i) { return '<tr><td>' + (i + 1) + ' ' + esc(k) + '</td><td class="r">' + counter[k] + '건 · ' + Math.round(counter[k] / (total || 1) * 100) + '%</td></tr><tr><td colspan="2"><div class="pb"><i style="width:' + Math.round(counter[k] / mx * 100) + '%"></i></div></td></tr>'; }).join('') : '<tr><td class="sm">-</td></tr>'; }
+function renderStat() {
+  var k = $('statKind').querySelector('.on').dataset.v, rows = issues.filter(function (q) { return k === 'all' ? (q.kind === '유출' || q.kind === '공정') : q.kind === k; });
+  $('statTitle').textContent = year + '년 · ' + rows.length + '건';
+  var byM = {}, lossM = {}; rows.forEach(function (q) { var m = Number(String(q.occurred_on).slice(5, 7)); byM[m] = (byM[m] || 0) + 1; (lossBy[q.id] || []).forEach(function (l) { var lm = Number(String(l.loss_on).slice(5, 7)); lossM[lm] = (lossM[lm] || 0) + Number(l.amount || 0); }); });
+  var mxC = Math.max.apply(null, [1].concat(Object.keys(byM).map(function (x) { return byM[x]; }))), mxL = Math.max.apply(null, [1].concat(Object.keys(lossM).map(function (x) { return lossM[x]; })));
+  $('statBars').innerHTML = [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<div style="height:' + Math.round((byM[m] || 0) / mxC * 100) + '%"><i style="height:' + Math.round((lossM[m] || 0) / mxL * 100) + '%"></i><b>' + (byM[m] || '') + '</b></div>'; }).join(''); $('statBarsX').innerHTML = [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<span>' + m + '</span>'; }).join('');
+  var st = {}; rows.forEach(function (q) { var s = q.status === '종결' ? '종결' : q.status === '결재중' ? '결재 중' : '진행 (' + Q.STAGES[q.stage - 1] + ')'; st[s] = (st[s] || 0) + 1; }); $('statStatus').innerHTML = Object.keys(st).map(function (s) { return '<tr><td>' + esc(s) + '</td><td class="r">' + st[s] + '건</td></tr>'; }).join('');
+  var c1 = {}, c2 = {}, c3 = {}, c4 = {}; rows.forEach(function (q) { if (q.customer) c1[q.customer] = (c1[q.customer] || 0) + 1; if (q.product_code) c2[q.product_code + (q.product_name ? ' ' + q.product_name : '')] = (c2[q.product_code + (q.product_name ? ' ' + q.product_name : '')] || 0) + 1; if (q.defect) c3[q.defect] = (c3[q.defect] || 0) + 1; (q.cause_depts || []).forEach(function (d) { c4[d] = (c4[d] || 0) + 1; }); });
+  topTable('topCustomer', c1, rows.length); topTable('topProduct', c2, rows.length); topTable('topDefect', c3, rows.length); topTable('topCause', c4, rows.length);
+}
+// ── 기준정보 ──
+async function renderBase() {
+  var r = await db.from('quality_rates').select('*').order('grade').order('effective_from', { ascending: false }); rates = r.data || [];
+  var seen = {}; $('rateTb').innerHTML = rates.filter(function (x) { if (seen[x.grade]) return false; seen[x.grade] = true; return true; }).sort(function (a, b) { return Q.GRADES.indexOf(a.grade) - Q.GRADES.indexOf(b.grade); }).map(function (x) { return '<tr><td>' + esc(x.grade) + '</td><td class="r">' + Q.won(x.hourly) + '</td><td>' + esc(x.effective_from) + '</td></tr>'; }).join('') || '<tr><td colspan="3" class="sm">임율이 없어요</td></tr>';
+  if (isHr) { var p = await db.from('product_prices').select('*').order('product_code'); prices = p.data || []; $('priceTb').innerHTML = prices.length ? prices.map(function (x) { return '<tr><td>' + esc(x.product_code) + '</td><td class="r">' + Q.won(x.unit_price) + '</td><td class="sm">' + esc(x.note || '') + '</td><td><button class="mini" onclick="editPrice(\'' + esc(x.product_code) + '\',' + x.unit_price + ')">수정</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="sm">등록된 단가가 없어요 — 교체·폐기 금액 자동 계산에 쓰입니다</td></tr>'; } else $('priceWrap').innerHTML = '<div class="sm">단가는 경영지원·관리자만 볼 수 있어요. 손실 줄에서 수량만 넣으면 금액은 자동으로 계산됩니다.</div>';
+  var c = await db.from('quality_codes').select('*').order('kind').order('sort').order('name'); codesRaw = c.data || [];
+  var KINDS = [['customer', '발생처'], ['defect', '불량현상'], ['cause_dept', '귀책처'], ['issue_kind', '이슈 종류'], ['defect_class', '불량구분'], ['source', '접수 경로']];
+  $('codesWrap').innerHTML = KINDS.map(function (k) { return '<div style="margin-bottom:10px"><div class="sm" style="font-weight:700;color:#334155;margin-bottom:4px">' + k[1] + ' <span class="faint">' + codesRaw.filter(function (x) { return x.kind === k[0] && x.active; }).length + '</span>' + (canEdit || isHr ? ' <a href="#" class="faint" onclick="return addCode(\'' + k[0] + '\')">＋ 추가</a>' : '') + '</div><div class="codes">' + codesRaw.filter(function (x) { return x.kind === k[0]; }).map(function (x) { return '<span class="' + (x.active ? '' : 'off') + '" ' + (canEdit || isHr ? 'onclick="toggleCode(\'' + esc(x.kind) + '\',\'' + esc(x.name) + '\',' + x.sort + ',' + (!x.active) + ')" style="cursor:pointer"' : '') + '>' + esc(x.name) + '</span>'; }).join('') + '</div></div>'; }).join('');
+}
+async function saveRate() { var h = Number($('rtHourly').value); if (!h) { toast('시간당 임율을 적어 주세요', 'error'); return; } var r = await db.rpc('hkht_qi_rate_save', { p_grade: $('rtGrade').value, p_hourly: h, p_from: $('rtFrom').value || null }); if (r.error) { toast(r.error.message, 'error'); return; } $('rtHourly').value = ''; toast('임율을 저장했어요'); renderBase(); }
+function editPrice(code, price) { $('prCode').value = code; $('prPrice').value = price; $('prNote').value = ''; $('prPrice').focus(); }
+async function savePrice() { var r = await db.rpc('hkht_qi_price_save', { p_code: $('prCode').value.trim(), p_price: Number($('prPrice').value) || null, p_note: $('prNote').value.trim() || null }); if (r.error) { toast(r.error.message, 'error'); return; } $('prCode').value = $('prPrice').value = $('prNote').value = ''; toast('단가를 저장했어요'); renderBase(); }
+async function addCode(kind) { var n = prompt('추가할 이름'); if (!n || !n.trim()) return false; var r = await db.rpc('hkht_qi_code_save', { p_kind: kind, p_name: n.trim(), p_sort: 100, p_active: true }); if (r.error) { toast(r.error.message, 'error'); return false; } Q.codes = null; await Q.loadCodes(db); renderBase(); return false; }
+async function toggleCode(kind, name, sort, active) { var r = await db.rpc('hkht_qi_code_save', { p_kind: kind, p_name: name, p_sort: sort, p_active: active }); if (r.error) { toast(r.error.message, 'error'); return; } Q.codes = null; await Q.loadCodes(db); renderBase(); }
+async function legacyUpload() { var fs = Array.prototype.slice.call($('lgcFiles').files || []); if (!fs.length) { toast('파일을 골라 주세요', 'error'); return; } var byNo = {}; issues.forEach(function (q) { byNo[q.no] = q; });
+  var all = await db.from('quality_issues').select('id,no,legacy_sheet').limit(5000); (all.data || []).forEach(function (q) { byNo[q.no] = q; if (q.legacy_sheet) byNo[q.legacy_sheet] = q; });   // 번호(Q-0001) 또는 이관 시트명(1104-503065)으로 매칭
+  var ok = 0, bad = []; for (var i = 0; i < fs.length; i++) { var m = /^(.+?)_(불량|현황|대책)_\d+\./.exec(fs[i].name) || /^(Q-\d{4})_(불량|현황|대책)/.exec(fs[i].name); var q = m ? byNo[m[1]] : null; if (!q) { bad.push(fs[i].name); continue; } try { $('lgcMsg').textContent = (i + 1) + '/' + fs.length + ' ' + fs[i].name; var up = await Q.uploadPhoto(db, q.no, fs[i]); var r = await db.rpc('hkht_qi_photo_add', { p: { issue_id: q.id, tag: m[2], path: up.path, thumb_path: up.thumb_path, caption: '이관' } }); if (r.error) throw new Error(r.error.message); ok++; } catch (e) { bad.push(fs[i].name + ' (' + e.message + ')'); } }
+  $('lgcMsg').textContent = '올림 ' + ok + '장' + (bad.length ? ' · 건너뜀 ' + bad.length + ': ' + bad.slice(0, 5).join(', ') : ''); if (ok) reload(); }
+// ── 회의 보기 ──
+var mt = { list: [], i: 0, photos: [], pi: 0 };
+async function openMeet() { var rows = filtered(); if (!rows.length) { toast('안건이 없어요 — 필터를 확인해 주세요', 'error'); return; } mt.list = rows.slice().sort(function (a, b) { return (a.status === '종결') - (b.status === '종결') || String(b.occurred_on).localeCompare(String(a.occurred_on)); }); /* 미종결 먼저, 최근 발생 순 */ mt.i = 0; $('mtTitle').textContent = year + '년 ' + weekLabel($('selWeek').value).split(' (')[0] + ' 품질회의'; $('meet').classList.add('show'); mtShow(); }
+function mtMove(d) { mt.i = (mt.i + d + mt.list.length) % mt.list.length; mtShow(); }
+async function mtShow() { var q = mt.list[mt.i]; $('mtPos').textContent = '안건 ' + mt.list.length + '건 중 ' + (mt.i + 1) + '번째 · ' + esc(q.no);
+  $('mtAgenda').innerHTML = mt.list.map(function (x, i) { return '<i class="' + (i === mt.i ? 'cur' : x.status === '종결' ? 'done' : '') + '" onclick="mt.i=' + i + ';mtShow()" title="' + esc(x.no) + '">' + (i + 1) + '</i>'; }).join('');
+  var ls = logsBy[q.id] || [], acts = actsBy[q.id] || [], age = Q.days(q.occurred_on, q.closed_on), ll = ls.length ? ls[ls.length - 1] : null;
+  $('mtFact').innerHTML = '<div class="ttl"><b>' + esc(q.no) + '</b>' + Q.kindChip(q.kind) + Q.stageChip(q) + '<span class="meta">발생 ' + esc(Q.md(q.occurred_on)) + ' · 경과 <b class="age ' + Q.ageCls(age) + '">' + (age == null ? '-' : age + '일') + '</b> · 손실 ' + Q.won(lossSum(q.id)) + '원</span></div>'
+    + '<dl class="kv2"><dt>발생처</dt><dd>' + esc(q.customer || '-') + '</dd><dt>품번</dt><dd>' + esc((q.product_code || '') + ' ' + (q.product_name || '')) + '</dd><dt>불량현상</dt><dd>' + esc([q.defect, q.qty, q.freq].filter(Boolean).join(' · ')) + '</dd><dt>귀책처</dt><dd>' + esc((q.cause_depts || []).join(' · ') || '-') + '</dd></dl>'
+    + '<h4>② 1차조치' + (q.first_action_on ? ' (' + esc(Q.md(q.first_action_on)) + ')' : '') + '</h4><div class="p">' + esc(q.first_action_summary || '-') + '</div>'
+    + '<h4>③ 근본 원인</h4><div class="p">' + esc([q.root_cause_prod, q.root_cause_out].filter(Boolean).join(' / ') || '-') + '</div>'
+    + '<h4>④ 최종조치 · ' + acts.filter(function (a) { return a.status === '완료'; }).length + '/' + acts.length + ' 완료</h4><div class="p">' + (acts.length ? acts.map(function (a) { return (a.status === '완료' ? '✓ ' : '⏳ ') + esc(a.body) + (a.done_on ? ' (' + esc(Q.md(a.done_on)) + ')' : ''); }).join(' · ') : '-') + '</div>'
+    + '<h4>최근 경과</h4><div class="p">' + (ll ? '<b>' + esc(Q.md(ll.log_on)) + '</b> ' + esc(ll.body) : '-') + '</div>';
+  $('mtOpen').href = 'quality_issue_detail.html?id=' + q.id; $('mtBody').value = ''; $('mtOwner').value = ''; $('mtDue').value = ''; $('mtDecide').style.display = canEdit ? '' : 'none';
+  mt.photos = photoBy[q.id] || []; mt.pi = 0; var urls = await Q.signedMany(db, mt.photos.map(function (p) { return p.thumb_path || p.path; }), 1800); mt.thumbUrls = urls; mtPhotoShow(); }
+async function mtPhotoShow() { var ph = mt.photos; if (!ph.length) { $('mtPhoto').innerHTML = '<div class="empty">사진 없음</div>'; $('mtThumbs').innerHTML = ''; return; } var p = ph[mt.pi]; var full = await Q.signed(db, p.path, 600);
+  $('mtPhoto').innerHTML = '<img src="' + esc(full) + '" alt="" onclick="lb(' + p.issue_id + ',' + mt.pi + ')"><button class="arr l" onclick="mtPhotoMove(-1)">‹</button><button class="arr r" onclick="mtPhotoMove(1)">›</button><div class="cap"><b>' + esc(p.tag) + ' 사진 ' + (mt.pi + 1) + '/' + ph.length + '</b>' + esc(p.caption || '') + '</div>';
+  $('mtThumbs').innerHTML = ph.map(function (x, i) { return '<div class="' + (i === mt.pi ? 'on' : '') + '" onclick="mt.pi=' + i + ';mtPhotoShow()"><img src="' + esc(mt.thumbUrls[x.thumb_path || x.path] || '') + '" alt=""><span>' + esc(x.tag) + '</span></div>'; }).join(''); }
+function mtPhotoMove(d) { if (!mt.photos.length) return; mt.pi = (mt.pi + d + mt.photos.length) % mt.photos.length; mtPhotoShow(); }
+async function mtSave() { var q = mt.list[mt.i], body = $('mtBody').value.trim(); if (!body) { toast('결정 내용을 적어 주세요', 'error'); return; } var r = await db.rpc('hkht_qi_log_add', { p: { issue_id: q.id, log_on: Q.ymd(), stage_tag: '회의결정', body: body, owner: $('mtOwner').value.trim() || null, due_on: $('mtDue').value || null } }); if (r.error) { toast(r.error.message, 'error'); return; } (logsBy[q.id] = logsBy[q.id] || []).push(r.data); toast('경과 기록에 저장했어요'); mtShow(); renderList(); }
+// ── 엑셀 ──
+function exportXlsx() { var rows = filtered(); var aoa = [['No', '발생일', '종류', '발생처', '품번', '품명', '불량현상', '불량구분', '수량', '귀책처', '1차조치', '1차 조치일', '근본 원인(발생)', '근본 원인(유출)', '최종조치', '최종 조치일', '단계', '상태', '최근 경과', '손실액', '완료일', '경과일']];
+  rows.forEach(function (q) { var a = actionCell(q), ll = lastLog(q); aoa.push([q.no, q.occurred_on, q.kind, q.customer || '', q.product_code || '', q.product_name || '', q.defect || '', q.defect_class || '', q.qty || '', (q.cause_depts || []).join(', '), q.first_action_summary || '', q.first_action_on || '', q.root_cause_prod || '', q.root_cause_out || '', a.tag === '최종' ? a.txt : '', q.final_done_on || '', Q.STAGES[q.stage - 1], q.status, ll ? ll.log_on + ' ' + ll.body : '', lossSum(q.id), q.closed_on || '', Q.days(q.occurred_on, q.closed_on)]); });
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '품질이슈'); XLSX.writeFile(wb, '품질회의_' + year + '_' + $('selWeek').value + '.xlsx'); }
+function exportLossXlsx() { var aoa = [['일자', '이슈', '품번', '발생처', '항목', '구분', '시간', '인원', '직급', '수량', '금액', '부담처', '부담처 이름', '청구 상태', '청구일', '회수일', '메모']]; allLosses().forEach(function (l) { aoa.push([l.loss_on, l._q.no, l._q.product_code || '', l._q.customer || '', l.item, l.side === 'ext' ? '외부' : '내부', l.hours, l.headcount, l.grade || '', l.qty, Number(l.amount), l.payer, l.payer_name || '', Q.CLAIM_KO[l.claim_status], l.claimed_on || '', l.recovered_on || '', l.memo || '']); }); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '실패손실액'); XLSX.writeFile(wb, '실패손실액_' + year + '.xlsx'); }
+document.addEventListener('DOMContentLoaded', init);
+</script>
+<script src="topnav.js?v=20261223a"></script>
+</body>
+</html>

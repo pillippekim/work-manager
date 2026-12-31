@@ -108,6 +108,7 @@ window.canShowMenuLink = function (u, perms, href) {
         var pageName = href.split('/').pop().split('?')[0].split('#')[0];
         if (pageName === 'calendar.html') return true;   // 12/16 2차: 일정관리는 홈처럼 전 직원(회사 일정 공통). 쓰기 권한은 DB RLS 가 가름
         if (pageName === 'my_requests.html') return true;   // 12/17 셀프서비스 P1-b: 내 신청은 전 직원(본인 것만 — DB RLS·함수가 가름)
+        if (pageName === 'quality_issue.html' || pageName === 'quality_issue_detail.html' || pageName === 'quality_issue_8d.html') return true;   // 12/31 품질이슈: 열람 전 직원, 등록·수정은 품질관리팀·관리자(DB 함수가 가름)
         if (pageName === 'overtime_print.html') return true;   // 12/30 잔업계획서 인쇄: 결재 건을 볼 수 있는 사람(RLS)만 내용이 보임
         if (pageName === 'vehicle_log.html') return true;   // 12/29 차량 운행일지: 운전한 사람 누구나(본인 기록만 — DB 함수가 가름, 차량 등록은 경영지원)
         // 12/17 셀프서비스 P1-c: 결재·보고함은 결재 역할·참조 지정자·경영지원·super 만 (실제 결재 권한은 DB 함수 decide_approval 이 판정)

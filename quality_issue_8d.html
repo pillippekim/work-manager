@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vpaixxlhzkwtgcllimvn.supabase.co; connect-src 'self' https://vpaixxlhzkwtgcllimvn.supabase.co wss://vpaixxlhzkwtgcllimvn.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8D REPORT 인쇄 - 업무포탈</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="topnav.css?v=20261223a">
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="quality.css?v=20261231">
+<script src="vendor/supabase-2.119.0.js"></script>
+<script src="auth_guard.js"></script>
+<script src="menu.js?v=20261231"></script>
+<script src="quality_common.js?v=20261231"></script>
+<style>
+.paper { max-width:1000px; margin:0 auto; background:#fff; padding:28px 32px; box-shadow:0 2px 14px rgba(0,0,0,.08); border-radius:12px; position:relative; font-size:11.5px; color:#111; }
+.paper .ttl { text-align:center; font-size:22px; font-weight:800; letter-spacing:6px; margin:4px 0 14px; }
+.paper .top { display:flex; justify-content:space-between; align-items:flex-start; }
+.paper .kv { display:grid; grid-template-columns:110px 1fr; border:1px solid #999; border-bottom:none; } .paper .kv div { padding:4px 7px; border-bottom:1px solid #999; } .paper .kv div:nth-child(odd) { background:#f3f4f8; font-weight:600; border-right:1px solid #999; }
+.paper .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px; }
+.paper h5 { margin:0 0 5px; font-size:12px; font-weight:800; color:#1a2340; border-left:3px solid #1a2340; padding-left:6px; }
+.paper .box { border:1px solid #999; padding:6px 8px; min-height:40px; line-height:1.5; white-space:pre-wrap; }
+.paper table.t { width:100%; border-collapse:collapse; } .paper table.t th, .paper table.t td { border:1px solid #999; padding:3px 5px; font-size:11px; } .paper table.t th { background:#f3f4f8; }
+.paper .why5 div { display:flex; gap:6px; padding:2px 0; } .paper .why5 div > b { width:40px; color:#555; flex:none; } .paper .why5 > b { display:block; color:#111; }
+.paper .foot { margin-top:14px; font-size:10.5px; color:#555; text-align:right; }
+.paper .sign { position:absolute; top:24px; right:30px; }
+.pics { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:8px; } .pics div { border:1px solid #999; padding:4px; } .pics img { width:100%; height:200px; object-fit:contain; background:#f8fafc; } .pics span { display:block; font-size:10.5px; margin-top:3px; }
+.page2 { page-break-before:always; margin-top:20px; }
+@media print { #topnav, .page-header, #fbw-btn { display:none !important; } .main { margin:0 !important; padding:0 !important; } .paper { box-shadow:none; border-radius:0; max-width:100%; padding:8mm 10mm; } }
+</style>
+</head>
+<body>
+<header id="topnav"></header>
+<div class="main">
+  <div class="page-header"><div class="header-row"><div><h1>8D REPORT 인쇄</h1><div class="sub">보고서 내용을 8D 양식 그대로 — 고객사 제출용 · 결재란 자동 · 2쪽째 사진 별지</div></div><div class="header-actions"><button onclick="history.length > 1 ? history.back() : window.close()">← 보고서</button><button onclick="window.print()">🖨️ 인쇄 / PDF 저장</button></div></div></div>
+  <div class="container"><div class="paper" id="paper"><div class="sm">불러오는 중…</div></div></div>
+</div>
+<script>
+var Q = window.HkhtQ, db, me;
+function esc(v) { return Q.esc(v); }
+function fmt(t) { if (!t) return ''; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+async function load() {
+  var id = Number(new URLSearchParams(location.search).get('id')); var box = document.getElementById('paper'); if (!id) { box.innerHTML = '<div class="sm">보고서 번호(?id=)가 없어요</div>'; return; }
+  var r = await db.from('quality_issues').select('*').eq('id', id).limit(1); var q = r.data && r.data[0]; if (!q) { box.innerHTML = '<div class="sm">보고서를 찾지 못했어요</div>'; return; }
+  var rs = await Promise.all([db.from('quality_issue_logs').select('*').eq('issue_id', id).order('log_on').order('id'), db.from('quality_issue_actions').select('*').eq('issue_id', id).order('seq'), db.from('quality_issue_photos').select('*').eq('issue_id', id).order('id'), db.from('quality_losses').select('*').eq('issue_id', id).order('loss_on'), db.rpc('hkht_report_approval', { p_key: 'quality|' + q.no })]);
+  var logs = rs[0].data || [], acts = rs[1].data || [], photos = rs[2].data || [], losses = rs[3].data || [], ap = rs[4].data;
+  var steps = ap ? (ap.steps || []).filter(function (x) { return x.status !== '건너뜀'; }) : [];
+  var cell = function (n, w) { return '<td><b>' + esc(n) + '</b><span>' + (w ? esc(w) : '&nbsp;') + '</span></td>'; };
+  var sign = '<table class="sign"><tr><th>작성</th>' + (steps.length ? steps.map(function (a, i) { return '<th>' + (i === steps.length - 1 ? '승인' : '검토') + '</th>'; }).join('') : '<th>검토</th><th>승인</th>') + '</tr><tr>' + cell(ap ? ap.requester_name : (q.created_name || ''), ap ? fmt(ap.created_at) : '') + (steps.length ? steps.map(function (a) { return cell(a.approver_name + (a.deputy_of ? '(대결)' : ''), a.status === '확인' ? fmt(a.decided_at) : (a.status === '반려' ? '반려' : '대기')); }).join('') : '<td><span>&nbsp;</span></td><td><span>&nbsp;</span></td>') + '</tr></table>';
+  var why = function (arr, root) { return (arr || []).map(function (w, i) { return w ? '<div><b>' + (i + 1) + 'Why</b>' + esc(w) + '</div>' : ''; }).join('') + (root ? '<div><b>근본</b>' + esc(root) + '</div>' : ''); };
+  var firstLogs = logs.filter(function (l) { return l.stage_tag === '1차조치' && (l.body || '').trim() !== (q.first_action_summary || '').trim(); });   // 요약과 같은 글은 한 번만
+  var v = q.verify || {}, p = q.prevention || {};
+  var lossSum = losses.reduce(function (a, l) { return a + Number(l.amount || 0); }, 0);
+  var html = '<div class="top"><div style="font-weight:800;font-size:13px;white-space:nowrap">㈜한국하이테크</div><div class="ttl">8D REPORT</div><div style="width:200px"></div></div>' + sign
+    + '<div class="grid"><div><h5>1. 문제정의 (Problem Definition)</h5><div class="kv"><div>누가 (사번)</div><div>' + esc(q.product_code || '') + '</div><div>모델 (품명)</div><div>' + esc(q.product_name || '') + '</div><div>시간</div><div>' + esc(q.occurred_on || '') + '</div><div>장소</div><div>' + esc(q.customer || '') + '</div><div>불량현상</div><div>' + esc(q.defect || '') + (q.defect_class ? ' (' + esc(q.defect_class) + ')' : '') + '</div><div>수량</div><div>' + esc(q.qty || '') + '</div><div>빈도</div><div>' + esc(q.freq || '') + '</div><div>귀책처</div><div>' + esc((q.cause_depts || []).join(' · ')) + '</div></div>'
+    + (q.description ? '<div class="box" style="margin-top:4px;min-height:0">' + esc(q.description) + '</div>' : '')
+    + '<h5 style="margin-top:12px">2. 봉쇄조치 (Containment within 24h)</h5><div class="box">' + esc((q.first_action_on ? Q.md(q.first_action_on) + ' ' : '') + (q.first_action_summary || '')) + (firstLogs.length ? '\n' + firstLogs.map(function (l) { return Q.md(l.log_on) + ' ' + l.body; }).join('\n') : '') + '</div>'
+    + '<h5 style="margin-top:12px">3. 개선 팀 (Team)</h5><div class="box" style="min-height:24px">' + esc((q.team || []).map(function (t) { return (t.org ? t.org + ' ' : '') + t.name; }).join(' · ') || '') + '</div>'
+    + '<h5 style="margin-top:12px">4. 원인분석 (Cause Analysis)</h5><div class="box why5"><b>4-1. 발생원인 (생산)</b>' + why(q.why_prod, q.root_cause_prod) + '<b style="margin-top:6px">4-2. 유출원인 (품질)</b>' + why(q.why_out, q.root_cause_out) + '</div></div>'
+    + '<div><h5>5. 개선대책 (Countermeasure)</h5><table class="t"><tr><th>No</th><th>구분</th><th>조치 내용</th><th>담당</th><th>완료일</th><th>적용일</th><th>상태</th></tr>' + (acts.length ? acts.map(function (a, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(a.side) + '</td><td>' + esc(a.body) + '</td><td>' + esc(a.owner || '') + '</td><td>' + esc(Q.md(a.done_on || '')) + '</td><td>' + esc(Q.md(a.applied_on || '')) + '</td><td>' + esc(a.status) + '</td></tr>'; }).join('') : '<tr><td colspan="7" style="height:24px"></td></tr>') + '</table>'
+    + '<h5 style="margin-top:12px">6. 검증 (Verification)</h5><table class="t"><tr><th>검증 항목</th><th>1 Lot</th><th>2 Lot</th><th>3 Lot</th></tr><tr><td>1) 생산 시 동일문제 재발 안 되었는가?</td>' + [1, 2, 3].map(function (n) { var x = v['lot' + n] || {}; return '<td>' + (x.ok ? '○ ' + esc(Q.md(x.on || '')) : '') + '</td>'; }).join('') + '</tr><tr><td>2) 개선 사항이 공정에 적용되고 표준문서에 반영되었는가?</td><td>' + (p.SOS && p.SOS.ok ? '○ ' + esc(Q.md(p.SOS.on || '')) : '') + '</td><td></td><td></td></tr><tr><td>3) 작업자·관리자가 개선 사항을 숙지하고 있는가?</td><td>' + (p['교육일지'] && p['교육일지'].ok ? '○ ' + esc(Q.md(p['교육일지'].on || '')) : '') + '</td><td></td><td></td></tr></table>'
+    + '<h5 style="margin-top:12px">7. 재발방지 (Prevention)</h5><table class="t"><tr><th>표준</th><th>유/무</th><th>담당</th><th>완료</th></tr>' + Q.PREVENTION.map(function (k) { var x = p[k] || {}; return '<tr><td>' + esc(k) + '</td><td>' + (x.ok ? '유' : '무') + '</td><td>' + esc(x.owner || '') + '</td><td>' + esc(Q.md(x.on || '')) + '</td></tr>'; }).join('') + '</table>'
+    + '<h5 style="margin-top:12px">8. 검토 및 종결 (Review &amp; Confirm)</h5><div class="box" style="min-height:28px">' + (ap ? '전자결재 ' + esc(ap.no) + ' · ' + (ap.status === '승인' ? '최종 승인 ' + esc(fmt(ap.updated_at)) : '결재 진행 중') : '결재 전') + ' · 실패손실액 ' + Q.won(lossSum) + '원 (' + losses.length + '줄)' + (q.closed_on ? ' · 종결 ' + esc(q.closed_on) : '') + '</div></div></div>'
+    + '<div class="foot">' + esc(q.no) + ' · 작성 ' + esc(q.created_name || '') + ' ' + esc(String(q.created_at || '').slice(0, 10)) + ' · 인쇄 ' + new Date().toLocaleDateString('ko-KR') + (photos.length ? ' · 사진 ' + photos.length + '장은 별지' : '') + '</div>';
+  if (photos.length) { var urls = await Q.signedMany(db, photos.map(function (x) { return x.path; }), 900); html += '<div class="page2"><h5>별지 — 사진 (불량 / 현황 / 대책)</h5><div class="pics">' + photos.map(function (x) { return '<div><img src="' + esc(urls[x.path] || '') + '" alt=""><span>' + esc(x.tag) + (x.caption ? ' · ' + esc(x.caption) : '') + ' · ' + esc(Q.md(x.created_at)) + '</span></div>'; }).join('') + '</div></div>'; }
+  box.innerHTML = html;
+}
+document.addEventListener('DOMContentLoaded', async function () { me = await checkAuth(); if (!me) return; db = agClient(); try { await load(); } catch (e) { document.getElementById('paper').innerHTML = '<div class="sm">불러오기 오류: ' + esc(e.message) + '</div>'; } });
+</script>
+<script src="topnav.js?v=20261223a"></script>
+</body>
+</html>

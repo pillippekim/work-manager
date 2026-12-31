@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="common.css">
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="auth_guard.js"></script>
-<script src="menu.js?v=20261223a"></script><!-- 메뉴 정의 한 벌 -->
+<script src="menu.js?v=20261231"></script><!-- 메뉴 정의 한 벌 -->
 <style>
 /* ── 결재·보고함 고유 (셀프서비스 1단계 P1-c, 2026-12-17) — 시안 design/selfservice/approvals.html ── */
 .ap-tabs { display:flex; gap:2px; background:#f1f5f9; border-radius:999px; padding:3px; width:max-content; max-width:100%; overflow-x:auto; margin-bottom:12px; }
@@ -260,7 +260,7 @@ function sameDayLeave(q, l) {   // 같은 기간에 휴가인 같은 부서/공�
 function reportLine(q) {   // 생산보고서 스냅샷 (requests.report)
   var r = q.report || {}; var n = function (v) { return (Number(v) || 0).toLocaleString('ko-KR'); };
   var cells = Array.isArray(r.cards) && r.cards.length ? r.cards.slice(0, 5).map(function (c) { return '<span>' + esc(c.l) + ' <b>' + esc(c.n) + '</b></span>'; }).join('') : '<span>생산 <b>' + n(r.prod) + '</b></span><span>불량 <b>' + n(r.defect) + '</b>' + (r.rate != null ? ' (' + esc(r.rate) + ')' : '') + '</span>';
-  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>' + (r.type === 'inspection' ? '검사 ' : r.type === 'vehicle' ? '운행 ' : '일지 ') + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="#" data-rl="' + esc(r.link) + '" onclick="return openReportView(this)" style="color:#243bb2;font-weight:700">보고서 보기</a> <a href="' + esc(r.link) + '" target="_blank" rel="noopener" class="faint" title="새 창">↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
+  return '<div class="ap-meta">' + cells + (r.logs != null ? '<span>' + (r.type === 'inspection' ? '검사 ' : r.type === 'vehicle' ? '운행 ' : r.type === 'quality' ? '경과 ' : '일지 ') + n(r.logs) + '건</span>' : '') + (r.link ? '<span><a href="#" data-rl="' + esc(r.link) + '" onclick="return openReportView(this)" style="color:#243bb2;font-weight:700">보고서 보기</a> <a href="' + esc(r.link) + '" target="_blank" rel="noopener" class="faint" title="새 창">↗</a></span>' : '') + '</div>' + (q.memo ? '<div class="sm" style="margin-top:4px">' + esc(q.memo) + '</div>' : '');
 }
 function cardHtml(q, a) {
   var l = leaveMap[q.id], its = itemMap[q.id] || [], body = '';

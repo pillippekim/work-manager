@@ -33,6 +33,7 @@
               { id: 'inspection_round',        label: '공정검사 작성 ↗', href: PM + 'inspection_round.html', repo: 'pm', external: true, icon: '📝' },
               { id: 'inspection_round_viewer', label: '공정검사 조회',   href: 'inspection_round_viewer.html', icon: '📂' },
               { id: 'inspection_report',       label: '공정검사 리포트', href: 'inspection_report.html', icon: '📑' } ] },
+          { id: 'quality_issue',           label: '품질이슈 · 품질회의', href: 'quality_issue.html', icon: '🛠️' },   // 2026-12-31 8D 보고서·주간 품질회의·실패손실액 (DB 016)
           { id: 'lot_trace',               label: 'LOT 추적',        href: 'lot_trace.html', icon: '🔎' },
           { id: 'docs_manager',            label: '문서 관리',       href: 'docs_manager.html', icon: '📄' } ] },   // 12/16 사장님: 경영지원 → 품질관리 (개선 업무 진행 예정)
       { id: 'logi', label: '물류관리', items: [
@@ -94,7 +95,7 @@
   // auth_guard.js 에서 이전(1차). canAccessPage / permissions.html 이 읽는다. 저장된 권한 데이터와 맞물리므로 메뉴 묶음과 별개로 유지한다.
   window.MENU_STRUCTURE = {
     production: { name: '생산관리', pages: ['mold_dashboard.html', 'mold_layout.html', 'mold_detail.html'] },
-    quality:    { name: '품질관리', pages: ['inspection_round_viewer.html', 'inspection_report.html', 'lot_trace.html', 'lot_upload.html'] },
+    quality:    { name: '품질관리', pages: ['inspection_round_viewer.html', 'inspection_report.html', 'quality_issue.html', 'quality_issue_detail.html', 'quality_issue_8d.html', 'lot_trace.html', 'lot_upload.html'] },
     logistics:  { name: '물류관리', pages: ['inventory_layout.html', 'inventory_rack.html', 'inventory_zone.html', 'inventory_io.html', 'inventory_viewer.html', 'inventory_special.html', 'inventory_master.html'] },
     management: { name: '경영지원', pages: ['asset_manage.html', 'hr_admin.html', 'finance_admin.html'], sensitive: true },   // 12/17 셀프서비스: 인사관리·회계지원
     data:       { name: '데이터 관리', pages: ['data_viewer.html', 'safety_viewer.html', 'docs_manager.html', 'process_report.html', 'molding_condition.html'] },
